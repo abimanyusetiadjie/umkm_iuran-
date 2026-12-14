@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand Primary - Emerald Civic (Segar, Tepercaya, Dekat dengan Warna WhatsApp) */
+  --color-brand-600: #059669;
+  --color-brand-700: #047857;
+  --color-brand-50: #ECFDF5;
+  --color-brand-100: #D1FAE5;
+
+  /* WhatsApp Action Accent */
+  --color-wa-500: #16A34A;
+  --color-wa-600: #15803D;
+
+  /* Neutrals (High Contrast Light Mode) */
+  --color-canvas: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-ink-primary: #0F172A;
+  --color-ink-secondary: #475569;
+  --color-border-subtle: #E2E8F0;
+
+  /* Semantic Status */
+  --color-status-pending-bg: #FEF3C7;
+  --color-status-pending-text: #92400E;
+  --color-status-approved-bg: #DCFCE7;
+  --color-status-approved-text: #166534;
+  --color-status-rejected-bg: #FEE2E2;
+  --color-status-rejected-text: #991B1B;
+
+  /* Font Family */
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink-primary);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink-primary);
+  }
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility animate-sheet-up {
+  animation: sheet-up 180ms ease-out both;
+}

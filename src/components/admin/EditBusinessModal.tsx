@@ -1,0 +1,541 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { AlertCircle, CheckCircle2, ChevronDown, Save, X } from 'lucide-react';
+import { getRtOptionsForRw, getRwAreaHint, RW_OPTIONS } from '../../lib/kelurahan';
+import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '../../lib/whatsapp';
+import type { Business, Category } from '../../types/database';
+import { Button } from '../ui/Button';
+
+export interface EditBusinessFields {
+  name: string;
+  owner_name: string;
+  category_id: string;
+  rw: string;
+  rt: string;
+  address_landmark: string;
+  whatsapp_number: string;
+  price_range: string | null;
+  open_hours: string | null;
+  description: string;
+}
+
+export interface EditBusinessModalProps {
+  business: Business | null;
+  categories: Category[];
+  isSaving: boolean;
+  onClose: () => void;
+  onSave: (businessId: string, fields: EditBusinessFields) => Promise<void>;
+}
+
+interface EditFormState {
+  name: string;
+  ownerName: string;
+  categoryId: string;
+  rw: string;
+  rt: string;
+  addressLandmark: string;
+  whatsappInput: string;
+  priceRange: string;
+  openHours: string;
+  description: string;
+}
+
+type EditFormErrors = Partial<Record<keyof EditFormState, string>>;
+
+function toFormState(business: Business): EditFormState {
+  return {
+    name: business.name,
+    ownerName: business.owner_name,
+    categoryId: business.category_id,
+    rw: business.rw,
+    rt: business.rt,
+    addressLandmark: business.address_landmark,
+    whatsappInput: business.whatsapp_number,
+    priceRange: business.price_range ?? '',
+    openHours: business.open_hours ?? '',
+    description: business.description,
+  };
+}
+
+function validateEditForm(state: EditFormState): EditFormErrors {
+  const errors: EditFormErrors = {};
+
+  const trimmedName = state.name.trim();
+  if (trimmedName.length < 2 || trimmedName.length > 80) {
+    errors.name = 'Nama usaha wajib 2–80 karakter.';
+  }
+
+  const trimmedOwner = state.ownerName.trim();
+  if (trimmedOwner.length < 2 || trimmedOwner.length > 60) {
+    errors.ownerName = 'Nama pemilik wajib 2–60 karakter.';
+  }
+
+  if (!state.categoryId) {
+    errors.categoryId = 'Kategori wajib dipilih.';
+  }
+
+  if (!state.rw) {
+    errors.rw = 'RW wajib dipilih.';
+  }
+
+  if (!state.rt) {
+    errors.rt = 'RT wajib dipilih.';
+  }
+
+  const trimmedLandmark = state.addressLandmark.trim();
+  if (trimmedLandmark.length < 3 || trimmedLandmark.length > 160) {
+    errors.addressLandmark = 'Patokan alamat wajib 3–160 karakter.';
+  }
+
+  if (!isValidWhatsAppNumber(state.whatsappInput)) {
+    errors.whatsappInput = 'Format nomor WhatsApp tidak valid (contoh: 081234567890).';
+  }
+
+  if (state.priceRange.trim().length > 60) {
+    errors.priceRange = 'Kisaran harga maksimal 60 karakter.';
+  }
+
+  if (state.openHours.trim().length > 80) {
+    errors.openHours = 'Jam buka maksimal 80 karakter.';
+  }
+
+  const trimmedDesc = state.description.trim();
+  if (trimmedDesc.length < 5 || trimmedDesc.length > 350) {
+    errors.description = 'Deskripsi wajib 5–350 karakter.';
+  }
+
+  return errors;
+}
+
+export function EditBusinessModal({
+  business,
+  categories,
+  isSaving,
+  onClose,
+  onSave,
+}: EditBusinessModalProps) {
+  const [form, setForm] = useState<EditFormState>(() =>
+    business
+      ? toFormState(business)
+      : {
+          name: '',
+          ownerName: '',
+          categoryId: '',
+          rw: '',
+          rt: '',
+          addressLandmark: '',
+          whatsappInput: '',
+          priceRange: '',
+          openHours: '',
+          description: '',
+        }
+  );
+  const [errors, setErrors] = useState<EditFormErrors>({});
+
+  useEffect(() => {
+    if (business) {
+      setForm(toFormState(business));
+      setErrors({});
+    }
+  }, [business]);
+
+  useEffect(() => {
+    if (!business) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSaving) {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [business, isSaving, onClose]);
+
+  if (!business) {
+    return null;
+  }
+
+  const normalizedWa = normalizeWhatsAppNumber(form.whatsappInput);
+  const isWaValid = form.whatsappInput.trim().length > 0 && isValidWhatsAppNumber(form.whatsappInput);
+  const rwSelectOptions = RW_OPTIONS.includes(form.rw)
+    ? RW_OPTIONS
+    : form.rw
+      ? [...RW_OPTIONS, form.rw]
+      : RW_OPTIONS;
+  const selectedRwHint = getRwAreaHint(form.rw);
+  const baseRtOptions = getRtOptionsForRw(form.rw);
+  const rtSelectOptions = baseRtOptions.includes(form.rt)
+    ? baseRtOptions
+    : form.rt
+      ? [...baseRtOptions, form.rt]
+      : baseRtOptions;
+
+  const updateField = <K extends keyof EditFormState>(field: K, value: EditFormState[K]) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSaving) return;
+
+    const validationErrors = validateEditForm(form);
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    await onSave(business.id, {
+      name: form.name.trim(),
+      owner_name: form.ownerName.trim(),
+      category_id: form.categoryId,
+      rw: form.rw,
+      rt: form.rt,
+      address_landmark: form.addressLandmark.trim(),
+      whatsapp_number: normalizeWhatsAppNumber(form.whatsappInput),
+      price_range: form.priceRange.trim() || null,
+      open_hours: form.openHours.trim() || null,
+      description: form.description.trim(),
+    });
+  };
+
+  const inputBaseClass =
+    'h-12 w-full rounded-xl border bg-surface px-3.5 text-base text-ink-primary placeholder:text-slate-400 transition-colors focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:bg-slate-100';
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-business-title"
+      onClick={() => {
+        if (!isSaving) onClose();
+      }}
+    >
+      <div
+        className="animate-sheet-up flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl border border-border-subtle bg-surface shadow-xl sm:rounded-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex justify-center pt-3 pb-1 sm:hidden">
+          <span className="h-1.5 w-12 rounded-full bg-slate-300" aria-hidden="true" />
+        </div>
+
+        <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-5 py-3.5">
+          <div className="min-w-0">
+            <h2
+              id="edit-business-title"
+              className="text-lg font-bold tracking-tight text-ink-primary"
+            >
+              Edit Data Usaha
+            </h2>
+            <p className="mt-0.5 truncate text-sm text-ink-secondary">{business.name}</p>
+          </div>
+
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={onClose}
+            aria-label="Tutup jendela edit"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-slate-100 hover:text-ink-primary disabled:opacity-50 cursor-pointer"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <form
+          id="edit-business-form"
+          onSubmit={(event) => void handleSubmit(event)}
+          noValidate
+          className="flex-1 space-y-4 overflow-y-auto px-5 py-4"
+        >
+          <div className="space-y-1.5">
+            <label htmlFor="edit-name" className="block text-base font-semibold text-ink-primary">
+              Nama Usaha <span className="text-red-600">*</span>
+            </label>
+            <input
+              id="edit-name"
+              type="text"
+              maxLength={80}
+              disabled={isSaving}
+              value={form.name}
+              onChange={(e) => updateField('name', e.target.value)}
+              className={`${inputBaseClass} ${errors.name ? 'border-red-500' : 'border-slate-300'}`}
+            />
+            {errors.name && <p className="text-sm font-medium text-red-600">{errors.name}</p>}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="edit-owner" className="block text-base font-semibold text-ink-primary">
+              Nama Pemilik <span className="text-red-600">*</span>
+            </label>
+            <input
+              id="edit-owner"
+              type="text"
+              maxLength={60}
+              disabled={isSaving}
+              value={form.ownerName}
+              onChange={(e) => updateField('ownerName', e.target.value)}
+              className={`${inputBaseClass} ${errors.ownerName ? 'border-red-500' : 'border-slate-300'}`}
+            />
+            {errors.ownerName && (
+              <p className="text-sm font-medium text-red-600">{errors.ownerName}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="edit-category"
+              className="block text-base font-semibold text-ink-primary"
+            >
+              Kategori Usaha <span className="text-red-600">*</span>
+            </label>
+            <div className="relative">
+              <select
+                id="edit-category"
+                disabled={isSaving}
+                value={form.categoryId}
+                onChange={(e) => updateField('categoryId', e.target.value)}
+                className={`${inputBaseClass} appearance-none pr-10 ${errors.categoryId ? 'border-red-500' : 'border-slate-300'}`}
+              >
+                <option value="">Pilih kategori</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute top-1/2 right-3.5 h-5 w-5 -translate-y-1/2 text-ink-secondary"
+                aria-hidden="true"
+              />
+            </div>
+            {errors.categoryId && (
+              <p className="text-sm font-medium text-red-600">{errors.categoryId}</p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label htmlFor="edit-rw" className="block text-base font-semibold text-ink-primary">
+                  RW <span className="text-red-600">*</span>
+                </label>
+                <div className="relative">
+                  <select
+                    id="edit-rw"
+                    disabled={isSaving}
+                    value={form.rw}
+                    onChange={(e) => updateField('rw', e.target.value)}
+                    className={`${inputBaseClass} appearance-none pr-10 ${errors.rw ? 'border-red-500' : 'border-slate-300'}`}
+                  >
+                    {rwSelectOptions.map((num) => (
+                      <option key={num} value={num}>
+                        RW {num}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute top-1/2 right-3 h-5 w-5 -translate-y-1/2 text-ink-secondary"
+                    aria-hidden="true"
+                  />
+                </div>
+                {errors.rw && <p className="text-sm font-medium text-red-600">{errors.rw}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="edit-rt" className="block text-base font-semibold text-ink-primary">
+                  RT <span className="text-red-600">*</span>
+                </label>
+                <div className="relative">
+                  <select
+                    id="edit-rt"
+                    disabled={isSaving}
+                    value={form.rt}
+                    onChange={(e) => updateField('rt', e.target.value)}
+                    className={`${inputBaseClass} appearance-none pr-10 ${errors.rt ? 'border-red-500' : 'border-slate-300'}`}
+                  >
+                    {rtSelectOptions.map((num) => (
+                      <option key={num} value={num}>
+                        RT {num}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute top-1/2 right-3 h-5 w-5 -translate-y-1/2 text-ink-secondary"
+                    aria-hidden="true"
+                  />
+                </div>
+                {errors.rt && <p className="text-sm font-medium text-red-600">{errors.rt}</p>}
+              </div>
+            </div>
+
+            {selectedRwHint && (
+              <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                Kawasan RW {form.rw}: <strong className="font-semibold">{selectedRwHint}</strong>
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="edit-landmark"
+              className="block text-base font-semibold text-ink-primary"
+            >
+              Patokan Alamat <span className="text-red-600">*</span>
+            </label>
+            <input
+              id="edit-landmark"
+              type="text"
+              maxLength={160}
+              disabled={isSaving}
+              value={form.addressLandmark}
+              onChange={(e) => updateField('addressLandmark', e.target.value)}
+              className={`${inputBaseClass} ${errors.addressLandmark ? 'border-red-500' : 'border-slate-300'}`}
+            />
+            {errors.addressLandmark && (
+              <p className="text-sm font-medium text-red-600">{errors.addressLandmark}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="edit-whatsapp"
+              className="block text-base font-semibold text-ink-primary"
+            >
+              Nomor WhatsApp <span className="text-red-600">*</span>
+            </label>
+            <input
+              id="edit-whatsapp"
+              type="tel"
+              inputMode="tel"
+              disabled={isSaving}
+              value={form.whatsappInput}
+              onChange={(e) => updateField('whatsappInput', e.target.value)}
+              className={`${inputBaseClass} ${errors.whatsappInput ? 'border-red-500' : 'border-slate-300'}`}
+            />
+            {form.whatsappInput.trim().length > 0 && (
+              <div
+                className={[
+                  'flex items-center gap-2 rounded-lg px-3 py-2 text-sm',
+                  isWaValid
+                    ? 'bg-status-approved-bg text-status-approved-text'
+                    : 'bg-status-pending-bg text-status-pending-text',
+                ].join(' ')}
+              >
+                {isWaValid ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  Format WhatsApp: <strong className="font-bold">{normalizedWa || '-'}</strong>
+                </span>
+              </div>
+            )}
+            {errors.whatsappInput && (
+              <p className="text-sm font-medium text-red-600">{errors.whatsappInput}</p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="edit-price"
+                className="block text-base font-semibold text-ink-primary"
+              >
+                Kisaran Harga
+              </label>
+              <input
+                id="edit-price"
+                type="text"
+                maxLength={60}
+                disabled={isSaving}
+                value={form.priceRange}
+                onChange={(e) => updateField('priceRange', e.target.value)}
+                placeholder="Opsional"
+                className={`${inputBaseClass} ${errors.priceRange ? 'border-red-500' : 'border-slate-300'}`}
+              />
+              {errors.priceRange && (
+                <p className="text-sm font-medium text-red-600">{errors.priceRange}</p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="edit-hours"
+                className="block text-base font-semibold text-ink-primary"
+              >
+                Jam Buka
+              </label>
+              <input
+                id="edit-hours"
+                type="text"
+                maxLength={80}
+                disabled={isSaving}
+                value={form.openHours}
+                onChange={(e) => updateField('openHours', e.target.value)}
+                placeholder="Opsional"
+                className={`${inputBaseClass} ${errors.openHours ? 'border-red-500' : 'border-slate-300'}`}
+              />
+              {errors.openHours && (
+                <p className="text-sm font-medium text-red-600">{errors.openHours}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="edit-description"
+                className="block text-base font-semibold text-ink-primary"
+              >
+                Deskripsi Singkat <span className="text-red-600">*</span>
+              </label>
+              <span className="text-xs font-semibold text-ink-secondary">
+                {form.description.length} / 350
+              </span>
+            </div>
+            <textarea
+              id="edit-description"
+              rows={4}
+              maxLength={350}
+              disabled={isSaving}
+              value={form.description}
+              onChange={(e) => updateField('description', e.target.value)}
+              className={[
+                'w-full rounded-xl border bg-surface px-3.5 py-3 text-base leading-relaxed text-ink-primary transition-colors focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:bg-slate-100',
+                errors.description ? 'border-red-500' : 'border-slate-300',
+              ].join(' ')}
+            />
+            {errors.description && (
+              <p className="text-sm font-medium text-red-600">{errors.description}</p>
+            )}
+          </div>
+        </form>
+
+        <div className="grid grid-cols-2 gap-3 border-t border-border-subtle bg-surface px-5 py-4">
+          <Button variant="secondary" fullWidth disabled={isSaving} onClick={onClose}>
+            Batal
+          </Button>
+          <Button
+            type="submit"
+            form="edit-business-form"
+            variant="primary"
+            fullWidth
+            isLoading={isSaving}
+            disabled={isSaving}
+            leftIcon={<Save className="h-5 w-5" aria-hidden="true" />}
+          >
+            {isSaving ? 'Menyimpan...' : 'Simpan'}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
