@@ -79,7 +79,10 @@ export function KasTransparencyPage() {
   const [draftRt, setDraftRt] = useState<string>(initialRt);
   const [draftPeriod, setDraftPeriod] = useState<string>(initialPeriod);
 
-  const [activeTab, setActiveTab] = useState<KasTab>('mutasi');
+  const initialTab: KasTab =
+    searchParams.get('tab') === 'cek-pribadi' ? 'cek-pribadi' : 'mutasi';
+
+  const [activeTab, setActiveTab] = useState<KasTab>(initialTab);
   const [txTypeFilter, setTxTypeFilter] = useState<TxTypeFilter>('all');
   const [previewReceipt, setPreviewReceipt] = useState<RtCashTransaction | null>(null);
   const [showQrisModal, setShowQrisModal] = useState<boolean>(false);

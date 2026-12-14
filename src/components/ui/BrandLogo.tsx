@@ -11,8 +11,9 @@ const SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
 };
 
 /**
- * Logo resmi Pasar & Jasa Warga Kelurahan Meruya Utara:
- * Memadukan atap gerai UMKM warga dengan siluet pin lokasi hyperlocal.
+ * Emblem resmi Layanan Warga — Kelurahan Meruya Utara:
+ * Memadukan naungan atap kebersamaan, aksen mentari emas, dan siluet dua warga
+ * (gotong royong ekonomi & transparansi lingkungan) — berbeda tegas dari ikon toko UMKM.
  */
 export function BrandLogo({
   size = 'md',
@@ -20,12 +21,16 @@ export function BrandLogo({
   className = '',
 }: BrandLogoProps) {
   const isLight = variant === 'light';
+  const accentGold = '#FBBF24';
+  const secondaryMint = isLight ? '#A7F3D0' : '#6EE7B7';
 
   return (
     <span
       className={[
-        'inline-flex shrink-0 items-center justify-center rounded-xl shadow-xs',
-        isLight ? 'bg-white text-brand-600' : 'bg-brand-600 text-white',
+        'inline-flex shrink-0 items-center justify-center rounded-2xl shadow-xs',
+        isLight
+          ? 'bg-white text-brand-700'
+          : 'bg-gradient-to-br from-brand-600 to-emerald-700 text-white',
         SIZE_CLASSES[size],
         className,
       ]
@@ -36,42 +41,39 @@ export function BrandLogo({
       <svg
         viewBox="0 0 40 40"
         fill="none"
-        className="h-[72%] w-[72%]"
+        className="h-[74%] w-[74%]"
         xmlns="http://www.w3.org/2000/svg"
       >
-        {/* Atap kanopi gerai UMKM */}
+        {/* Atap pelindung kebersamaan kelurahan */}
         <path
-          d="M7 15.5L10.2 8.5H29.8L33 15.5"
+          d="M6.5 18.8L20 7.8L33.5 18.8"
           stroke="currentColor"
-          strokeWidth="2.6"
+          strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        {/* Titik mentari emas di puncak naungan */}
+        <circle cx="20" cy="14.2" r="2.6" fill={accentGold} />
+
+        {/* Siluet dua warga saling berdampingan (gotong royong) */}
+        <circle cx="14.2" cy="21.5" r="2.9" fill={secondaryMint} />
         <path
-          d="M6.5 16C6.5 18.4 8.4 20.2 10.8 20.2C13.2 20.2 15.1 18.4 15.1 16C15.1 18.4 17.3 20.2 20 20.2C22.7 20.2 24.9 18.4 24.9 16C24.9 18.4 26.8 20.2 29.2 20.2C31.6 20.2 33.5 18.4 33.5 16"
-          stroke="currentColor"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          d="M9.4 31.2C9.4 27.9 11.5 25.8 14.2 25.8C16.9 25.8 19 27.9 19 31.2"
+          fill={secondaryMint}
         />
-        {/* Badan gerai */}
+
+        <circle cx="25.2" cy="20.6" r="3.2" fill="currentColor" />
         <path
-          d="M10 20.5V31.5H30V20.5"
-          stroke="currentColor"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {/* Pin lokasi hyperlocal di tengah gerai */}
-        <path
-          d="M20 31.2C20 31.2 24.2 27.6 24.2 24.8C24.2 22.5 22.3 20.8 20 20.8C17.7 20.8 15.8 22.5 15.8 24.8C15.8 27.6 20 31.2 20 31.2Z"
+          d="M19.4 31.2C19.4 27.5 21.9 25.2 25.2 25.2C28.5 25.2 31 27.5 31 31.2"
           fill="currentColor"
         />
-        <circle
-          cx="20"
-          cy="24.7"
-          r="1.6"
-          fill={isLight ? '#FFFFFF' : '#059669'}
+
+        {/* Garis pondasi persatuan */}
+        <path
+          d="M8.5 32.2H31.5"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
         />
       </svg>
     </span>
