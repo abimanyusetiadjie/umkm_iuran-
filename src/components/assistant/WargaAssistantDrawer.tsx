@@ -151,7 +151,7 @@ export function WargaAssistantDrawer({
       onClick={onClose}
     >
       <div
-        className="animate-sheet-up flex h-[86dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border-t border-border-subtle bg-canvas shadow-xl"
+        className="animate-sheet-up flex h-[85dvh] max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border-t border-border-subtle bg-canvas shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
         {/* Header Chat Emerald */}
@@ -193,7 +193,7 @@ export function WargaAssistantDrawer({
         </div>
 
         {/* Daftar Pesan */}
-        <div className="flex-1 space-y-3.5 overflow-y-auto px-4 py-4">
+        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4">
           {messages.map((msg, index) => {
             const isLatest = index === messages.length - 1;
 

@@ -1364,7 +1364,7 @@ export function KasAdminSection() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 pt-2">
+                <div className="grid grid-cols-2 gap-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
                   <Button
                     variant="secondary"
                     fullWidth
@@ -1485,7 +1485,7 @@ export function KasAdminSection() {
                   Kode Akses 4 digit dipakai warga untuk mengecek status lunas rumahnya sendiri secara privat di <strong>/kas</strong>.
                 </p>
 
-                <div className="grid grid-cols-2 gap-3 pt-2">
+                <div className="grid grid-cols-2 gap-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
                   <Button variant="secondary" fullWidth disabled={isSavingModal} onClick={closeModal}>
                     Batal
                   </Button>
@@ -1668,7 +1668,7 @@ export function KasAdminSection() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 pt-2">
+                <div className="grid grid-cols-2 gap-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
                   <Button
                     variant="secondary"
                     fullWidth

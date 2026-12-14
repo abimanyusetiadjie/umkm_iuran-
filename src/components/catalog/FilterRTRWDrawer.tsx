@@ -135,7 +135,7 @@ export function FilterRTRWDrawer({
               )}
             </div>
 
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-3 gap-2 min-[360px]:grid-cols-4">
               <button
                 type="button"
                 onClick={() => setDraftRw('')}

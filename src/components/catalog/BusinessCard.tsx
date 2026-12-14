@@ -25,12 +25,12 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
   const detailPath = `/usaha/${business.slug}`;
 
   return (
-    <article className="flex gap-3.5 bg-surface py-4 transition-colors">
-      {/* Foto Kiri 116×116px (Rounded-2xl, tanpa terjepit border kartu) */}
+    <article className="flex gap-3 bg-surface py-4 transition-colors min-[375px]:gap-3.5">
+      {/* Foto Kiri Responsif (96px di 320-360px, 112-116px di layar >= 375px — nol overflow!) */}
       <Link
         to={detailPath}
         aria-label={`Lihat detail ${business.name}`}
-        className="relative h-[116px] w-[116px] shrink-0 overflow-hidden rounded-2xl bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+        className="relative h-[96px] w-[96px] shrink-0 overflow-hidden rounded-2xl bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 min-[375px]:h-[112px] min-[375px]:w-[112px] sm:h-[116px] sm:w-[116px]"
       >
         {!imageError && business.image_url ? (
           <img
@@ -97,13 +97,13 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
           )}
         </div>
 
-        {/* Baris Bawah Tenang: Status WA Inline + 1 Tombol Chat WA 44px */}
-        <div className="mt-2 flex items-center justify-between gap-2">
+        {/* Baris Bawah Tenang: Status WA Inline + 1 Tombol Chat WA 44px (aman 320px–430px) */}
+        <div className="mt-2 flex items-center justify-between gap-1.5 min-[375px]:gap-2">
           <span className="inline-flex min-w-0 items-center gap-1 text-xs font-semibold text-slate-600">
             <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-wa-600" />
             <span className="truncate">
               {business.wa_clicks > 0
-                ? `${business.wa_clicks.toLocaleString('id-ID')}x Chat WA`
+                ? `${business.wa_clicks.toLocaleString('id-ID')}x WA`
                 : 'WA Aktif'}
             </span>
           </span>
@@ -112,7 +112,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
             type="button"
             onClick={() => onWhatsAppClick(business)}
             aria-label={`Chat WhatsApp ${business.name}`}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-wa-500 px-4 py-2 text-[13px] font-bold text-white transition-transform hover:bg-wa-600 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wa-600 cursor-pointer"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-wa-500 px-3 py-2 text-[13px] font-bold text-white transition-transform hover:bg-wa-600 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wa-600 min-[375px]:px-4 cursor-pointer"
           >
             <WhatsAppIcon className="h-4 w-4 shrink-0" />
             <span>Chat WA</span>
@@ -132,7 +132,7 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
   const detailPath = `/usaha/${business.slug}`;
 
   return (
-    <article className="w-[164px] shrink-0 snap-start bg-surface">
+    <article className="w-[156px] shrink-0 snap-start bg-surface min-[375px]:w-[168px]">
       <Link
         to={detailPath}
         className="relative block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"

@@ -160,8 +160,8 @@ export function HomePage() {
           {KELURAHAN_PROFILE.district}, {KELURAHAN_PROFILE.city}
         </h1>
 
-        {/* 1. Sticky Top Bar Pure Grab (Lokasi Wilayah + Pill Search Bar) */}
-        <header className="sticky top-0 z-20 border-b border-slate-100 bg-surface px-4 pt-3 pb-3">
+        {/* 1. Sticky Top Bar Pure Grab (Lokasi Wilayah + Pill Search Bar + safe-area top) */}
+        <header className="sticky top-0 z-20 border-b border-slate-100 bg-surface px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
           <div className="flex items-center gap-2">
             <Link
               to="/"

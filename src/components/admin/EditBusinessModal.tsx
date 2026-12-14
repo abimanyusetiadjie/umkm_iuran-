@@ -519,7 +519,7 @@ export function EditBusinessModal({
           </div>
         </form>
 
-        <div className="grid grid-cols-2 gap-3 border-t border-border-subtle bg-surface px-5 py-4">
+        <div className="grid grid-cols-2 gap-3 border-t border-border-subtle bg-surface px-5 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <Button variant="secondary" fullWidth disabled={isSaving} onClick={onClose}>
             Batal
           </Button>

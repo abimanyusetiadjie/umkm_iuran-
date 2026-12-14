@@ -397,7 +397,7 @@ export function AdminDashboardPage() {
 
   return (
     <MobileShell maxWidth="3xl">
-      <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface px-4 py-3">
+      <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <BrandLogo size="md" variant="filled" />
@@ -461,14 +461,14 @@ export function AdminDashboardPage() {
             aria-selected={adminModule === 'umkm'}
             onClick={() => setAdminModule('umkm')}
             className={[
-              'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-colors cursor-pointer',
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-2 min-[375px]:px-3 min-[375px]:text-sm cursor-pointer',
               adminModule === 'umkm'
                 ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
             ].join(' ')}
           >
             <Store className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Moderasi UMKM</span>
+            <span className="truncate">Moderasi UMKM</span>
             {stats.pendingCount > 0 && (
               <span
                 className={[
@@ -489,14 +489,14 @@ export function AdminDashboardPage() {
             aria-selected={adminModule === 'kas'}
             onClick={() => setAdminModule('kas')}
             className={[
-              'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-colors cursor-pointer',
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-2 min-[375px]:px-3 min-[375px]:text-sm cursor-pointer',
               adminModule === 'kas'
                 ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
             ].join(' ')}
           >
             <Wallet className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Kas &amp; Iuran RT</span>
+            <span className="truncate">Kas &amp; Iuran RT</span>
           </button>
         </div>
 

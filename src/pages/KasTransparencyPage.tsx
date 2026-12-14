@@ -221,23 +221,23 @@ export function KasTransparencyPage() {
 
   return (
     <MobileShell>
-      {/* Header Lapang & Ringkas (Khusus Nyaman Dibaca Orang Tua) */}
-      <header className="rounded-b-[28px] bg-gradient-to-b from-brand-600 to-brand-700 px-4 pt-4 pb-12 text-white">
-        <div className="flex items-center justify-between gap-2.5">
+      {/* Header Lapang & Ringkas (Responsif 320px–430px+ & safe-area iOS/Android) */}
+      <header className="rounded-b-[28px] bg-gradient-to-b from-brand-600 to-brand-700 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-12 text-white">
+        <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-extrabold tracking-tight text-white">
+            <h1 className="truncate text-lg font-extrabold tracking-tight text-white min-[375px]:text-xl">
               Kas RT {rt} / RW {rw}
             </h1>
-            <p className="mt-0.5 truncate text-sm font-medium text-emerald-100">
+            <p className="mt-0.5 truncate text-xs font-medium text-emerald-100 min-[375px]:text-sm">
               {formatPeriodMonth(periodMonth)} · {KELURAHAN_PROFILE.name}
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 min-[375px]:gap-2">
             <button
               type="button"
               onClick={handleOpenFilterSheet}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-brand-700 shadow-xs transition-transform active:scale-95 cursor-pointer"
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-white px-2.5 py-2 text-xs font-bold text-brand-700 shadow-xs transition-transform active:scale-95 min-[375px]:gap-1.5 min-[375px]:px-3.5 min-[375px]:text-sm cursor-pointer"
             >
               <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Ganti RT</span>
@@ -274,28 +274,28 @@ export function KasTransparencyPage() {
           <div className="space-y-4">
             <div>
               <p className="text-sm font-semibold text-ink-secondary">Saldo Kas Saat Ini</p>
-              <p className="mt-1 truncate text-3xl font-extrabold tracking-tight text-ink-primary sm:text-4xl">
+              <p className="mt-1 truncate text-2xl font-extrabold tracking-tight text-ink-primary min-[360px]:text-3xl sm:text-4xl">
                 {formatRupiah(totalBalance)}
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-brand-50 p-3">
+            <div className="grid grid-cols-2 gap-2.5 min-[375px]:gap-3">
+              <div className="min-w-0 rounded-xl bg-brand-50 p-2.5 min-[375px]:p-3">
                 <p className="flex items-center gap-1 text-xs font-bold text-emerald-800 uppercase">
                   <ArrowDownLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Masuk</span>
                 </p>
-                <p className="mt-1 truncate text-base font-extrabold text-brand-700 sm:text-lg">
+                <p className="mt-1 truncate text-sm font-extrabold text-brand-700 min-[360px]:text-base sm:text-lg">
                   +{formatRupiah(periodIncome)}
                 </p>
               </div>
 
-              <div className="rounded-xl bg-red-50 p-3">
+              <div className="min-w-0 rounded-xl bg-red-50 p-2.5 min-[375px]:p-3">
                 <p className="flex items-center gap-1 text-xs font-bold text-red-800 uppercase">
                   <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Keluar</span>
                 </p>
-                <p className="mt-1 truncate text-base font-extrabold text-red-700 sm:text-lg">
+                <p className="mt-1 truncate text-sm font-extrabold text-red-700 min-[360px]:text-base sm:text-lg">
                   -{formatRupiah(periodExpense)}
                 </p>
               </div>
@@ -334,14 +334,14 @@ export function KasTransparencyPage() {
             aria-selected={activeTab === 'mutasi'}
             onClick={() => setActiveTab('mutasi')}
             className={[
-              'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-colors sm:text-base cursor-pointer',
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-2 min-[375px]:px-3 min-[375px]:text-sm sm:text-base cursor-pointer',
               activeTab === 'mutasi'
                 ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-ink-secondary hover:bg-slate-100',
             ].join(' ')}
           >
             <Receipt className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Catatan Kas</span>
+            <span className="truncate">Catatan Kas</span>
           </button>
 
           <button
@@ -350,14 +350,14 @@ export function KasTransparencyPage() {
             aria-selected={activeTab === 'cek-pribadi'}
             onClick={() => setActiveTab('cek-pribadi')}
             className={[
-              'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-colors sm:text-base cursor-pointer',
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-2 min-[375px]:px-3 min-[375px]:text-sm sm:text-base cursor-pointer',
               activeTab === 'cek-pribadi'
                 ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-ink-secondary hover:bg-slate-100',
             ].join(' ')}
           >
             <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Cek Iuran Saya</span>
+            <span className="truncate">Cek Iuran Saya</span>
           </button>
         </div>
 

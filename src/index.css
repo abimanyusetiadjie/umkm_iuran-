@@ -35,14 +35,34 @@
     font-family: var(--font-sans);
     background-color: var(--color-canvas);
     color: var(--color-ink-primary);
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
     margin: 0;
     min-height: 100dvh;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
     background-color: var(--color-canvas);
     color: var(--color-ink-primary);
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  /* Mencegah <input type="date"> meluap dari container flex/grid pada Safari iOS */
+  input[type='date'] {
+    min-width: 0;
+    max-width: 100%;
+    -webkit-appearance: none;
   }
 }
 

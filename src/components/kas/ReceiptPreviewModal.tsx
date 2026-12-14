@@ -114,7 +114,7 @@ export function ReceiptPreviewModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 border-t border-border-subtle bg-surface px-4 py-3">
+        <div className="grid grid-cols-2 gap-2.5 border-t border-border-subtle bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <a
             href={transaction.receipt_url}
             target="_blank"

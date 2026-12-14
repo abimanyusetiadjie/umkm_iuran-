@@ -12,8 +12,8 @@ export function Skeleton({ className = '', ...props }: HTMLAttributes<HTMLDivEle
 
 export function BusinessCardSkeleton() {
   return (
-    <article aria-hidden="true" className="flex gap-3.5 bg-surface py-4">
-      <Skeleton className="h-[116px] w-[116px] shrink-0 rounded-2xl" />
+    <article aria-hidden="true" className="flex gap-3 bg-surface py-4 min-[375px]:gap-3.5">
+      <Skeleton className="h-[96px] w-[96px] shrink-0 rounded-2xl min-[375px]:h-[112px] min-[375px]:w-[112px] sm:h-[116px] sm:w-[116px]" />
       <div className="flex flex-1 flex-col justify-between py-0.5">
         <div className="space-y-2">
           <Skeleton className="h-4 w-4/5" />
