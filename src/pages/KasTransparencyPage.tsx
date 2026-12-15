@@ -34,6 +34,7 @@ import {
   formatPeriodMonth,
   formatRupiah,
   formatShortDate,
+  formatTransactionTitle,
   getCurrentPeriodMonth,
   getRecentPeriodOptions,
 } from '../lib/kasHelpers';
@@ -464,7 +465,7 @@ export function KasTransparencyPage() {
 
                           <div className="min-w-0 flex-1 space-y-1">
                             <h3 className="break-words text-base font-bold leading-snug text-ink-primary">
-                              {tx.title}
+                              {formatTransactionTitle(tx.title)}
                             </h3>
                             <p className="text-sm text-ink-secondary">
                               {formatShortDate(tx.transaction_date)}

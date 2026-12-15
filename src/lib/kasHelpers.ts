@@ -76,6 +76,16 @@ export function formatPeriodMonth(periodMonth: string): string {
   return monthName ? `${monthName} ${year}` : periodMonth;
 }
 
+/**
+ * Mengubah judul mutasi yang mengandung kode bulan `YYYY-MM` (misal dari seed SQL `2026-12`)
+ * menjadi bahasa warga yang natural ("Desember 2026").
+ */
+export function formatTransactionTitle(title: string): string {
+  return title.replace(/\b(\d{4})-(0[1-9]|1[0-2])\b/g, (match) =>
+    formatPeriodMonth(match)
+  );
+}
+
 export function getRecentPeriodOptions(monthsBack = 6): Array<{ value: string; label: string }> {
   const options: Array<{ value: string; label: string }> = [];
   const now = new Date();

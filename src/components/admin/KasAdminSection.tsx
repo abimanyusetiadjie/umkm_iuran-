@@ -52,6 +52,7 @@ import {
   formatPeriodMonth,
   formatRupiah,
   formatShortDate,
+  formatTransactionTitle,
   getCurrentPeriodMonth,
   getRecentPeriodOptions,
   getTodayIsoDate,
@@ -1127,7 +1128,7 @@ export function KasAdminSection() {
                         </span>
                         <div className="min-w-0">
                           <h3 className="break-words text-sm font-bold text-ink-primary">
-                            {tx.title}
+                            {formatTransactionTitle(tx.title)}
                           </h3>
                           <p className="mt-0.5 text-xs text-ink-secondary">
                             {CASH_CATEGORY_LABELS[tx.category]} · {formatShortDate(tx.transaction_date)}

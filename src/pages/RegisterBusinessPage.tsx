@@ -354,7 +354,7 @@ export function RegisterBusinessPage() {
         : 'Kirim Pendaftaran';
 
   const inputBaseClass =
-    'h-12 w-full rounded-xl border bg-surface px-3.5 text-base text-ink-primary placeholder:text-slate-400 transition-colors focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:bg-slate-100';
+    'h-12 w-full rounded-xl border bg-surface px-3.5 text-base text-ink-primary placeholder:text-slate-500 transition-colors focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:bg-slate-100';
 
   return (
     <MobileShell>
@@ -368,7 +368,7 @@ export function RegisterBusinessPage() {
         </Link>
       </header>
 
-      <main className="flex-1 px-4 py-5">
+      <main className="flex-1 px-4 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))]">
         {submittedBusiness ? (
           <section
             aria-live="polite"
@@ -548,7 +548,7 @@ export function RegisterBusinessPage() {
                         onChange={(e) => updateField('rw', e.target.value)}
                         className={`${inputBaseClass} appearance-none pr-10 ${errors.rw ? 'border-red-500' : 'border-slate-300'}`}
                       >
-                        <option value="">Pilih RW (01–11)</option>
+                        <option value="">Pilih RW</option>
                         {RW_OPTIONS.map((num) => (
                           <option key={num} value={num}>
                             RW {num}

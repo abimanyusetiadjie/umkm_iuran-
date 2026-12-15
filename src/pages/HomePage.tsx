@@ -217,7 +217,7 @@ export function HomePage() {
             type="button"
             onClick={() => setIsWilayahOpen(true)}
             className={[
-              'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+              'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
               compactWilayah
                 ? 'border-brand-600 bg-brand-50 text-brand-700'
                 : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
@@ -231,7 +231,7 @@ export function HomePage() {
             type="button"
             onClick={() => setSortMode('popular')}
             className={[
-              'inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+              'inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
               sortMode === 'popular'
                 ? 'border-brand-600 bg-brand-600 text-white'
                 : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
@@ -245,7 +245,7 @@ export function HomePage() {
             type="button"
             onClick={() => setSortMode('newest')}
             className={[
-              'inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+              'inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
               sortMode === 'newest'
                 ? 'border-brand-600 bg-brand-600 text-white'
                 : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
@@ -378,7 +378,7 @@ export function HomePage() {
                     <span className="text-xs font-semibold text-brand-700">Geser →</span>
                   </div>
 
-                  <div className="flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-1 no-scrollbar">
+                  <div className="flex scroll-pl-4 snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-1 no-scrollbar">
                     {popularCarousel.map((business) => (
                       <BusinessCarouselCard
                         key={`pop-${business.id}`}

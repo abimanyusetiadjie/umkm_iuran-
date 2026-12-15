@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Clock,
   ExternalLink,
+  Flame,
   MapPin,
   RefreshCw,
   SearchX,
@@ -218,7 +219,7 @@ export function BusinessDetailPage() {
         </main>
       ) : (
         <>
-          <main className="flex-1 pb-24">
+          <main className="flex-1 pb-28">
             <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
               {!imageError && business.image_url ? (
                 <img
@@ -250,11 +251,17 @@ export function BusinessDetailPage() {
                     RT {business.rt} / RW {business.rw}
                   </Badge>
                   <Badge
-                    variant="whatsapp"
-                    icon={<WhatsAppIcon className="h-3.5 w-3.5 text-wa-600" />}
+                    variant={business.wa_clicks > 0 ? 'pending' : 'whatsapp'}
+                    icon={
+                      business.wa_clicks > 0 ? (
+                        <Flame className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                      ) : (
+                        <WhatsAppIcon className="h-3.5 w-3.5 text-wa-600" />
+                      )
+                    }
                   >
                     {business.wa_clicks > 0
-                      ? `${business.wa_clicks.toLocaleString('id-ID')}x Chat WA`
+                      ? `${business.wa_clicks.toLocaleString('id-ID')} warga menghubungi`
                       : 'WA Aktif'}
                   </Badge>
                 </div>
@@ -343,7 +350,7 @@ export function BusinessDetailPage() {
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-3.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-50"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-3.5 py-2 text-sm font-bold text-ink-primary transition-colors hover:bg-slate-50 sm:w-auto"
                 >
                   <ExternalLink className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
                   <span>Cari di Google Maps</span>

@@ -258,14 +258,14 @@ export function WargaAssistantDrawer({
                             <Link
                               to={`/usaha/${business.slug}`}
                               onClick={onClose}
-                              className="inline-flex min-h-9 flex-1 items-center justify-center rounded-lg border border-slate-300 bg-surface px-2.5 text-xs font-bold text-ink-primary hover:bg-slate-50"
+                              className="inline-flex min-h-10 flex-1 items-center justify-center rounded-lg border border-slate-300 bg-surface px-2.5 text-xs font-bold text-ink-primary hover:bg-slate-50"
                             >
                               Detail
                             </Link>
                             <button
                               type="button"
                               onClick={() => handleOpenWhatsApp(business)}
-                              className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg bg-wa-500 px-2.5 text-xs font-bold text-white hover:bg-wa-600 cursor-pointer"
+                              className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-lg bg-wa-500 px-2.5 text-xs font-bold text-white hover:bg-wa-600 cursor-pointer"
                             >
                               <WhatsAppIcon className="h-3.5 w-3.5 shrink-0" />
                               <span>Chat WA</span>
@@ -334,7 +334,7 @@ export function WargaAssistantDrawer({
             onChange={(event) => setInput(event.target.value)}
             placeholder="Tanya: cari kuliner RW 04, servis AC..."
             aria-label="Ketik pertanyaan untuk Asisten UMKM Warga"
-            className="h-12 flex-1 rounded-xl border border-slate-300 bg-canvas px-3.5 text-base text-ink-primary placeholder:text-slate-400 transition-colors focus:border-brand-600 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:opacity-60"
+            className="h-12 flex-1 rounded-xl border border-slate-300 bg-canvas px-3.5 text-base text-ink-primary placeholder:text-slate-500 transition-colors focus:border-brand-600 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:opacity-60"
           />
           <button
             type="submit"

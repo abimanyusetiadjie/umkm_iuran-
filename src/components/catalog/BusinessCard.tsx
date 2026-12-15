@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, MapPin, Store } from 'lucide-react';
+import { Clock, Flame, MapPin, Sparkles, Store } from 'lucide-react';
 import type { Business } from '../../types/database';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
 import { getCategoryIcon, getCategoryTheme } from './CategoryPills';
@@ -12,9 +12,9 @@ export interface BusinessCardProps {
 
 /**
  * Pure Grab Clean List Row:
- * - Tanpa kotak border kartu (duduk langsung di atas latar putih bersih, dipisahkan garis rambut tipis).
- * - Foto kiri lebih besar 116×116px (rounded-2xl), spasi teks lega, dan hanya 1 tombol hijau Chat WA
- *   agar tampilan setenang dan sebersih aplikasi GrabFood asli.
+ * - Tanpa kotak border kartu, foto kiri responsif (96px di 320–360px, 112–116px di >= 375px).
+ * - Social proof memakai bahasa manusia hangat ("14 peminat" / "Baru") dengan ikon non-WA
+ *   sehingga hanya ada 1 ikon WhatsApp tegas di tombol CTA (nol duplikasi ikon WA).
  */
 export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
@@ -23,10 +23,11 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
   const categoryTheme = getCategoryTheme(business.categories?.icon);
   const categoryName = business.categories?.name ?? 'UMKM Warga';
   const detailPath = `/usaha/${business.slug}`;
+  const hasClicks = business.wa_clicks > 0;
 
   return (
     <article className="flex gap-3 bg-surface py-4 transition-colors min-[375px]:gap-3.5">
-      {/* Foto Kiri Responsif (96px di 320-360px, 112-116px di layar >= 375px — nol overflow!) */}
+      {/* Foto Kiri Responsif (96px di 320–360px, 112–116px di >= 375px) */}
       <Link
         to={detailPath}
         aria-label={`Lihat detail ${business.name}`}
@@ -51,7 +52,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
         </span>
       </Link>
 
-      {/* Kolom Info Tipografi Bersih & 1 Aksi WA Sejajar Bawah Foto */}
+      {/* Kolom Info Tipografi Bersih & 1 Aksi WA Tunggal */}
       <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
         <div>
           <Link
@@ -78,7 +79,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
           {(business.price_range || business.open_hours) && (
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-snug">
               {business.price_range && (
-                <span className="truncate font-bold text-ink-primary">
+                <span className="truncate font-bold text-brand-700">
                   {business.price_range}
                 </span>
               )}
@@ -97,14 +98,18 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
           )}
         </div>
 
-        {/* Baris Bawah Tenang: Status WA Inline + 1 Tombol Chat WA 44px (aman 320px–430px) */}
+        {/* Baris Bawah: Social Proof Bahasa Warga (non-WA icon) + 1 Tombol Chat WA 44px */}
         <div className="mt-2 flex items-center justify-between gap-1.5 min-[375px]:gap-2">
           <span className="inline-flex min-w-0 items-center gap-1 text-xs font-semibold text-slate-600">
-            <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-wa-600" />
+            {hasClicks ? (
+              <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
+            )}
             <span className="truncate">
-              {business.wa_clicks > 0
-                ? `${business.wa_clicks.toLocaleString('id-ID')}x WA`
-                : 'WA Aktif'}
+              {hasClicks
+                ? `${business.wa_clicks.toLocaleString('id-ID')} peminat`
+                : 'UMKM Baru'}
             </span>
           </span>
 
@@ -124,15 +129,17 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
 }
 
 /**
- * Kartu Horizontal Carousel Clean ("Populer di Meruya Utara") tanpa kotak border berat,
- * mengikuti gaya carousel merchant GrabFood.
+ * Kartu Horizontal Carousel Clean ("Populer di Meruya Utara") bergaya GrabFood:
+ * - Judul 2 baris rapi (tidak terpotong tanggung) dengan tinggi kartu seragam.
+ * - Harga tegas berwarna Emerald & social proof "14 peminat" (bebas ikon WA kembar).
  */
 export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
   const detailPath = `/usaha/${business.slug}`;
+  const hasClicks = business.wa_clicks > 0;
 
   return (
-    <article className="w-[156px] shrink-0 snap-start bg-surface min-[375px]:w-[168px]">
+    <article className="flex w-[164px] shrink-0 snap-start flex-col bg-surface min-[375px]:w-[176px]">
       <Link
         to={detailPath}
         className="relative block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
@@ -153,25 +160,33 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
 
         <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center gap-0.5 rounded-md bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
           <MapPin className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-          <span>RW {business.rw}</span>
+          <span>
+            RT {business.rt}/RW {business.rw}
+          </span>
         </span>
       </Link>
 
-      <div className="pt-2">
+      <div className="flex flex-1 flex-col justify-between pt-2.5">
         <Link to={detailPath} className="block">
-          <h3 className="line-clamp-1 text-[15px] font-extrabold leading-snug tracking-[-0.01em] text-ink-primary hover:text-brand-700">
+          <h3 className="line-clamp-2 min-h-[2.6em] text-[15px] font-extrabold leading-[1.3] tracking-[-0.01em] text-ink-primary hover:text-brand-700">
             {business.name}
           </h3>
-          <p className="mt-0.5 line-clamp-1 text-[13px] font-medium text-slate-600">
+          <p className="mt-1 line-clamp-1 text-[13px] font-bold text-brand-700">
             {business.price_range || business.categories?.name || 'UMKM Warga'}
           </p>
         </Link>
 
-        <div className="mt-2 flex items-center justify-between gap-1.5">
+        <div className="mt-2.5 flex items-center justify-between gap-2">
           <span className="inline-flex min-w-0 items-center gap-1 text-xs font-semibold text-slate-600">
-            <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-wa-600" />
+            {hasClicks ? (
+              <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
+            )}
             <span className="truncate">
-              {business.wa_clicks > 0 ? `${business.wa_clicks}x WA` : 'WA Aktif'}
+              {hasClicks
+                ? `${business.wa_clicks.toLocaleString('id-ID')} peminat`
+                : 'Baru'}
             </span>
           </span>
 
@@ -179,9 +194,9 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
             type="button"
             onClick={() => onWhatsAppClick(business)}
             aria-label={`Chat WhatsApp ${business.name}`}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-wa-500 text-white transition-transform hover:bg-wa-600 active:scale-95 cursor-pointer"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-wa-500 text-white shadow-xs transition-transform hover:bg-wa-600 active:scale-95 cursor-pointer"
           >
-            <WhatsAppIcon className="h-4 w-4" />
+            <WhatsAppIcon className="h-5 w-5" />
           </button>
         </div>
       </div>
