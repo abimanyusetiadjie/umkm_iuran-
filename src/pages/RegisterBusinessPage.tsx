@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -17,6 +18,7 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  RotateCcw,
   Send,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -35,12 +37,28 @@ import {
   KELURAHAN_PROFILE,
   RW_OPTIONS,
 } from '../lib/kelurahan';
+import { getSavedRtRw } from '../lib/preferences';
 import { slugify } from '../lib/slugify';
 import { supabase, UMKM_IMAGES_BUCKET } from '../lib/supabase';
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '../lib/whatsapp';
 import type { NewBusinessPayload } from '../types/database';
 
 const MAX_SERVER_IMAGE_BYTES = 524288; // 512 KB sesuai batas bucket umkm-images
+const DRAFT_STORAGE_KEY = 'lw_meruya_register_draft_v1';
+
+const ORDERED_FIELD_IDS: ReadonlyArray<[FormFieldKey, string]> = [
+  ['name', 'business-name'],
+  ['ownerName', 'owner-name'],
+  ['categoryId', 'business-category'],
+  ['rw', 'business-rw'],
+  ['rt', 'business-rt'],
+  ['addressLandmark', 'address-landmark'],
+  ['whatsappInput', 'whatsapp-number'],
+  ['priceRange', 'price-range'],
+  ['openHours', 'open-hours'],
+  ['description', 'business-description'],
+  ['image', 'business-photo-trigger'],
+];
 
 type SubmitStage = 'idle' | 'uploading' | 'saving';
 
@@ -72,6 +90,55 @@ const INITIAL_FORM_VALUES: FormValues = {
   openHours: '',
   description: '',
 };
+
+function readInitialDraft(): { values: FormValues; restored: boolean } {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null) {
+        const obj = parsed as Partial<Record<keyof FormValues, unknown>>;
+        const merged: FormValues = {
+          name: typeof obj.name === 'string' ? obj.name : '',
+          ownerName: typeof obj.ownerName === 'string' ? obj.ownerName : '',
+          categoryId: typeof obj.categoryId === 'string' ? obj.categoryId : '',
+          rw: typeof obj.rw === 'string' && RW_OPTIONS.includes(obj.rw) ? obj.rw : '',
+          rt: typeof obj.rt === 'string' && /^\d{2}$/.test(obj.rt) ? obj.rt : '',
+          addressLandmark: typeof obj.addressLandmark === 'string' ? obj.addressLandmark : '',
+          whatsappInput: typeof obj.whatsappInput === 'string' ? obj.whatsappInput : '',
+          priceRange: typeof obj.priceRange === 'string' ? obj.priceRange : '',
+          openHours: typeof obj.openHours === 'string' ? obj.openHours : '',
+          description: typeof obj.description === 'string' ? obj.description : '',
+        };
+        const hasAnyInput = Object.values(merged).some((v) => v.trim().length > 0);
+        if (hasAnyInput) {
+          return { values: merged, restored: true };
+        }
+      }
+    }
+  } catch {
+    // Abaikan jika sessionStorage tidak tersedia.
+  }
+
+  // Jika tidak ada draf namun warga sudah pernah memilih RT/RW sebelumnya, bantu isikan otomatis.
+  const saved = getSavedRtRw();
+  if (saved && getRtOptionsForRw(saved.rw).includes(saved.rt)) {
+    return {
+      values: { ...INITIAL_FORM_VALUES, rw: saved.rw, rt: saved.rt },
+      restored: false,
+    };
+  }
+
+  return { values: INITIAL_FORM_VALUES, restored: false };
+}
+
+function clearSavedDraft(): void {
+  try {
+    window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // Abaikan jika storage dibatasi.
+  }
+}
 
 function formatSizeLabel(sizeKB: number): string {
   if (sizeKB >= 1024) {
@@ -151,7 +218,9 @@ export function RegisterBusinessPage() {
   } = useCategories();
   usePageTitle('Daftarkan Usaha Warga');
 
-  const [values, setValues] = useState<FormValues>(INITIAL_FORM_VALUES);
+  const initialDraft = useMemo(() => readInitialDraft(), []);
+  const [values, setValues] = useState<FormValues>(initialDraft.values);
+  const [hasRestoredDraft, setHasRestoredDraft] = useState<boolean>(initialDraft.restored);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitStage, setSubmitStage] = useState<SubmitStage>('idle');
@@ -179,6 +248,37 @@ export function RegisterBusinessPage() {
       }
     };
   }, [previewUrl]);
+
+  // Simpan draf isian teks ke sessionStorage secara otomatis agar tidak hilang bila browser ter-refresh
+  useEffect(() => {
+    if (submittedBusiness) return;
+    const hasAnyValue = Object.values(values).some((val) => val.trim().length > 0);
+    try {
+      if (hasAnyValue) {
+        window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(values));
+      } else {
+        window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      }
+    } catch {
+      // Abaikan jika sessionStorage penuh atau dibatasi
+    }
+  }, [values, submittedBusiness]);
+
+  const completedRequiredCount = useMemo(() => {
+    let count = 0;
+    if (values.name.trim().length >= 2) count += 1;
+    if (values.ownerName.trim().length >= 2) count += 1;
+    if (values.categoryId) count += 1;
+    if (values.rw && values.rt) count += 1;
+    if (values.addressLandmark.trim().length >= 3) count += 1;
+    if (values.whatsappInput.trim().length > 0 && isValidWhatsAppNumber(values.whatsappInput)) {
+      count += 1;
+    }
+    if (values.description.trim().length >= 5) count += 1;
+    if (compressedImage) count += 1;
+    return count;
+  }, [values, compressedImage]);
+  const completionPercent = Math.round((completedRequiredCount / 8) * 100);
 
   const normalizedWaPreview = normalizeWhatsAppNumber(values.whatsappInput);
   const isWaPreviewValid =
@@ -242,7 +342,9 @@ export function RegisterBusinessPage() {
   );
 
   const handleResetForNewSubmission = useCallback(() => {
+    clearSavedDraft();
     setValues(INITIAL_FORM_VALUES);
+    setHasRestoredDraft(false);
     setErrors({});
     setSubmitError(null);
     setSubmitStage('idle');
@@ -267,7 +369,21 @@ export function RegisterBusinessPage() {
     const validationErrors = validateForm(values, compressedImage);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
-      toast.error('Mohon periksa kembali kolom yang bertanda merah.');
+      toast.error('Mohon lengkapi kolom yang ditandai merah.');
+
+      // Gulir halus & fokus langsung ke kolom pertama yang belum valid agar warga tidak bingung
+      for (const [fieldKey, elementId] of ORDERED_FIELD_IDS) {
+        if (validationErrors[fieldKey]) {
+          const targetEl = document.getElementById(elementId);
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            window.setTimeout(() => {
+              targetEl.focus({ preventScroll: true });
+            }, 250);
+          }
+          break;
+        }
+      }
       return;
     }
 
@@ -328,6 +444,8 @@ export function RegisterBusinessPage() {
         );
       }
 
+      clearSavedDraft();
+      setHasRestoredDraft(false);
       setSubmittedBusiness({
         name: payload.name,
         rw: payload.rw,
@@ -423,6 +541,38 @@ export function RegisterBusinessPage() {
               <p className="text-base leading-relaxed text-ink-secondary">
                 Gratis dan tanpa perlu buat akun. Isi data usaha Anda di {KELURAHAN_PROFILE.name} ({KELURAHAN_PROFILE.district}) agar mudah ditemukan tetangga sekitar.
               </p>
+            </div>
+
+            {/* Indikator Progres Ringkas 8 Data Wajib + Info Draf Tersimpan */}
+            <div className="space-y-2 rounded-2xl border border-emerald-200/80 bg-surface p-3.5 shadow-xs">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                <span className="text-ink-primary">
+                  Kelengkapan Data Wajib: {completedRequiredCount} / 8
+                </span>
+                <span className="text-brand-700">{completionPercent}%</span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className="h-full rounded-full bg-brand-600 transition-all duration-300"
+                  style={{ width: `${completionPercent}%` }}
+                />
+              </div>
+
+              {hasRestoredDraft && (
+                <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                  <span className="font-medium text-emerald-800">
+                    Draf ketikan Anda sebelumnya dipulihkan otomatis.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleResetForNewSubmission}
+                    className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 font-bold text-slate-600 hover:bg-slate-100 hover:text-ink-primary cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Kosongkan</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {submitError && (
@@ -812,6 +962,7 @@ export function RegisterBusinessPage() {
                   </div>
                 ) : (
                   <button
+                    id="business-photo-trigger"
                     type="button"
                     disabled={isBusy}
                     onClick={() => fileInputRef.current?.click()}

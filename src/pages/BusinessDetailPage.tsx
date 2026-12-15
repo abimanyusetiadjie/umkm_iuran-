@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -9,16 +9,20 @@ import {
   MapPin,
   RefreshCw,
   SearchX,
+  Share2,
   Store,
   Tag,
   User,
+  ZoomIn,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { getCategoryIcon } from '../components/catalog/CategoryPills';
 import { QRCodeShareCard } from '../components/detail/QRCodeShareCard';
 import { StickyWhatsAppBar } from '../components/detail/StickyWhatsAppBar';
 import { MobileShell } from '../components/layout/MobileShell';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { ImageLightbox } from '../components/ui/ImageLightbox';
 import { Skeleton } from '../components/ui/Skeleton';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -81,11 +85,20 @@ function BusinessDetailSkeleton() {
 
 export function BusinessDetailPage() {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [business, setBusiness] = useState<Business | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [imageError, setImageError] = useState<boolean>(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
+
+  const cameFromCatalog =
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    'fromCatalog' in location.state &&
+    (location.state as { fromCatalog?: unknown }).fromCatalog === true;
 
   const fetchBusinessDetail = useCallback(async () => {
     if (!slug) {
@@ -131,33 +144,74 @@ export function BusinessDetailPage() {
     void fetchBusinessDetail();
   }, [fetchBusinessDetail]);
 
-  useEffect(() => {
-    const defaultTitle = `${KELURAHAN_PROFILE.appName} — ${KELURAHAN_PROFILE.name}`;
-
-    document.title = business
-      ? `${business.name} — ${KELURAHAN_PROFILE.appName}`
-      : defaultTitle;
-
-    return () => {
-      document.title = defaultTitle;
-    };
-  }, [business]);
-
   const CategoryIcon = getCategoryIcon(business?.categories?.icon);
   const categoryName = business?.categories?.name ?? 'UMKM Warga';
   const rwAreaHint = getRwAreaHint(business?.rw);
-  usePageTitle(business ? `${business.name} — ${KELURAHAN_PROFILE.appName}` : KELURAHAN_PROFILE.appName);
+  usePageTitle(
+    business ? `${business.name} — ${KELURAHAN_PROFILE.appName}` : KELURAHAN_PROFILE.appName
+  );
+
+  const handleQuickShare = useCallback(async () => {
+    if (!business) return;
+    const shareUrl = window.location.href;
+    const shareText = `Cek ${business.name} (RT ${business.rt}/RW ${business.rw}, ${KELURAHAN_PROFILE.name})`;
+
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: business.name,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success('Tautan usaha berhasil disalin!');
+    } catch {
+      toast.error('Gagal menyalin tautan. Silakan salin langsung dari browser.');
+    }
+  }, [business]);
 
   return (
     <MobileShell>
-      <header className="sticky top-0 z-30 flex min-h-14 items-center border-b border-border-subtle bg-surface px-3 pt-[env(safe-area-inset-top)]">
-        <Link
-          to="/umkm"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
-        >
-          <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span>Kembali ke UMKM Warga</span>
-        </Link>
+      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 pt-[env(safe-area-inset-top)]">
+        {cameFromCatalog ? (
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+          >
+            <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>Kembali</span>
+          </button>
+        ) : (
+          <Link
+            to="/umkm"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
+          >
+            <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>Kembali ke UMKM Warga</span>
+          </Link>
+        )}
+
+        {business && (
+          <button
+            type="button"
+            onClick={() => void handleQuickShare()}
+            aria-label={`Bagikan tautan ${business.name}`}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface px-3 py-2 text-xs font-bold text-ink-primary transition-colors hover:bg-slate-50 active:scale-95 cursor-pointer"
+          >
+            <Share2 className="h-4 w-4 text-brand-600" aria-hidden="true" />
+            <span className="hidden min-[360px]:inline">Bagikan</span>
+          </button>
+        )}
       </header>
 
       {isLoading ? (
@@ -222,14 +276,25 @@ export function BusinessDetailPage() {
       ) : (
         <>
           <main className="flex-1 pb-28">
-            <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+            <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
               {!imageError && business.image_url ? (
-                <img
-                  src={business.image_url}
-                  alt={business.name}
-                  onError={() => setImageError(true)}
-                  className="h-full w-full object-cover"
-                />
+                <button
+                  type="button"
+                  onClick={() => setIsLightboxOpen(true)}
+                  aria-label={`Perbesar foto ${business.name}`}
+                  className="group relative block h-full w-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                >
+                  <img
+                    src={business.image_url}
+                    alt={business.name}
+                    onError={() => setImageError(true)}
+                    className="h-full w-full object-cover transition-transform duration-200 group-active:scale-[0.99]"
+                  />
+                  <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-slate-900/80 px-3 py-1.5 text-xs font-bold text-white shadow-xs">
+                    <ZoomIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Perbesar</span>
+                  </span>
+                </button>
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100 text-slate-400">
                   <Store className="h-12 w-12" aria-hidden="true" />
@@ -378,6 +443,16 @@ export function BusinessDetailPage() {
           </main>
 
           <StickyWhatsAppBar business={business} />
+
+          {!imageError && business.image_url && (
+            <ImageLightbox
+              isOpen={isLightboxOpen}
+              imageUrl={business.image_url}
+              alt={business.name}
+              caption={`RT ${business.rt} / RW ${business.rw} · ${business.address_landmark}`}
+              onClose={() => setIsLightboxOpen(false)}
+            />
+          )}
         </>
       )}
     </MobileShell>

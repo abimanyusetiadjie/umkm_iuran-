@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Lock, Plus, ShieldCheck } from 'lucide-react';
 import { FloatingAssistantButton } from '../components/assistant/FloatingAssistantButton';
 import { WargaAssistantDrawer } from '../components/assistant/WargaAssistantDrawer';
 import { MobileShell } from '../components/layout/MobileShell';
+import { InstallAppBanner } from '../components/pwa/InstallAppBanner';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { MeruyaHeroIllustration } from '../components/ui/MeruyaHeroIllustration';
 import { KasRtArtIcon, UmkmArtIcon } from '../components/ui/ServiceArtIcons';
 import { useCategories } from '../hooks/useCategories';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { KELURAHAN_PROFILE } from '../lib/kelurahan';
+import { getSavedRtRw, getTimeBasedGreeting } from '../lib/preferences';
 import { supabase } from '../lib/supabase';
 
 /**
@@ -25,6 +27,15 @@ export function PortalHomePage() {
   const [activeUmkmCount, setActiveUmkmCount] = useState<number | null>(null);
   const { categories } = useCategories();
   usePageTitle();
+
+  const greeting = useMemo(() => getTimeBasedGreeting(), []);
+  const savedRtRw = useMemo(() => getSavedRtRw(), []);
+  const kasLink = savedRtRw
+    ? `/kas?rw=${savedRtRw.rw}&rt=${savedRtRw.rt}`
+    : '/kas';
+  const cekIuranLink = savedRtRw
+    ? `/kas?tab=cek-pribadi&rw=${savedRtRw.rw}&rt=${savedRtRw.rt}`
+    : '/kas?tab=cek-pribadi';
 
   useEffect(() => {
     let cancelled = false;
@@ -66,11 +77,10 @@ export function PortalHomePage() {
                 {KELURAHAN_PROFILE.name}
               </span>
               <h1 className="mt-2.5 text-[21px] font-extrabold leading-[1.18] tracking-tight text-ink-primary min-[375px]:text-[24px]">
-                Pilih layanan warga dengan mudah!
+                {greeting}
               </h1>
-              <p className="mt-1.5 text-xs font-semibold text-slate-600">
-                {KELURAHAN_PROFILE.district} · {KELURAHAN_PROFILE.city}{' '}
-                {KELURAHAN_PROFILE.postalCode}
+              <p className="mt-1 text-xs font-semibold text-slate-600">
+                Pilih layanan warga · {KELURAHAN_PROFILE.district} {KELURAHAN_PROFILE.postalCode}
               </p>
             </div>
 
@@ -126,7 +136,7 @@ export function PortalHomePage() {
 
             {/* KANAN: Kas & Iuran RT */}
             <Link
-              to="/kas"
+              to={kasLink}
               className="group flex flex-col items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600"
             >
               <span className="flex h-[104px] w-[104px] items-center justify-center rounded-[28px] border-[3px] border-white bg-gradient-to-br from-[#FDE68A] to-[#FBBF24] shadow-[0_14px_30px_-8px_rgba(217,119,6,0.32)] transition-transform duration-150 group-hover:scale-[1.03] group-active:scale-95 min-[375px]:h-[116px] min-[375px]:w-[116px] min-[375px]:rounded-[30px] sm:h-32 sm:w-32">
@@ -170,13 +180,17 @@ export function PortalHomePage() {
               </Link>
 
               <Link
-                to="/kas?tab=cek-pribadi"
+                to={cekIuranLink}
                 className="inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-surface px-2.5 py-2.5 text-xs font-bold text-ink-primary shadow-[0_1px_3px_rgba(15,23,42,0.03)] transition-colors hover:border-amber-400 hover:bg-amber-50/40 active:scale-[0.98] min-[375px]:px-3 min-[375px]:text-sm"
               >
                 <Lock className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-                <span className="truncate">Cek Iuran Saya</span>
+                <span className="truncate">
+                  {savedRtRw ? `Iuran RT ${savedRtRw.rt}` : 'Cek Iuran Saya'}
+                </span>
               </Link>
             </div>
+
+            <InstallAppBanner />
           </section>
 
           {/* 5. Footer Halus Bebas Tabrakan dengan Tombol Mengambang Tanya (pb-24 di atas) */}

@@ -18,11 +18,13 @@ export interface BusinessCardProps {
  */
 export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
 
   const CategoryIcon = getCategoryIcon(business.categories?.icon);
   const categoryTheme = getCategoryTheme(business.categories?.icon);
   const categoryName = business.categories?.name ?? 'UMKM Warga';
   const detailPath = `/usaha/${business.slug}`;
+  const detailState = { fromCatalog: true };
   const hasClicks = business.wa_clicks > 0;
 
   return (
@@ -30,16 +32,26 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
       {/* Foto Kiri Responsif (96px di 320–360px, 112–116px di >= 375px) */}
       <Link
         to={detailPath}
+        state={detailState}
         aria-label={`Lihat detail ${business.name}`}
         className="relative h-[96px] w-[96px] shrink-0 overflow-hidden rounded-2xl bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 min-[375px]:h-[112px] min-[375px]:w-[112px] sm:h-[116px] sm:w-[116px]"
       >
         {!imageError && business.image_url ? (
           <img
+            ref={(el) => {
+              if (el?.complete && el.naturalWidth > 0 && !imageLoaded) {
+                setImageLoaded(true);
+              }
+            }}
             src={business.image_url}
             alt={business.name}
             loading="lazy"
+            onLoad={() => setImageLoaded(true)}
             onError={() => setImageError(true)}
-            className="h-full w-full object-cover"
+            className={[
+              'h-full w-full object-cover transition-opacity duration-200',
+              imageLoaded ? 'opacity-100' : 'opacity-0',
+            ].join(' ')}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-500">
@@ -57,6 +69,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
         <div>
           <Link
             to={detailPath}
+            state={detailState}
             className="block focus-visible:outline-2 focus-visible:outline-brand-600"
           >
             <h3 className="line-clamp-1 break-words text-base font-extrabold leading-[1.3] tracking-[-0.01em] text-ink-primary hover:text-brand-700">
@@ -135,22 +148,34 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
  */
 export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const detailPath = `/usaha/${business.slug}`;
+  const detailState = { fromCatalog: true };
   const hasClicks = business.wa_clicks > 0;
 
   return (
     <article className="flex w-[164px] shrink-0 snap-start flex-col bg-surface min-[375px]:w-[176px]">
       <Link
         to={detailPath}
+        state={detailState}
         className="relative block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
       >
         {!imageError && business.image_url ? (
           <img
+            ref={(el) => {
+              if (el?.complete && el.naturalWidth > 0 && !imageLoaded) {
+                setImageLoaded(true);
+              }
+            }}
             src={business.image_url}
             alt={business.name}
             loading="lazy"
+            onLoad={() => setImageLoaded(true)}
             onError={() => setImageError(true)}
-            className="h-full w-full object-cover"
+            className={[
+              'h-full w-full object-cover transition-opacity duration-200',
+              imageLoaded ? 'opacity-100' : 'opacity-0',
+            ].join(' ')}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-500">
@@ -167,7 +192,7 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
       </Link>
 
       <div className="flex flex-1 flex-col justify-between pt-2.5">
-        <Link to={detailPath} className="block">
+        <Link to={detailPath} state={detailState} className="block">
           <h3 className="line-clamp-2 min-h-[2.6em] text-[15px] font-extrabold leading-[1.3] tracking-[-0.01em] text-ink-primary hover:text-brand-700">
             {business.name}
           </h3>

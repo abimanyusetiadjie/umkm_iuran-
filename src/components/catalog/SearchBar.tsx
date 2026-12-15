@@ -7,6 +7,8 @@ export interface SearchBarProps {
   placeholder?: string;
   elevated?: boolean;
   variant?: 'default' | 'grab';
+  onFocus?: () => void;
+  onBlur?: () => void;
 }
 
 export function SearchBar({
@@ -15,6 +17,8 @@ export function SearchBar({
   placeholder = 'Cari makanan, servis AC, warung...',
   elevated = false,
   variant = 'default',
+  onFocus,
+  onBlur,
 }: SearchBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -38,6 +42,8 @@ export function SearchBar({
         inputMode="search"
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onFocus={onFocus}
+        onBlur={onBlur}
         placeholder={placeholder}
         aria-label="Cari UMKM, jasa, atau patokan alamat"
         className={[

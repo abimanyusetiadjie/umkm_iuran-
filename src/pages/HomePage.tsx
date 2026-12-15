@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowUp,
   ChevronDown,
   Flame,
   MapPin,
@@ -33,12 +34,21 @@ import { useCategories } from '../hooks/useCategories';
 import { useDebounce } from '../hooks/useDebounce';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useScrollVisibility } from '../hooks/useScrollDirection';
-import { getRwAreaHint, KELURAHAN_PROFILE } from '../lib/kelurahan';
+import { getRwAreaHint, KELURAHAN_PROFILE, RW_OPTIONS } from '../lib/kelurahan';
 import { supabase } from '../lib/supabase';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 import type { Business } from '../types/database';
 
 type SortMode = 'newest' | 'popular';
+
+const QUICK_SEARCH_CHIPS = [
+  'Nasi Uduk',
+  'Servis AC',
+  'Sembako',
+  'Jahit',
+  'Laundry',
+  'Les Privat',
+] as const;
 
 function formatCompactWilayah(rw: string | null, rt: string | null): string | null {
   if (rw && rt) return `RT ${rt} / RW ${rw}`;
@@ -48,17 +58,55 @@ function formatCompactWilayah(rw: string | null, rt: string | null): string | nu
 }
 
 export function HomePage() {
-  const [searchInput, setSearchInput] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-  const [selectedRw, setSelectedRw] = useState<string | null>(null);
-  const [selectedRt, setSelectedRt] = useState<string | null>(null);
-  const [sortMode, setSortMode] = useState<SortMode>('newest');
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [searchInput, setSearchInput] = useState<string>(() => searchParams.get('q') ?? '');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(
+    () => searchParams.get('cat') || null
+  );
+  const [selectedRw, setSelectedRw] = useState<string | null>(() => {
+    const rwParam = searchParams.get('rw');
+    return rwParam && RW_OPTIONS.includes(rwParam) ? rwParam : null;
+  });
+  const [selectedRt, setSelectedRt] = useState<string | null>(() => {
+    const rtParam = searchParams.get('rt');
+    return rtParam && /^\d{2}$/.test(rtParam) ? rtParam : null;
+  });
+  const [sortMode, setSortMode] = useState<SortMode>(() =>
+    searchParams.get('sort') === 'popular' ? 'popular' : 'newest'
+  );
 
   const [isWilayahOpen, setIsWilayahOpen] = useState(false);
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
 
   const debouncedSearch = useDebounce(searchInput, 300);
   usePageTitle(KELURAHAN_PROFILE.appName);
+
+  // Sinkronkan filter aktif ke URL agar saat kembali dari detail usaha filter tidak hilang
+  useEffect(() => {
+    const nextParams = new URLSearchParams();
+    const trimmed = debouncedSearch.trim();
+    if (trimmed) nextParams.set('q', trimmed);
+    if (selectedCategoryId) nextParams.set('cat', selectedCategoryId);
+    if (selectedRw) nextParams.set('rw', selectedRw);
+    if (selectedRt) nextParams.set('rt', selectedRt);
+    if (sortMode === 'popular') nextParams.set('sort', 'popular');
+
+    if (nextParams.toString() !== searchParams.toString()) {
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [debouncedSearch, selectedCategoryId, selectedRw, selectedRt, sortMode, searchParams, setSearchParams]);
+
+  // Tampilkan tombol ringan "Ke Atas" hanya ketika warga sudah menggulir agak jauh
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowBackToTop(window.scrollY > 650);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   // Auto-hide footer saat scroll ke bawah, muncul kembali saat ditarik ke atas (gaya Grab)
   const isFooterVisible = useScrollVisibility({
@@ -197,8 +245,35 @@ export function HomePage() {
               variant="grab"
               value={searchInput}
               onChange={setSearchInput}
+              onFocus={() => setIsSearchFocused(true)}
+              onBlur={() => setIsSearchFocused(false)}
               placeholder="Cari makanan, servis AC, warung..."
             />
+
+            {isSearchFocused && searchInput.trim() === '' && (
+              <div
+                aria-label="Saran pencarian cepat"
+                className="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+              >
+                <span className="shrink-0 text-[11px] font-bold text-slate-500">
+                  Sering dicari:
+                </span>
+                {QUICK_SEARCH_CHIPS.map((keyword) => (
+                  <button
+                    key={keyword}
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      setSearchInput(keyword);
+                      setIsSearchFocused(false);
+                    }}
+                    className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-emerald-200 bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
+                  >
+                    {keyword}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </header>
 
@@ -340,6 +415,26 @@ export function HomePage() {
                   : `Jadilah pelaku UMKM pertama di ${KELURAHAN_PROFILE.name}. Gratis tanpa buat akun!`}
               </p>
 
+              {hasActiveFilter && (
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
+                  {QUICK_SEARCH_CHIPS.slice(0, 4).map((keyword) => (
+                    <button
+                      key={`empty-${keyword}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategoryId(null);
+                        setSelectedRw(null);
+                        setSelectedRt(null);
+                        setSearchInput(keyword);
+                      }}
+                      className="inline-flex min-h-9 items-center rounded-full border border-emerald-200 bg-surface px-3 py-1 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
+                    >
+                      Coba “{keyword}”
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div className="mt-5 space-y-3">
                 {hasActiveFilter && (
                   <Button
@@ -462,6 +557,25 @@ export function HomePage() {
         onClose={() => setIsAssistantOpen(false)}
         categories={categories}
       />
+
+      {/* Tombol Ringan "Ke Atas" di Sisi Kiri Bawah (Anti-Tabrakan dengan FAB Kanan & Footer) */}
+      {showBackToTop && !isWilayahOpen && !isAssistantOpen && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md">
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            aria-label="Kembali ke atas halaman"
+            className={[
+              'pointer-events-auto absolute left-4 inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-surface text-ink-primary shadow-md shadow-slate-900/10 transition-all duration-200 hover:bg-slate-50 active:scale-95 cursor-pointer',
+              isFooterVisible
+                ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'
+                : 'bottom-[max(1.25rem,env(safe-area-inset-bottom))]',
+            ].join(' ')}
+          >
+            <ArrowUp className="h-5 w-5 text-brand-700" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Tombol Asisten Chat Mengambang Bulat (ikut turun halus saat footer sembunyi) */}
       <FloatingAssistantButton

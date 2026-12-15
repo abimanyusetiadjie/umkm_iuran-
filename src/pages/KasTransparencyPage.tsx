@@ -7,9 +7,12 @@ import {
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Copy,
   Database,
+  Download,
   Eye,
   EyeOff,
   Landmark,
@@ -45,6 +48,11 @@ import {
   KELURAHAN_PROFILE,
   RW_OPTIONS,
 } from '../lib/kelurahan';
+import {
+  downloadDuesReceiptPng,
+  getSavedRtRw,
+  saveRtRw,
+} from '../lib/preferences';
 import { supabase } from '../lib/supabase';
 import {
   buildForgotAccessCodeUrl,
@@ -60,13 +68,14 @@ type TxTypeFilter = 'all' | 'income' | 'expense';
 
 export function KasTransparencyPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const savedRtRw = useMemo(() => getSavedRtRw(), []);
 
   const initialRw = RW_OPTIONS.includes(searchParams.get('rw') ?? '')
     ? (searchParams.get('rw') as string)
-    : '04';
+    : (savedRtRw?.rw ?? '04');
   const initialRt = /^\d{2}$/.test(searchParams.get('rt') ?? '')
     ? (searchParams.get('rt') as string)
-    : '10';
+    : (savedRtRw?.rt ?? '10');
   const initialPeriod = /^\d{4}-\d{2}$/.test(searchParams.get('bulan') ?? '')
     ? (searchParams.get('bulan') as string)
     : getCurrentPeriodMonth();
@@ -93,6 +102,7 @@ export function KasTransparencyPage() {
   const [houseInput, setHouseInput] = useState<string>('');
   const [codeInput, setCodeInput] = useState<string>('');
   const [showCode, setShowCode] = useState<boolean>(false);
+  const [isCodeFocused, setIsCodeFocused] = useState<boolean>(false);
   const [isCheckingPrivate, setIsCheckingPrivate] = useState<boolean>(false);
   const [privateError, setPrivateError] = useState<string | null>(null);
   const [privateResult, setPrivateResult] = useState<PrivateHouseholdDuesResult | null>(null);
@@ -139,17 +149,40 @@ export function KasTransparencyPage() {
     setRw(draftRw);
     setRt(draftRt);
     setPeriodMonth(draftPeriod);
+    saveRtRw(draftRw, draftRt);
     if (rtChanged) {
       setPrivateResult(null);
       setPrivateError(null);
       setFailedAttempts(0);
       setCooldownSeconds(0);
+      toast.success(`RT ${draftRt} / RW ${draftRw} diingat untuk kunjungan berikutnya`);
     }
     setSearchParams(
       { rw: draftRw, rt: draftRt, bulan: draftPeriod },
       { replace: true }
     );
     setIsFilterSheetOpen(false);
+  };
+
+  const currentPeriodIndex = useMemo(
+    () => periodOptions.findIndex((opt) => opt.value === periodMonth),
+    [periodOptions, periodMonth]
+  );
+
+  const canGoPrevMonth =
+    currentPeriodIndex >= 0 && currentPeriodIndex < periodOptions.length - 1;
+  const canGoNextMonth = currentPeriodIndex > 0;
+
+  const handleStepMonth = (direction: 'prev' | 'next') => {
+    const targetIndex =
+      direction === 'prev' ? currentPeriodIndex + 1 : currentPeriodIndex - 1;
+    const targetOption = periodOptions[targetIndex];
+    if (!targetOption) return;
+    setPeriodMonth(targetOption.value);
+    setSearchParams(
+      { rw, rt, bulan: targetOption.value },
+      { replace: true }
+    );
   };
 
   const handleCopyShareLink = useCallback(async () => {
@@ -431,6 +464,39 @@ export function KasTransparencyPage() {
             </section>
           ) : activeTab === 'mutasi' ? (
             <div className="space-y-3.5">
+              {/* Stepper Ganti Bulan 1-Ketuk Ramah Lansia (tanpa buka drawer) */}
+              <div
+                aria-label="Navigasi bulan laporan kas"
+                className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-surface p-1.5 shadow-xs"
+              >
+                <button
+                  type="button"
+                  disabled={!canGoPrevMonth}
+                  onClick={() => handleStepMonth('prev')}
+                  aria-label="Lihat laporan bulan sebelumnya"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-primary transition-colors hover:bg-slate-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+                >
+                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                </button>
+
+                <div className="min-w-0 text-center">
+                  <p className="text-[11px] font-semibold text-ink-secondary">Periode Laporan</p>
+                  <p className="truncate text-sm font-extrabold text-ink-primary min-[375px]:text-base">
+                    {formatPeriodMonth(periodMonth)}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!canGoNextMonth}
+                  onClick={() => handleStepMonth('next')}
+                  aria-label="Lihat laporan bulan berikutnya"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-primary transition-colors hover:bg-slate-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+                >
+                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+
               {/* Filter besar Semua / Masuk / Keluar */}
               <div className="grid grid-cols-3 gap-2">
                 {(
@@ -545,16 +611,45 @@ export function KasTransparencyPage() {
                   {(() => {
                     const activePayment = privatePaymentByMonth.get(periodMonth);
                     return activePayment ? (
-                      <div className="flex items-center gap-3.5 rounded-2xl bg-status-approved-bg p-4 text-status-approved-text">
-                        <CheckCircle2 className="h-8 w-8 shrink-0" aria-hidden="true" />
-                        <div>
-                          <p className="text-lg font-extrabold">
-                            {formatPeriodMonth(periodMonth)}: LUNAS
-                          </p>
-                          <p className="text-sm">
-                            Dibayar {formatShortDate(activePayment.paid_at)}
-                          </p>
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-3.5 rounded-2xl bg-status-approved-bg p-4 text-status-approved-text">
+                          <CheckCircle2 className="h-8 w-8 shrink-0" aria-hidden="true" />
+                          <div>
+                            <p className="text-lg font-extrabold">
+                              {formatPeriodMonth(periodMonth)}: LUNAS
+                            </p>
+                            <p className="text-sm">
+                              Dibayar {formatShortDate(activePayment.paid_at)}
+                            </p>
+                          </div>
                         </div>
+
+                        <Button
+                          variant="secondary"
+                          fullWidth
+                          onClick={() => {
+                            const ok = downloadDuesReceiptPng({
+                              houseNumber: privateResult.house_number,
+                              residentLabel: privateResult.resident_label,
+                              rt,
+                              rw,
+                              periodLabel: formatPeriodMonth(periodMonth),
+                              periodCode: periodMonth,
+                              amountFormatted: formatRupiah(
+                                activePayment.amount || privateResult.monthly_dues_amount
+                              ),
+                              paidDateFormatted: formatShortDate(activePayment.paid_at),
+                            });
+                            if (ok) {
+                              toast.success('Bukti pembayaran lunas disimpan sebagai gambar PNG!');
+                            } else {
+                              toast.error('Gagal membuat gambar kuitansi di browser ini.');
+                            }
+                          }}
+                          leftIcon={<Download className="h-5 w-5 text-brand-600" aria-hidden="true" />}
+                        >
+                          Simpan Bukti Lunas (PNG)
+                        </Button>
                       </div>
                     ) : (
                       <div className="space-y-3">
@@ -726,41 +821,93 @@ export function KasTransparencyPage() {
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="private-access-code"
-                      className="block text-base font-bold text-ink-primary"
-                    >
-                      Kode Rumah (4 Angka)
-                    </label>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="private-access-code"
+                        className="block text-base font-bold text-ink-primary"
+                      >
+                        Kode Rumah (4 Angka)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowCode((prev) => !prev)}
+                        aria-label={showCode ? 'Sembunyikan angka kode' : 'Tampilkan angka kode'}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
+                      >
+                        {showCode ? (
+                          <>
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                            <span>Sembunyikan</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                            <span>Lihat Angka</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Input PIN 4 Kotak Visual: jelas berapa digit sudah terisi & anti auto-zoom iOS */}
                     <div className="relative">
+                      <div
+                        className="grid grid-cols-4 gap-2.5"
+                        aria-hidden="true"
+                      >
+                        {[0, 1, 2, 3].map((slot) => {
+                          const char = codeInput[slot] ?? '';
+                          const isCurrent =
+                            isCodeFocused &&
+                            (slot === codeInput.length ||
+                              (codeInput.length === 4 && slot === 3));
+                          return (
+                            <div
+                              key={slot}
+                              className={[
+                                'flex h-14 items-center justify-center rounded-xl border-2 text-2xl font-extrabold transition-all',
+                                isCurrent
+                                  ? 'border-brand-600 bg-brand-50/40 text-ink-primary ring-2 ring-brand-600/20'
+                                  : char
+                                    ? 'border-emerald-300 bg-surface text-ink-primary'
+                                    : 'border-slate-300 bg-canvas text-slate-400',
+                              ].join(' ')}
+                            >
+                              {char ? (
+                                showCode ? (
+                                  char
+                                ) : (
+                                  <span className="h-3 w-3 rounded-full bg-ink-primary" />
+                                )
+                              ) : (
+                                <span className="text-base font-medium text-slate-300">–</span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
                       <input
                         id="private-access-code"
-                        type={showCode ? 'text' : 'password'}
+                        type="text"
                         inputMode="numeric"
+                        autoComplete="one-time-code"
                         maxLength={4}
                         disabled={isCheckingPrivate}
                         value={codeInput}
+                        onFocus={() => setIsCodeFocused(true)}
+                        onBlur={() => setIsCodeFocused(false)}
                         onChange={(e) => {
                           setCodeInput(e.target.value.replace(/\D/g, '').slice(0, 4));
                           setPrivateError(null);
                         }}
-                        placeholder="4 digit akhir No. WA"
-                        className="h-13 w-full rounded-xl border border-slate-300 bg-surface pr-12 pl-4 text-base font-medium text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none"
+                        aria-label="Masukkan 4 angka Kode Rumah dari Bendahara"
+                        className="absolute inset-0 h-full w-full cursor-text text-base opacity-0"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowCode((prev) => !prev)}
-                        aria-label={showCode ? 'Sembunyikan kode' : 'Lihat kode'}
-                        className="absolute top-1/2 right-1 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-ink-secondary hover:bg-slate-100 cursor-pointer"
-                      >
-                        {showCode ? (
-                          <EyeOff className="h-5 w-5" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-5 w-5" aria-hidden="true" />
-                        )}
-                      </button>
                     </div>
+                    <p className="text-xs font-medium text-slate-500">
+                      Biasanya 4 digit terakhir nomor WhatsApp Anda yang tercatat di Bendahara.
+                    </p>
                   </div>
 
                   <Button
