@@ -26,6 +26,7 @@ import {
   KeyRound,
   Landmark,
   Loader2,
+  Pencil,
   Plus,
   QrCode,
   Receipt,
@@ -111,7 +112,8 @@ export function KasAdminSection() {
   const [isCompressingReceipt, setIsCompressingReceipt] = useState(false);
   const [isSavingModal, setIsSavingModal] = useState(false);
 
-  // State form tambah rumah / KK
+  // State form tambah / edit rumah / KK
+  const [editingHousehold, setEditingHousehold] = useState<RtHousehold | null>(null);
   const [houseNumber, setHouseNumber] = useState('');
   const [residentLabel, setResidentLabel] = useState('');
   const [householdWa, setHouseholdWa] = useState('');
@@ -182,6 +184,7 @@ export function KasAdminSection() {
   const closeModal = useCallback(() => {
     if (isSavingModal || isCompressingReceipt) return;
     setModalMode(null);
+    setEditingHousehold(null);
     setReceiptFile(null);
     setReceiptPreviewUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
@@ -209,11 +212,22 @@ export function KasAdminSection() {
   };
 
   const openHouseholdModal = () => {
+    setEditingHousehold(null);
     setHouseNumber('');
     setResidentLabel('');
     setHouseholdWa('');
     setAccessCode('');
     setMonthlyDues('50000');
+    setModalMode('household');
+  };
+
+  const openEditHouseholdModal = (hh: RtHousehold) => {
+    setEditingHousehold(hh);
+    setHouseNumber(hh.house_number);
+    setResidentLabel(hh.resident_label);
+    setHouseholdWa(hh.whatsapp_number ?? '');
+    setAccessCode(hh.access_code);
+    setMonthlyDues(String(hh.monthly_dues_amount));
     setModalMode('household');
   };
 
@@ -269,9 +283,11 @@ export function KasAdminSection() {
     }
 
     setIsSavingModal(true);
+    let uploadedNewQrisPath: string | null = null;
     try {
+      const oldQrisPath = paymentSettings?.qris_image_path ?? null;
       let nextQrisUrl = paymentSettings?.qris_image_url ?? null;
-      let nextQrisPath = paymentSettings?.qris_image_path ?? null;
+      let nextQrisPath = oldQrisPath;
 
       if (qrisFile) {
         const newPath = generateQrisImagePath(qrisFile.file.type);
@@ -286,11 +302,7 @@ export function KasAdminSection() {
           throw new Error('Gagal mengunggah gambar QRIS ke penyimpanan.');
         }
 
-        // Hapus file QRIS lama jika sebelumnya ada
-        if (nextQrisPath && !nextQrisPath.startsWith('seed/')) {
-          await supabase.storage.from(RT_RECEIPTS_BUCKET).remove([nextQrisPath]);
-        }
-
+        uploadedNewQrisPath = newPath;
         const { data: pub } = supabase.storage
           .from(RT_RECEIPTS_BUCKET)
           .getPublicUrl(newPath);
@@ -319,11 +331,20 @@ export function KasAdminSection() {
         throw new Error(upsertError.message);
       }
 
+      // Hapus file QRIS lama HANYA setelah penyimpanan database berhasil
+      if (uploadedNewQrisPath && oldQrisPath && !oldQrisPath.startsWith('seed/')) {
+        await supabase.storage.from(RT_RECEIPTS_BUCKET).remove([oldQrisPath]);
+      }
+
       toast.success(`Info Rekening & Bendahara RT ${rt} / RW ${rw} berhasil disimpan!`);
       setModalMode(null);
       setQrisFile(null);
       await refetch();
     } catch (err) {
+      // Bersihkan file QRIS baru yang yatim (orphan) bila upsert DB gagal
+      if (uploadedNewQrisPath) {
+        await supabase.storage.from(RT_RECEIPTS_BUCKET).remove([uploadedNewQrisPath]);
+      }
       toast.error(
         err instanceof Error ? err.message : 'Gagal menyimpan info pembayaran RT.'
       );
@@ -409,6 +430,7 @@ export function KasAdminSection() {
     }
 
     setIsSavingModal(true);
+    let uploadedReceiptPath: string | null = null;
 
     try {
       let receiptUrl: string | null = null;
@@ -427,6 +449,7 @@ export function KasAdminSection() {
           throw new Error('Gagal mengunggah foto struk ke penyimpanan.');
         }
 
+        uploadedReceiptPath = path;
         const { data: pub } = supabase.storage
           .from(RT_RECEIPTS_BUCKET)
           .getPublicUrl(path);
@@ -466,6 +489,10 @@ export function KasAdminSection() {
       });
       await refetch();
     } catch (err) {
+      // Hapus foto struk yatim (orphan) di Storage bila penyimpanan database gagal
+      if (uploadedReceiptPath) {
+        await supabase.storage.from(RT_RECEIPTS_BUCKET).remove([uploadedReceiptPath]);
+      }
       toast.error(
         err instanceof Error ? err.message : 'Gagal menyimpan transaksi kas.'
       );
@@ -515,28 +542,54 @@ export function KasAdminSection() {
 
     setIsSavingModal(true);
     try {
-      const { error: insertError } = await supabase.from('rt_households').insert({
-        rw,
-        rt,
-        house_number: cleanHouse,
-        resident_label: cleanLabel,
-        monthly_dues_amount: cleanDues,
-        access_code: cleanCode,
-        whatsapp_number: normalizedWa,
-      });
+      if (editingHousehold) {
+        const { error: updateError } = await supabase
+          .from('rt_households')
+          .update({
+            house_number: cleanHouse,
+            resident_label: cleanLabel,
+            monthly_dues_amount: cleanDues,
+            access_code: cleanCode,
+            whatsapp_number: normalizedWa,
+          })
+          .eq('id', editingHousehold.id);
 
-      if (insertError) {
-        if (insertError.code === '23505') {
-          throw new Error(`Nomor rumah "${cleanHouse}" sudah terdaftar di RT ${rt} / RW ${rw}.`);
+        if (updateError) {
+          if (updateError.code === '23505') {
+            throw new Error(`Nomor rumah "${cleanHouse}" sudah terdaftar di RT ${rt} / RW ${rw}.`);
+          }
+          throw new Error(updateError.message);
         }
-        throw new Error(insertError.message);
+
+        toast.success(`Data rumah "${cleanHouse} — ${cleanLabel}" berhasil diperbarui!`);
+      } else {
+        const { error: insertError } = await supabase.from('rt_households').insert({
+          rw,
+          rt,
+          house_number: cleanHouse,
+          resident_label: cleanLabel,
+          monthly_dues_amount: cleanDues,
+          access_code: cleanCode,
+          whatsapp_number: normalizedWa,
+        });
+
+        if (insertError) {
+          if (insertError.code === '23505') {
+            throw new Error(`Nomor rumah "${cleanHouse}" sudah terdaftar di RT ${rt} / RW ${rw}.`);
+          }
+          throw new Error(insertError.message);
+        }
+
+        toast.success(`Rumah "${cleanHouse} — ${cleanLabel}" berhasil ditambahkan!`);
       }
 
-      toast.success(`Rumah "${cleanHouse} — ${cleanLabel}" berhasil ditambahkan!`);
       setModalMode(null);
+      setEditingHousehold(null);
       await refetch();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal menambahkan rumah warga.');
+      toast.error(
+        err instanceof Error ? err.message : 'Gagal menyimpan data rumah warga.'
+      );
     } finally {
       setIsSavingModal(false);
     }
@@ -584,7 +637,9 @@ export function KasAdminSection() {
       });
 
       if (txError) {
-        throw new Error('Pelunasan tercatat, tetapi gagal sinkron ke buku mutasi kas.');
+        // Rollback atomik: hapus baris pembayaran agar status lunas & saldo kas tidak timpang
+        await supabase.from('rt_dues_payments').delete().eq('id', paymentRow.id);
+        throw new Error('Gagal mencatat ke buku kas. Status lunas dibatalkan otomatis, silakan coba lagi.');
       }
 
       toast.success(
@@ -1079,6 +1134,16 @@ export function KasAdminSection() {
                         <button
                           type="button"
                           disabled={Boolean(busyHouseholdId)}
+                          onClick={() => openEditHouseholdModal(hh)}
+                          aria-label={`Edit data rumah ${hh.house_number}`}
+                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-surface text-ink-primary hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={Boolean(busyHouseholdId)}
                           onClick={() => void handleDeleteHousehold(hh)}
                           aria-label={`Hapus data rumah ${hh.house_number}`}
                           className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50 cursor-pointer"
@@ -1205,7 +1270,9 @@ export function KasAdminSection() {
                     ? `Catat Pemasukan Lain RT ${rt} / RW ${rw}`
                     : modalMode === 'payment-settings'
                       ? `Rekening & QRIS Kas RT ${rt} / RW ${rw}`
-                      : `Tambah Rumah / KK di RT ${rt} / RW ${rw}`}
+                      : editingHousehold
+                        ? `Edit Rumah ${editingHousehold.house_number}`
+                        : `Tambah Rumah / KK di RT ${rt} / RW ${rw}`}
               </h3>
               <button
                 type="button"
@@ -1497,7 +1564,7 @@ export function KasAdminSection() {
                     isLoading={isSavingModal}
                     disabled={isSavingModal}
                   >
-                    Simpan Rumah
+                    {editingHousehold ? 'Simpan Perubahan' : 'Simpan Rumah'}
                   </Button>
                 </div>
               </form>

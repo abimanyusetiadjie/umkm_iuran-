@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { MobileShell } from '../components/layout/MobileShell';
 import { Button } from '../components/ui/Button';
 import { useCategories } from '../hooks/useCategories';
+import { usePageTitle } from '../hooks/usePageTitle';
 import {
   compressBusinessImage,
   generateUploadImagePath,
@@ -148,6 +149,7 @@ export function RegisterBusinessPage() {
     error: categoriesError,
     refetch: refetchCategories,
   } = useCategories();
+  usePageTitle('Daftarkan Usaha Warga');
 
   const [values, setValues] = useState<FormValues>(INITIAL_FORM_VALUES);
   const [errors, setErrors] = useState<FormErrors>({});

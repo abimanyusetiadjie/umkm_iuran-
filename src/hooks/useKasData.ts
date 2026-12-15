@@ -41,6 +41,21 @@ function detectMissingSchemaError(message?: string, code?: string): boolean {
   );
 }
 
+function getMonthDateRange(periodMonth: string): { startDate: string; endDateExclusive: string } {
+  const match = periodMonth.match(/^(\d{4})-(\d{2})$/);
+  if (!match) {
+    return { startDate: '2000-01-01', endDateExclusive: '2100-01-01' };
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  return {
+    startDate: `${year}-${String(month).padStart(2, '0')}-01`,
+    endDateExclusive: `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`,
+  };
+}
+
 export function useKasData(
   rw: string,
   rt: string,
@@ -56,6 +71,7 @@ export function useKasData(
     total_dues_collected: 0,
   });
   const [allTransactions, setAllTransactions] = useState<RtCashTransaction[]>([]);
+  const [serverTotalBalance, setServerTotalBalance] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isSchemaMissing, setIsSchemaMissing] = useState<boolean>(false);
@@ -68,18 +84,19 @@ export function useKasData(
     setError(null);
     setIsSchemaMissing(false);
 
+    const { startDate, endDateExclusive } = getMonthDateRange(periodMonth);
+
     try {
+      // Coba hitung saldo total di sisi server PostgreSQL (akurat walau > 1.000 baris transaksi).
+      // Jika RPC belum diaktifkan di Supabase live, otomatis fallback ke perhitungan klien tanpa error.
+      const balanceRpcPromise = supabase.rpc('get_rt_cash_balance', {
+        p_rw: rw,
+        p_rt: rt,
+      });
+
       if (mode === 'public') {
-        // PRINSIP TRANSPARANSI BERMARTABAT:
-        // Publik hanya membaca mutasi kas/struk, info rekening RT, & angka partisipasi agregat.
-        const [transactionsRes, participationRes, paymentSettingsRes] = await Promise.all([
-          supabase
-            .from('rt_cash_transactions')
-            .select('*')
-            .eq('rw', rw)
-            .eq('rt', rt)
-            .order('transaction_date', { ascending: false })
-            .order('created_at', { ascending: false }),
+        const [balanceRes, participationRes, paymentSettingsRes] = await Promise.all([
+          balanceRpcPromise,
           supabase.rpc('get_rt_dues_participation', {
             p_rw: rw,
             p_rt: rt,
@@ -92,6 +109,25 @@ export function useKasData(
             .eq('rt', rt)
             .maybeSingle(),
         ]);
+
+        const hasServerBalance = !balanceRes.error && typeof balanceRes.data === 'number';
+
+        // Jika RPC saldo aktif, cukup tarik transaksi bulan terpilih saja (hemat kuota & cepat!).
+        let txQuery = supabase
+          .from('rt_cash_transactions')
+          .select('*')
+          .eq('rw', rw)
+          .eq('rt', rt)
+          .order('transaction_date', { ascending: false })
+          .order('created_at', { ascending: false });
+
+        if (hasServerBalance) {
+          txQuery = txQuery
+            .gte('transaction_date', startDate)
+            .lt('transaction_date', endDateExclusive);
+        }
+
+        const transactionsRes = await txQuery;
 
         if (reqId !== requestIdRef.current) return;
 
@@ -117,13 +153,16 @@ export function useKasData(
         setHouseholds([]);
         setPayments([]);
         setParticipation(summary);
+        setServerTotalBalance(hasServerBalance ? Number(balanceRes.data) : null);
         setAllTransactions((transactionsRes.data ?? []) as RtCashTransaction[]);
         setPaymentSettings(
-          paymentSettingsRes.error ? null : ((paymentSettingsRes.data ?? null) as RtPaymentSettings | null)
+          paymentSettingsRes.error
+            ? null
+            : ((paymentSettingsRes.data ?? null) as RtPaymentSettings | null)
         );
       } else {
-        // Mode Admin / Bendahara (terautentikasi): akses penuh daftar rumah, pembayaran & rekening RT
-        const [householdsRes, paymentsRes, transactionsRes, paymentSettingsRes] = await Promise.all([
+        const [balanceRes, householdsRes, paymentsRes, paymentSettingsRes] = await Promise.all([
+          balanceRpcPromise,
           supabase
             .from('rt_households')
             .select('*')
@@ -138,19 +177,30 @@ export function useKasData(
             .eq('rt', rt)
             .eq('period_month', periodMonth),
           supabase
-            .from('rt_cash_transactions')
-            .select('*')
-            .eq('rw', rw)
-            .eq('rt', rt)
-            .order('transaction_date', { ascending: false })
-            .order('created_at', { ascending: false }),
-          supabase
             .from('rt_payment_settings')
             .select('*')
             .eq('rw', rw)
             .eq('rt', rt)
             .maybeSingle(),
         ]);
+
+        const hasServerBalance = !balanceRes.error && typeof balanceRes.data === 'number';
+
+        let txQuery = supabase
+          .from('rt_cash_transactions')
+          .select('*')
+          .eq('rw', rw)
+          .eq('rt', rt)
+          .order('transaction_date', { ascending: false })
+          .order('created_at', { ascending: false });
+
+        if (hasServerBalance) {
+          txQuery = txQuery
+            .gte('transaction_date', startDate)
+            .lt('transaction_date', endDateExclusive);
+        }
+
+        const transactionsRes = await txQuery;
 
         if (reqId !== requestIdRef.current) return;
 
@@ -178,9 +228,12 @@ export function useKasData(
           paid_households: paidInActive.length,
           total_dues_collected: paidInActive.reduce((sum, p) => sum + p.amount, 0),
         });
+        setServerTotalBalance(hasServerBalance ? Number(balanceRes.data) : null);
         setAllTransactions((transactionsRes.data ?? []) as RtCashTransaction[]);
         setPaymentSettings(
-          paymentSettingsRes.error ? null : ((paymentSettingsRes.data ?? null) as RtPaymentSettings | null)
+          paymentSettingsRes.error
+            ? null
+            : ((paymentSettingsRes.data ?? null) as RtPaymentSettings | null)
         );
       }
     } catch {
@@ -200,16 +253,16 @@ export function useKasData(
   }, [fetchKasData]);
 
   const derived = useMemo(() => {
-    let totalBalance = 0;
+    let clientTotalBalance = 0;
     let periodIncome = 0;
     let periodExpense = 0;
     const periodTransactions: RtCashTransaction[] = [];
 
     for (const tx of allTransactions) {
       if (tx.type === 'income') {
-        totalBalance += tx.amount;
+        clientTotalBalance += tx.amount;
       } else {
-        totalBalance -= tx.amount;
+        clientTotalBalance -= tx.amount;
       }
 
       if (tx.transaction_date.startsWith(periodMonth)) {
@@ -223,12 +276,12 @@ export function useKasData(
     }
 
     return {
-      totalBalance,
+      totalBalance: serverTotalBalance !== null ? serverTotalBalance : clientTotalBalance,
       periodIncome,
       periodExpense,
       periodTransactions,
     };
-  }, [allTransactions, periodMonth]);
+  }, [allTransactions, periodMonth, serverTotalBalance]);
 
   return {
     households,

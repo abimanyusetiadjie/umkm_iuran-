@@ -7,11 +7,13 @@ import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../hooks/useAuth';
+import { usePageTitle } from '../hooks/usePageTitle';
 import { KELURAHAN_PROFILE } from '../lib/kelurahan';
 
 export function AdminLoginPage() {
   const navigate = useNavigate();
   const { user, loading, signIn } = useAuth();
+  usePageTitle('Login Pengurus & Bendahara');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -75,7 +77,7 @@ export function AdminLoginPage() {
 
   return (
     <MobileShell>
-      <header className="sticky top-0 z-30 flex h-14 items-center border-b border-border-subtle bg-surface px-3">
+      <header className="sticky top-0 z-30 flex min-h-14 items-center border-b border-border-subtle bg-surface px-3 pt-[env(safe-area-inset-top)]">
         <Link
           to="/"
           className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"

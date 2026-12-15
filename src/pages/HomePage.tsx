@@ -31,6 +31,7 @@ import { BusinessListSkeleton } from '../components/ui/Skeleton';
 import { useBusinesses } from '../hooks/useBusinesses';
 import { useCategories } from '../hooks/useCategories';
 import { useDebounce } from '../hooks/useDebounce';
+import { usePageTitle } from '../hooks/usePageTitle';
 import { useScrollVisibility } from '../hooks/useScrollDirection';
 import { getRwAreaHint, KELURAHAN_PROFILE } from '../lib/kelurahan';
 import { supabase } from '../lib/supabase';
@@ -57,6 +58,7 @@ export function HomePage() {
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
 
   const debouncedSearch = useDebounce(searchInput, 300);
+  usePageTitle(KELURAHAN_PROFILE.appName);
 
   // Auto-hide footer saat scroll ke bawah, muncul kembali saat ditarik ke atas (gaya Grab)
   const isFooterVisible = useScrollVisibility({

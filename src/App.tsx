@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { MobileShell } from './components/layout/MobileShell';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { OfflineBanner } from './components/ui/OfflineBanner';
 import { Skeleton } from './components/ui/Skeleton';
 import { useAuth } from './hooks/useAuth';
@@ -80,10 +81,11 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <OfflineBanner />
-      <Toaster position="top-center" richColors />
-      <Routes>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <OfflineBanner />
+        <Toaster position="top-center" richColors />
+        <Routes>
         <Route path="/" element={<PortalHomePage />} />
         <Route
           path="/umkm"
@@ -144,8 +146,9 @@ export function App() {
             </Suspense>
           }
         />
-      </Routes>
-    </BrowserRouter>
+        </Routes>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }
 

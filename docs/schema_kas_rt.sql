@@ -206,6 +206,7 @@ END;
 $$;
 
 -- RPC 2: Cek status iuran pribadi HANYA milik rumah yang cocok Nomor Rumah + 4 Digit Kode Akses
+-- Toleran bagi warga senior: "No. 01" cocok dengan "No 01", "no.1", "01", maupun "1".
 CREATE OR REPLACE FUNCTION public.check_my_household_dues(
   p_rw TEXT,
   p_rt TEXT,
@@ -220,6 +221,8 @@ AS $$
 DECLARE
   v_household RECORD;
   v_payments JSONB;
+  v_input_clean TEXT := lower(regexp_replace(trim(p_house_number), '[^a-z0-9]+', '', 'g'));
+  v_input_stripped TEXT := regexp_replace(regexp_replace(v_input_clean, '^(nomor|no)', ''), '^0+(?=[0-9])', '');
 BEGIN
   SELECT id, house_number, resident_label, monthly_dues_amount
   INTO v_household
@@ -227,9 +230,22 @@ BEGIN
   WHERE rw = p_rw
     AND rt = p_rt
     AND is_active = true
-    AND lower(regexp_replace(trim(house_number), '\s+', ' ', 'g')) =
-        lower(regexp_replace(trim(p_house_number), '\s+', ' ', 'g'))
     AND access_code = trim(p_access_code)
+    AND (
+      lower(regexp_replace(trim(house_number), '[^a-z0-9]+', '', 'g')) = v_input_clean
+      OR (
+        v_input_stripped <> ''
+        AND regexp_replace(
+          regexp_replace(
+            lower(regexp_replace(trim(house_number), '[^a-z0-9]+', '', 'g')),
+            '^(nomor|no)',
+            ''
+          ),
+          '^0+(?=[0-9])',
+          ''
+        ) = v_input_stripped
+      )
+    )
   LIMIT 1;
 
   IF NOT FOUND THEN
@@ -261,6 +277,24 @@ BEGIN
 END;
 $$;
 
+-- RPC 3: Menghitung total saldo kas RT di sisi PostgreSQL (akurat meski transaksi > 1.000 baris)
+CREATE OR REPLACE FUNCTION public.get_rt_cash_balance(
+  p_rw TEXT,
+  p_rt TEXT
+)
+RETURNS BIGINT
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE(
+    SUM(CASE WHEN type = 'income' THEN amount::BIGINT ELSE -amount::BIGINT END),
+    0
+  )::BIGINT
+  FROM public.rt_cash_transactions
+  WHERE rw = p_rw AND rt = p_rt;
+$$;
+
 -- =============================================================================
 -- 7. EXPLICIT GRANTS & STRICT RLS POLICIES (TRANSPARANSI BERMARTABAT)
 -- =============================================================================
@@ -280,9 +314,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.rt_cash_transactions TO aut
 GRANT SELECT ON TABLE public.rt_payment_settings TO anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.rt_payment_settings TO authenticated;
 
--- Izinkan publik menjalankan 2 fungsi RPC aman di atas
+-- Izinkan publik menjalankan 3 fungsi RPC aman di atas
 GRANT EXECUTE ON FUNCTION public.get_rt_dues_participation(TEXT, TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.check_my_household_dues(TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_rt_cash_balance(TEXT, TEXT) TO anon, authenticated;
 
 ALTER TABLE public.rt_households ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.rt_dues_payments ENABLE ROW LEVEL SECURITY;

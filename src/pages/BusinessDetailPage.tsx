@@ -21,6 +21,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Skeleton } from '../components/ui/Skeleton';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
+import { usePageTitle } from '../hooks/usePageTitle';
 import {
   buildGoogleMapsSearchUrl,
   getRwAreaHint,
@@ -145,6 +146,7 @@ export function BusinessDetailPage() {
   const CategoryIcon = getCategoryIcon(business?.categories?.icon);
   const categoryName = business?.categories?.name ?? 'UMKM Warga';
   const rwAreaHint = getRwAreaHint(business?.rw);
+  usePageTitle(business ? `${business.name} — ${KELURAHAN_PROFILE.appName}` : KELURAHAN_PROFILE.appName);
 
   return (
     <MobileShell>

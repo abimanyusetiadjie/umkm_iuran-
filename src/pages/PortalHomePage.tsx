@@ -8,6 +8,7 @@ import { BrandLogo } from '../components/ui/BrandLogo';
 import { MeruyaHeroIllustration } from '../components/ui/MeruyaHeroIllustration';
 import { KasRtArtIcon, UmkmArtIcon } from '../components/ui/ServiceArtIcons';
 import { useCategories } from '../hooks/useCategories';
+import { usePageTitle } from '../hooks/usePageTitle';
 import { KELURAHAN_PROFILE } from '../lib/kelurahan';
 import { supabase } from '../lib/supabase';
 
@@ -23,6 +24,7 @@ export function PortalHomePage() {
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [activeUmkmCount, setActiveUmkmCount] = useState<number | null>(null);
   const { categories } = useCategories();
+  usePageTitle();
 
   useEffect(() => {
     let cancelled = false;

@@ -2,8 +2,10 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Compass } from 'lucide-react';
 import { Header } from '../components/layout/Header';
 import { MobileShell } from '../components/layout/MobileShell';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 export function NotFoundPage() {
+  usePageTitle('Halaman Tidak Ditemukan');
   return (
     <MobileShell>
       <Header hideRegisterButton />

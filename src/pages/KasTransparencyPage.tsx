@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -30,6 +30,7 @@ import { Button } from '../components/ui/Button';
 import { Skeleton } from '../components/ui/Skeleton';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { useKasData } from '../hooks/useKasData';
+import { usePageTitle } from '../hooks/usePageTitle';
 import {
   formatPeriodMonth,
   formatRupiah,
@@ -88,13 +89,25 @@ export function KasTransparencyPage() {
   const [previewReceipt, setPreviewReceipt] = useState<RtCashTransaction | null>(null);
   const [showQrisModal, setShowQrisModal] = useState<boolean>(false);
 
-  // State Cek Iuran Pribadi (Privat via RPC)
+  // State Cek Iuran Pribadi (Privat via RPC) + Cooldown anti tebak-kode beruntun
   const [houseInput, setHouseInput] = useState<string>('');
   const [codeInput, setCodeInput] = useState<string>('');
   const [showCode, setShowCode] = useState<boolean>(false);
   const [isCheckingPrivate, setIsCheckingPrivate] = useState<boolean>(false);
   const [privateError, setPrivateError] = useState<string | null>(null);
   const [privateResult, setPrivateResult] = useState<PrivateHouseholdDuesResult | null>(null);
+  const [failedAttempts, setFailedAttempts] = useState<number>(0);
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
+
+  usePageTitle(`Kas RT ${rt} / RW ${rw}`);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
 
   const periodOptions = useMemo(() => getRecentPeriodOptions(6), []);
   const draftRtOptions = useMemo(() => getRtOptionsForRw(draftRw), [draftRw]);
@@ -129,6 +142,8 @@ export function KasTransparencyPage() {
     if (rtChanged) {
       setPrivateResult(null);
       setPrivateError(null);
+      setFailedAttempts(0);
+      setCooldownSeconds(0);
     }
     setSearchParams(
       { rw: draftRw, rt: draftRt, bulan: draftPeriod },
@@ -158,13 +173,13 @@ export function KasTransparencyPage() {
 
   const handlePrivateCheck = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isCheckingPrivate) return;
+    if (isCheckingPrivate || cooldownSeconds > 0) return;
 
     const cleanHouse = houseInput.trim();
     const cleanCode = codeInput.replace(/\D/g, '').trim();
 
     if (!cleanHouse) {
-      setPrivateError('Isi Nomor Rumah terlebih dahulu (contoh: No. 01).');
+      setPrivateError('Isi Nomor Rumah terlebih dahulu (contoh: No. 01 atau 01).');
       return;
     }
 
@@ -190,10 +205,22 @@ export function KasTransparencyPage() {
 
       if (!data) {
         setPrivateResult(null);
-        setPrivateError('Nomor Rumah atau Kode 4 angka tidak cocok.');
+        const nextFails = failedAttempts + 1;
+        setFailedAttempts(nextFails);
+        if (nextFails >= 5) {
+          setCooldownSeconds(30);
+          setFailedAttempts(0);
+          setPrivateError(
+            'Terlalu banyak percobaan yang tidak cocok. Mohon tunggu 30 detik atau tanyakan kode ke Bendahara.'
+          );
+        } else {
+          setPrivateError('Nomor Rumah atau Kode 4 angka tidak cocok.');
+        }
         return;
       }
 
+      setFailedAttempts(0);
+      setCooldownSeconds(0);
       setPrivateResult(data as PrivateHouseholdDuesResult);
     } catch {
       setPrivateResult(null);
@@ -741,10 +768,14 @@ export function KasTransparencyPage() {
                     variant="primary"
                     fullWidth
                     isLoading={isCheckingPrivate}
-                    disabled={isCheckingPrivate}
+                    disabled={isCheckingPrivate || cooldownSeconds > 0}
                     leftIcon={<Search className="h-5 w-5" aria-hidden="true" />}
                   >
-                    {isCheckingPrivate ? 'Memeriksa...' : 'Cek Iuran Saya'}
+                    {isCheckingPrivate
+                      ? 'Memeriksa...'
+                      : cooldownSeconds > 0
+                        ? `Tunggu ${cooldownSeconds} detik...`
+                        : 'Cek Iuran Saya'}
                   </Button>
 
                   {/* Tombol Penyelamat Ramah Lansia bila lupa 4 digit Kode Rumah */}

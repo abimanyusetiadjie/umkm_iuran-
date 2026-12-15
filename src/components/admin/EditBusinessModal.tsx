@@ -1,5 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, ChevronDown, Save, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { AlertCircle, Camera, CheckCircle2, ChevronDown, Loader2, Save, X } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  compressBusinessImage,
+  type CompressedImageResult,
+} from '../../lib/imageCompressor';
 import { getRtOptionsForRw, getRwAreaHint, RW_OPTIONS } from '../../lib/kelurahan';
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '../../lib/whatsapp';
 import type { Business, Category } from '../../types/database';
@@ -16,6 +21,7 @@ export interface EditBusinessFields {
   price_range: string | null;
   open_hours: string | null;
   description: string;
+  newImage?: CompressedImageResult | null;
 }
 
 export interface EditBusinessModalProps {
@@ -130,13 +136,32 @@ export function EditBusinessModal({
         }
   );
   const [errors, setErrors] = useState<EditFormErrors>({});
+  const [newImage, setNewImage] = useState<CompressedImageResult | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(
+    business?.image_url ?? null
+  );
+  const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (business) {
       setForm(toFormState(business));
       setErrors({});
+      setNewImage(null);
+      setPhotoPreviewUrl((prev) => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return business.image_url || null;
+      });
     }
   }, [business]);
+
+  useEffect(() => {
+    return () => {
+      if (photoPreviewUrl && photoPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(photoPreviewUrl);
+      }
+    };
+  }, [photoPreviewUrl]);
 
   useEffect(() => {
     if (!business) return;
@@ -181,9 +206,34 @@ export function EditBusinessModal({
     setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
   };
 
+  const handlePhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = event.target.files?.[0];
+    event.target.value = '';
+    if (!selected) return;
+
+    setIsCompressingPhoto(true);
+    try {
+      const result = await compressBusinessImage(selected);
+      if (result.file.size > 524288) {
+        throw new Error('Ukuran foto melebihi batas 512 KB. Silakan pilih foto lain.');
+      }
+      const nextUrl = URL.createObjectURL(result.file);
+      setPhotoPreviewUrl((prev) => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return nextUrl;
+      });
+      setNewImage(result);
+      toast.success(`Foto baru siap (${result.compressedSizeKB} KB)`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal memproses foto baru.');
+    } finally {
+      setIsCompressingPhoto(false);
+    }
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isSaving) return;
+    if (isSaving || isCompressingPhoto) return;
 
     const validationErrors = validateEditForm(form);
     if (Object.keys(validationErrors).length > 0) {
@@ -202,6 +252,7 @@ export function EditBusinessModal({
       price_range: form.priceRange.trim() || null,
       open_hours: form.openHours.trim() || null,
       description: form.description.trim(),
+      newImage,
     });
   };
 
@@ -254,6 +305,56 @@ export function EditBusinessModal({
           noValidate
           className="flex-1 space-y-4 overflow-y-auto px-5 py-4"
         >
+          {/* Ganti Foto Usaha (Opsional) */}
+          <div className="space-y-2">
+            <p className="text-base font-semibold text-ink-primary">Foto Usaha</p>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => void handlePhotoChange(e)}
+              className="sr-only"
+            />
+            <div className="flex items-center gap-3 rounded-2xl border border-border-subtle bg-canvas p-3">
+              <div className="h-20 w-24 shrink-0 overflow-hidden rounded-xl bg-slate-200">
+                {photoPreviewUrl ? (
+                  <img
+                    src={photoPreviewUrl}
+                    alt={form.name || business.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : null}
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                {newImage ? (
+                  <span className="inline-block rounded-lg bg-status-approved-bg px-2 py-0.5 text-xs font-semibold text-status-approved-text">
+                    Foto baru: {newImage.compressedSizeKB} KB
+                  </span>
+                ) : (
+                  <p className="text-xs text-ink-secondary">
+                    Ganti foto jika foto sebelumnya buram atau kurang jelas.
+                  </p>
+                )}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={isSaving || isCompressingPhoto}
+                  onClick={() => photoInputRef.current?.click()}
+                  leftIcon={
+                    isCompressingPhoto ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Camera className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                    )
+                  }
+                >
+                  {isCompressingPhoto ? 'Memproses...' : 'Ganti Foto'}
+                </Button>
+              </div>
+            </div>
+          </div>
+
           <div className="space-y-1.5">
             <label htmlFor="edit-name" className="block text-base font-semibold text-ink-primary">
               Nama Usaha <span className="text-red-600">*</span>
@@ -529,7 +630,7 @@ export function EditBusinessModal({
             variant="primary"
             fullWidth
             isLoading={isSaving}
-            disabled={isSaving}
+            disabled={isSaving || isCompressingPhoto}
             leftIcon={<Save className="h-5 w-5" aria-hidden="true" />}
           >
             {isSaving ? 'Menyimpan...' : 'Simpan'}

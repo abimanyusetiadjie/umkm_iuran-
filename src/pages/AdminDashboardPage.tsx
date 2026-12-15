@@ -35,11 +35,13 @@ import { Button } from '../components/ui/Button';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../hooks/useAuth';
 import { useCategories } from '../hooks/useCategories';
+import { usePageTitle } from '../hooks/usePageTitle';
 import {
   buildRwSummary,
   exportBusinessesToCsv,
   exportRwSummaryToCsv,
 } from '../lib/csvExport';
+import { generateUploadImagePath } from '../lib/imageCompressor';
 import { KELURAHAN_PROFILE, RW_OPTIONS } from '../lib/kelurahan';
 import { supabase, UMKM_IMAGES_BUCKET } from '../lib/supabase';
 import type { Business, BusinessStatus, Category } from '../types/database';
@@ -122,6 +124,7 @@ const EMPTY_TAB_CONTENT: Record<
 export function AdminDashboardPage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  usePageTitle('Panel Pengurus & Bendahara');
   const { categories } = useCategories();
 
   const [adminModule, setAdminModule] = useState<'umkm' | 'kas'>('umkm');
@@ -296,11 +299,41 @@ export function AdminDashboardPage() {
   const handleSaveEdit = useCallback(
     async (businessId: string, fields: EditBusinessFields) => {
       setIsSavingEdit(true);
+      let uploadedNewPath: string | null = null;
 
       try {
+        const { newImage, ...textFields } = fields;
+        const currentTarget = businesses.find((item) => item.id === businessId);
+        const oldImagePath = currentTarget?.image_path ?? null;
+
+        let imagePatch: { image_url: string; image_path: string } | Record<string, never> = {};
+
+        if (newImage) {
+          const newPath = generateUploadImagePath(newImage.file.type);
+          const { error: uploadError } = await supabase.storage
+            .from(UMKM_IMAGES_BUCKET)
+            .upload(newPath, newImage.file, {
+              cacheControl: '3600',
+              contentType: newImage.file.type,
+            });
+
+          if (uploadError) {
+            throw new Error('Gagal mengunggah foto baru ke penyimpanan.');
+          }
+
+          uploadedNewPath = newPath;
+          const { data: pub } = supabase.storage
+            .from(UMKM_IMAGES_BUCKET)
+            .getPublicUrl(newPath);
+          imagePatch = {
+            image_url: pub.publicUrl,
+            image_path: newPath,
+          };
+        }
+
         const { data, error: updateError } = await supabase
           .from('businesses')
-          .update(fields)
+          .update({ ...textFields, ...imagePatch })
           .eq('id', businessId)
           .select('*, categories(id, name, slug, icon)')
           .single();
@@ -309,19 +342,31 @@ export function AdminDashboardPage() {
           throw new Error(updateError?.message || 'Gagal menyimpan perubahan.');
         }
 
+        // Hapus file foto lama di Storage HANYA setelah update DB berhasil (kecuali seed demo)
+        if (uploadedNewPath && oldImagePath && !oldImagePath.startsWith('seed/')) {
+          await supabase.storage.from(UMKM_IMAGES_BUCKET).remove([oldImagePath]);
+        }
+
         const updated = normalizeAdminBusiness(data as RawAdminBusiness);
         setBusinesses((prev) =>
           prev.map((item) => (item.id === businessId ? updated : item))
         );
         setEditingBusiness(null);
         toast.success(`Perubahan untuk "${updated.name}" berhasil disimpan!`);
-      } catch {
-        toast.error('Gagal menyimpan perubahan data usaha. Silakan coba lagi.');
+      } catch (err) {
+        if (uploadedNewPath) {
+          await supabase.storage.from(UMKM_IMAGES_BUCKET).remove([uploadedNewPath]);
+        }
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : 'Gagal menyimpan perubahan data usaha. Silakan coba lagi.'
+        );
       } finally {
         setIsSavingEdit(false);
       }
     },
-    []
+    [businesses]
   );
 
   const handleDeletePermanent = useCallback(
