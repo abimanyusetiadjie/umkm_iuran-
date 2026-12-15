@@ -215,10 +215,10 @@ export function KasCalendarPicker({
           </span>
 
           <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-semibold tracking-wide text-slate-500">
+            <span className="block text-xs font-semibold text-slate-600">
               {selectedDate ? 'Tanggal Dipilih' : 'Periode Kalender Kas'}
             </span>
-            <span className="mt-0.5 block truncate text-sm font-extrabold text-ink-primary min-[375px]:text-[15px]">
+            <span className="mt-0.5 block truncate text-sm font-extrabold text-ink-primary min-[375px]:text-base">
               {selectedDate
                 ? formatDateWithWeekday(selectedDate)
                 : `${formatPeriodMonth(periodMonth)} · Semua Tanggal`}
@@ -336,7 +336,7 @@ export function KasCalendarPicker({
                 {WEEKDAY_HEADERS.map((day) => (
                   <span
                     key={day}
-                    className="py-1 text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                    className="py-1 text-xs font-bold text-slate-600"
                   >
                     {day}
                   </span>
@@ -398,18 +398,18 @@ export function KasCalendarPicker({
               </div>
 
               {/* Legenda Titik Aktivitas */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas px-3 py-2 text-[11px] font-semibold text-slate-600">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas px-3 py-2 text-xs font-semibold text-slate-600">
                 <div className="flex items-center gap-3">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-brand-600" aria-hidden="true" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-brand-600" aria-hidden="true" />
                     <span>Ada Masuk</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-rose-500" aria-hidden="true" />
                     <span>Ada Keluar</span>
                   </span>
                 </div>
-                <span className="text-slate-500">Ketuk tanggal untuk filter</span>
+                <span className="text-slate-600">Ketuk tanggal untuk filter</span>
               </div>
 
               {/* Input Form Tanggal Langsung (Kalender Native Perangkat) */}
