@@ -52,7 +52,7 @@ export function getTodayIsoDate(): string {
   return `${y}-${m}-${d}`;
 }
 
-const INDONESIAN_MONTHS = [
+export const INDONESIAN_MONTHS = [
   'Januari',
   'Februari',
   'Maret',
@@ -67,12 +67,53 @@ const INDONESIAN_MONTHS = [
   'Desember',
 ] as const;
 
+export const INDONESIAN_MONTHS_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+] as const;
+
+export function parsePeriodMonth(periodMonth: string): { year: number; month: number } {
+  const match = periodMonth.match(/^(\d{4})-(\d{2})$/);
+  if (match) {
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    if (month >= 1 && month <= 12) {
+      return { year, month };
+    }
+  }
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+}
+
+export function buildPeriodMonth(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
 export function formatPeriodMonth(periodMonth: string): string {
   const match = periodMonth.match(/^(\d{4})-(\d{2})$/);
   if (!match) return periodMonth;
   const year = match[1];
   const monthIdx = Number(match[2]) - 1;
   const monthName = INDONESIAN_MONTHS[monthIdx];
+  return monthName ? `${monthName} ${year}` : periodMonth;
+}
+
+export function formatPeriodMonthShort(periodMonth: string): string {
+  const match = periodMonth.match(/^(\d{4})-(\d{2})$/);
+  if (!match) return periodMonth;
+  const year = match[1];
+  const monthIdx = Number(match[2]) - 1;
+  const monthName = INDONESIAN_MONTHS_SHORT[monthIdx];
   return monthName ? `${monthName} ${year}` : periodMonth;
 }
 
@@ -104,11 +145,30 @@ export function getRecentPeriodOptions(monthsBack = 6): Array<{ value: string; l
 
 export function formatShortDate(isoDate: string): string {
   try {
+    const normalized = /^\d{4}-\d{2}-\d{2}$/.test(isoDate)
+      ? `${isoDate}T00:00:00`
+      : isoDate;
     return new Intl.DateTimeFormat('id-ID', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
-    }).format(new Date(isoDate));
+    }).format(new Date(normalized));
+  } catch {
+    return isoDate;
+  }
+}
+
+export function formatDateWithWeekday(isoDate: string): string {
+  try {
+    const normalized = /^\d{4}-\d{2}-\d{2}$/.test(isoDate)
+      ? `${isoDate}T00:00:00`
+      : isoDate;
+    return new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).format(new Date(normalized));
   } catch {
     return isoDate;
   }
