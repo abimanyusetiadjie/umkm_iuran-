@@ -615,7 +615,7 @@ export function RegisterBusinessPage() {
                 RT {submittedBusiness.rt} / RW {submittedBusiness.rw} · {KELURAHAN_PROFILE.name}
               </p>
               <div className="border-t border-emerald-200 pt-2 text-xs text-emerald-900">
-                <p className="font-bold">Catat Akses Kelola Toko Anda (menu Kelola):</p>
+                <p className="font-bold">Catat Kunci Toko Anda (masuk lewat menu Mitra → Pemilik Toko):</p>
                 <p className="mt-0.5">
                   No. WA: <strong>+{submittedBusiness.whatsapp}</strong> · PIN Toko:{' '}
                   <strong>{submittedBusiness.pin}</strong>
@@ -902,8 +902,9 @@ export function RegisterBusinessPage() {
                   </span>
                 </label>
                 <p className="text-xs font-medium text-emerald-900">
-                  Digunakan nanti di menu <strong>Kelola</strong> untuk Buka/Tutup toko, ubah menu,
-                  unggah QRIS, dan menerima pesanan.
+                  Digunakan nanti di menu <strong>Mitra → Pemilik Toko</strong> untuk Buka/Tutup
+                  toko, ubah menu, unggah QRIS, dan menerima pesanan (cukup ketik sekali, bisa
+                  disimpan di HP Anda).
                 </p>
                 <input
                   id="merchant-pin"

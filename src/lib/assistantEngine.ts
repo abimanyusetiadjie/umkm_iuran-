@@ -254,16 +254,17 @@ export async function getAssistantReply(
   }
 
   // 0B. Intent: Kelola Toko (Buka/Tutup Toko, Menu & QRIS)
-  if (/\b(buka toko|tutup toko|kelola toko|pin toko|pemilik toko|dashboard penjual)\b/.test(lower)) {
+  if (/\b(buka toko|tutup toko|kelola toko|pin toko|pemilik toko|dashboard penjual|mitra)\b/.test(lower)) {
     return {
       text:
-        'Pemilik UMKM dapat mengelola tokonya sendiri langsung dari HP lewat menu *Kelola*:\n\n' +
+        'Pemilik UMKM memiliki Mode Penjual khusus tanpa perlu buat akun email! Cukup buka menu *Mitra → Masuk Pemilik Toko* dengan No. WA & PIN 6 angka:\n\n' +
         '• Sakelar 1-ketuk *Buka Toko / Tutup Toko* secara real-time.\n' +
         '• Tambah, ubah harga, atau tandai *Stok Habis* pada menu.\n' +
         '• Unggah *QRIS Pembayaran Asli* toko Anda.\n' +
-        '• Terima & perbarui status pesanan masuk (Diproses → Siap/Diantar → Selesai).',
+        '• Terima & perbarui status pesanan masuk (Diproses → Siap/Diantar → Selesai).\n' +
+        '• Centang *Ingat di HP ini* agar besok langsung masuk otomatis.',
       actionLink: {
-        label: 'Buka Dashboard Kelola Toko',
+        label: 'Buka Mode Pemilik Toko',
         to: '/toko',
       },
       quickReplies: ['Cara daftar usaha', 'Tarif antar & ojek warga', 'Cari kuliner & jajanan'],
@@ -278,28 +279,30 @@ export async function getAssistantReply(
   ) {
     return {
       text:
-        `Mendaftarkan usaha di ${KELURAHAN_PROFILE.appName} ${KELURAHAN_PROFILE.name} 100% GRATIS dan tanpa perlu buat akun:\n\n` +
-        '1. Buka halaman Pendaftaran Usaha.\n' +
-        '2. Isi nama usaha, RW/RT (RW 01–11), patokan alamat, nomor WhatsApp, dan ambil foto produk langsung dari kamera HP (otomatis dikompresi ringan).\n' +
-        '3. Kirim data — setelah disetujui (ACC) panitia, usaha Anda langsung tayang lengkap dengan Poster QR siap cetak!',
+        `Mendaftarkan usaha di ${KELURAHAN_PROFILE.appName} ${KELURAHAN_PROFILE.name} 100% GRATIS dan tanpa perlu buat akun email:\n\n` +
+        '1. Buka menu *Mitra* lalu pilih *Daftarkan Usaha Gratis*.\n' +
+        '2. Isi nama usaha, RW/RT (RW 01–11), patokan alamat, nomor WhatsApp, buat PIN 6 angka, dan unggah foto usaha + gambar QRIS asli (opsional).\n' +
+        '3. Kirim data — setelah disetujui (ACC) Pengurus RT/RW, usaha Anda langsung tayang dan siap menerima pesanan!',
       actionLink: {
         label: 'Buka Form Pendaftaran Gratis',
         to: '/daftar',
       },
-      quickReplies: ['Cara cetak Poster QR', 'Cari kuliner & jajanan', 'Info Kantor Kelurahan & RPTRA'],
+      quickReplies: ['Kelola buka/tutup toko', 'Cari kuliner & jajanan', 'Info Kantor Kelurahan & RPTRA'],
     };
   }
 
-  // 2. Intent: Cara Cetak / Unduh Poster QR
-  if (/\b(qr|barcode|poster|stiker|cetak|status wa)\b/.test(lower)) {
+  // 2. Intent: QRIS Pembayaran Asli Toko
+  if (/\b(barcode|poster|stiker|cetak|bayar non tunai|scan qris)\b/.test(lower)) {
     return {
       text:
-        'Setiap usaha yang sudah tayang otomatis punya Poster QR Promosi siap cetak!\n\n' +
-        'Caranya:\n' +
-        '1. Buka halaman Detail usaha Anda dari katalog.\n' +
-        '2. Gulir ke kotak "Promosikan Usaha Ini".\n' +
-        '3. Ketuk tombol "Simpan Poster QR (PNG)" — gambar sudah berisi nama usaha & RT/RW, siap ditempel di warung atau diunggah ke Status WhatsApp.',
-      quickReplies: ['Cara daftar usaha', 'Cari kuliner & jajanan', 'Usaha di RW 04'],
+        'Pembayaran di UMKM Warga mendukung *QRIS Pembayaran Asli* milik masing-masing toko!\n\n' +
+        '• Pembeli dapat langsung memperbesar, mengunduh, dan scan QRIS resmi toko dari halaman detail usaha atau saat checkout, lalu mengirim bukti bayar.\n' +
+        '• Pemilik toko dapat mengunggah atau memperbarui gambar QRIS resmi kapan saja lewat menu *Mitra → Pemilik Toko → QRIS & Toko*.',
+      actionLink: {
+        label: 'Buka Pusat Mitra & Toko',
+        to: '/mitra',
+      },
+      quickReplies: ['Cara pesan & bayar QRIS', 'Kelola buka/tutup toko', 'Cari kuliner & jajanan'],
     };
   }
 

@@ -14,6 +14,9 @@ const BusinessDetailPage = lazy(() =>
 const OrderTrackingPage = lazy(() =>
   import('./pages/OrderTrackingPage').then((mod) => ({ default: mod.OrderTrackingPage }))
 );
+const PartnerHubPage = lazy(() =>
+  import('./pages/PartnerHubPage').then((mod) => ({ default: mod.PartnerHubPage }))
+);
 const RegisterBusinessPage = lazy(() =>
   import('./pages/RegisterBusinessPage').then((mod) => ({ default: mod.RegisterBusinessPage }))
 );
@@ -109,6 +112,14 @@ export function App() {
             element={
               <Suspense fallback={<RouteLoadingFallback />}>
                 <OrderTrackingPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/mitra"
+            element={
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <PartnerHubPage />
               </Suspense>
             }
           />

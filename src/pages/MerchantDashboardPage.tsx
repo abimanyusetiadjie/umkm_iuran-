@@ -9,6 +9,7 @@ import {
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  ArrowLeft,
   Bike,
   CheckCircle2,
   ClipboardList,
@@ -23,18 +24,21 @@ import {
   Power,
   QrCode,
   RefreshCw,
-  Settings,
   ShoppingBag,
   Store,
   Trash2,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { BottomNavBar } from '../components/layout/BottomNavBar';
 import { MobileShell } from '../components/layout/MobileShell';
+import {
+  MerchantBottomBar,
+  type MerchantSectionTab,
+} from '../components/merchant/MerchantBottomBar';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { Button } from '../components/ui/Button';
 import { ImageLightbox } from '../components/ui/ImageLightbox';
+import { Skeleton } from '../components/ui/Skeleton';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { usePageTitle } from '../hooks/usePageTitle';
 import {
@@ -43,6 +47,7 @@ import {
   formatRupiah,
   FULFILLMENT_LABELS,
   getStoredMerchantCredentials,
+  isMerchantSessionPersistent,
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_META,
@@ -58,20 +63,22 @@ import type {
   OrderStatus,
 } from '../types/database';
 
-type MerchantTab = 'orders' | 'menu' | 'settings';
-
 export function MerchantDashboardPage() {
-  usePageTitle('Kelola Toko UMKM');
+  usePageTitle('Dashboard Pemilik Toko');
 
   const [waInput, setWaInput] = useState('');
   const [pinInput, setPinInput] = useState('');
   const [showPin, setShowPin] = useState(false);
+  const [rememberDevice, setRememberDevice] = useState(true);
+  const [isRestoringSession, setIsRestoringSession] = useState<boolean>(() =>
+    Boolean(getStoredMerchantCredentials())
+  );
   const [authError, setAuthError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [merchant, setMerchant] = useState<MerchantSessionProfile | null>(null);
   const [activePin, setActivePin] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<MerchantTab>('orders');
+  const [activeTab, setActiveTab] = useState<MerchantSectionTab>('orders');
 
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [items, setItems] = useState<BusinessItem[]>([]);
@@ -142,16 +149,18 @@ export function MerchantDashboardPage() {
   }, []);
 
   const authenticate = useCallback(
-    async (rawWa: string, rawPin: string, silent = false) => {
+    async (rawWa: string, rawPin: string, silent = false, shouldRemember = true) => {
       const normalizedWa = normalizeWhatsAppNumber(rawWa);
       const cleanPin = rawPin.replace(/\D/g, '').trim();
 
       if (!isValidWhatsAppNumber(normalizedWa)) {
         if (!silent) setAuthError('Masukkan nomor WhatsApp toko yang terdaftar.');
+        setIsRestoringSession(false);
         return;
       }
       if (!/^\d{6}$/.test(cleanPin)) {
         if (!silent) setAuthError('Masukkan 6 angka PIN Kelola Toko.');
+        setIsRestoringSession(false);
         return;
       }
 
@@ -178,11 +187,11 @@ export function MerchantDashboardPage() {
         }
 
         const profile = data as MerchantSessionProfile;
-        saveMerchantCredentials({ whatsapp: normalizedWa, pin: cleanPin });
+        saveMerchantCredentials({ whatsapp: normalizedWa, pin: cleanPin }, shouldRemember);
         hydrateMerchantState(profile, cleanPin);
         await loadMerchantWorkspace(profile, cleanPin);
         if (!silent) {
-          toast.success(`Selamat datang, ${profile.name}!`);
+          toast.success(`Selamat datang di Mode Penjual, ${profile.name}!`);
         }
       } catch (err) {
         if (!silent) {
@@ -190,23 +199,28 @@ export function MerchantDashboardPage() {
         }
       } finally {
         setIsLoggingIn(false);
+        setIsRestoringSession(false);
       }
     },
     [hydrateMerchantState, loadMerchantWorkspace]
   );
 
-  // Pulihkan sesi pemilik toko secara otomatis di tab yang sama
+  // Pulihkan sesi pemilik toko secara otomatis bila tersimpan di HP ini
   useEffect(() => {
     const stored = getStoredMerchantCredentials();
     if (stored) {
       setWaInput(stored.whatsapp);
-      void authenticate(stored.whatsapp, stored.pin, true);
+      const isPersistent = isMerchantSessionPersistent();
+      setRememberDevice(isPersistent);
+      void authenticate(stored.whatsapp, stored.pin, true, isPersistent);
+    } else {
+      setIsRestoringSession(false);
     }
   }, [authenticate]);
 
   const handleLoginSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void authenticate(waInput, pinInput, false);
+    void authenticate(waInput, pinInput, false, rememberDevice);
   };
 
   const handleLogout = () => {
@@ -473,45 +487,105 @@ export function MerchantDashboardPage() {
   const pendingOrdersCount = orders.filter(
     (o) => o.status === 'pending' || o.status === 'confirmed' || o.status === 'preparing'
   ).length;
+  const availableItemsCount = items.filter((it) => it.is_available).length;
 
   return (
     <MobileShell>
       <div className="flex min-h-dvh flex-col bg-canvas">
-        <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-4 pt-[env(safe-area-inset-top)]">
-          <div className="flex min-w-0 items-center gap-2">
-            <KeyRound className="h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
-            <h1 className="truncate text-base font-extrabold text-ink-primary">
-              {merchant ? merchant.name : 'Kelola Toko UMKM'}
-            </h1>
-          </div>
+        {merchant ? (
+          /* Header Mode Penjual / Seller Center yang kontras & terpisah dari Mode Pembeli */
+          <header className="sticky top-0 z-20 border-b border-emerald-700/30 bg-brand-700 px-4 pt-[max(0.65rem,env(safe-area-inset-top))] pb-3 text-white">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+                  <Store className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded bg-white/20 px-1.5 py-0.5 text-xs leading-none font-extrabold tracking-wide uppercase">
+                      Mode Penjual
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs leading-none font-extrabold ${
+                        merchant.is_open
+                          ? 'bg-emerald-300 text-emerald-950'
+                          : 'bg-rose-200 text-rose-950'
+                      }`}
+                    >
+                      {merchant.is_open ? 'BUKA' : 'TUTUP'}
+                    </span>
+                  </div>
+                  <h1 className="mt-1 truncate text-base font-extrabold text-white">
+                    {merchant.name}
+                  </h1>
+                </div>
+              </div>
 
-          {merchant && (
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                disabled={isLoadingData}
-                onClick={() => void loadMerchantWorkspace(merchant, activePin)}
-                aria-label="Muat ulang pesanan dan menu"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-ink-primary hover:bg-slate-50 cursor-pointer"
-              >
-                <RefreshCw
-                  className={`h-4 w-4 text-brand-600 ${isLoadingData ? 'animate-spin' : ''}`}
-                />
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                aria-label="Keluar dari akun toko"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={isLoadingData}
+                  onClick={() => void loadMerchantWorkspace(merchant, activePin)}
+                  aria-label="Muat ulang pesanan dan menu"
+                  title="Muat ulang"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 text-white transition-colors hover:bg-white/25 cursor-pointer"
+                >
+                  <RefreshCw className={`h-4 w-4 ${isLoadingData ? 'animate-spin' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="Keluar dari Mode Penjual"
+                  title="Keluar Toko"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-rose-500/90 text-white transition-colors hover:bg-rose-600 cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-          )}
-        </header>
+          </header>
+        ) : (
+          /* Header Pintu Masuk Pemilik Toko (Kembali ke Pusat Mitra) */
+          <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 pt-[env(safe-area-inset-top)]">
+            <Link
+              to="/mitra"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100"
+            >
+              <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>Pusat Mitra</span>
+            </Link>
+            <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-extrabold text-brand-700">
+              Peran Pemilik Toko
+            </span>
+          </header>
+        )}
 
-        <main className="flex-1 space-y-4 px-4 pt-4 pb-[calc(6.25rem+env(safe-area-inset-bottom))]">
-          {!merchant ? (
+        <main
+          className={[
+            'flex-1 space-y-4 px-4 pt-4',
+            merchant
+              ? 'pb-[calc(6.25rem+env(safe-area-inset-bottom))]'
+              : 'pb-[max(2rem,env(safe-area-inset-bottom))]',
+          ].join(' ')}
+        >
+          {isRestoringSession && !merchant ? (
+            <section
+              role="status"
+              aria-live="polite"
+              aria-label="Membuka kunci toko yang tersimpan"
+              className="space-y-4 rounded-3xl border border-slate-200 bg-surface p-5 shadow-xs"
+            >
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-12 w-12 rounded-2xl" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-5 w-44" />
+                  <Skeleton className="h-4 w-56" />
+                </div>
+              </div>
+              <Skeleton className="h-24 w-full rounded-2xl" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+            </section>
+          ) : !merchant ? (
             <form
               onSubmit={handleLoginSubmit}
               noValidate
@@ -523,10 +597,11 @@ export function MerchantDashboardPage() {
                 </span>
                 <div>
                   <h2 className="text-base font-extrabold text-ink-primary">
-                    Masuk Pemilik Toko
+                    Buka Kunci Dashboard Toko
                   </h2>
                   <p className="text-xs font-medium text-emerald-900">
-                    Buka/tutup toko, atur menu &amp; QRIS, dan terima pesanan masuk.
+                    Tanpa akun email — cukup masukkan No. WA &amp; PIN 6 angka sekali saja di HP
+                    Anda.
                   </p>
                 </div>
               </div>
@@ -588,6 +663,16 @@ export function MerchantDashboardPage() {
                 />
               </div>
 
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl bg-canvas px-3 py-2 text-sm font-semibold text-ink-primary">
+                <input
+                  type="checkbox"
+                  checked={rememberDevice}
+                  onChange={(e) => setRememberDevice(e.target.checked)}
+                  className="h-5 w-5 shrink-0 accent-brand-600"
+                />
+                <span>Ingat di HP ini (besok langsung masuk otomatis)</span>
+              </label>
+
               <Button
                 type="submit"
                 variant="primary"
@@ -596,15 +681,20 @@ export function MerchantDashboardPage() {
                 disabled={isLoggingIn}
                 leftIcon={<KeyRound className="h-5 w-5" />}
               >
-                {isLoggingIn ? 'Memeriksa...' : 'Masuk Dashboard Toko'}
+                {isLoggingIn ? 'Memeriksa...' : 'Masuk Mode Penjual'}
               </Button>
 
-              <p className="text-center text-xs text-slate-600">
+              <p className="text-center text-xs leading-relaxed text-slate-600">
                 Belum mendaftarkan toko?{' '}
-                <Link to="/daftar" className="font-bold text-brand-700 hover:underline">
+                <Link
+                  to="/daftar"
+                  state={{ fromInternal: true }}
+                  className="font-bold text-brand-700 hover:underline"
+                >
                   Daftar Gratis di Sini
-                </Link>{' '}
-                · Lupa PIN? Hubungi Admin Pengmas.
+                </Link>
+                <br />
+                Lupa PIN 6 angka? Minta Pengurus RT/RW reset di Panel Pengurus.
               </p>
             </form>
           ) : (
@@ -657,8 +747,8 @@ export function MerchantDashboardPage() {
 
                 {merchant.status !== 'approved' && (
                   <p className="mt-2.5 rounded-xl bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900">
-                    Catatan: Toko Anda berstatus <strong>Menunggu ACC Admin</strong>. Anda sudah
-                    bisa melengkapi menu &amp; QRIS sambil menunggu disetujui.
+                    Catatan: Toko Anda berstatus <strong>Menunggu ACC Pengurus RT/RW</strong>. Anda
+                    sudah bisa melengkapi menu &amp; QRIS sambil menunggu disetujui.
                   </p>
                 )}
 
@@ -668,55 +758,74 @@ export function MerchantDashboardPage() {
                     className="mt-2.5 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    <span>Lihat Halaman Publik Toko Saya</span>
+                    <span>Intip Halaman Toko Saya (Tampilan Pembeli)</span>
                   </Link>
                 )}
               </section>
 
-              {/* 2. 3 Tab Pemilik Toko: Pesanan · Menu · QRIS & Layanan */}
-              <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-surface p-1.5 shadow-xs">
+              {/* 2. Ringkasan Cepat Seller (KPI Sinkron dengan MerchantBottomBar) */}
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveTab('orders')}
-                  className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-2 text-xs font-extrabold transition-colors cursor-pointer ${
+                  className={[
+                    'rounded-2xl border p-3 text-left transition-colors cursor-pointer',
                     activeTab === 'orders'
-                      ? 'bg-brand-600 text-white'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
+                      ? 'border-brand-600 bg-brand-50/70'
+                      : 'border-slate-200 bg-surface hover:bg-slate-50',
+                  ].join(' ')}
                 >
-                  <ClipboardList className="h-4 w-4 shrink-0" />
-                  <span>Pesanan</span>
-                  {pendingOrdersCount > 0 && (
-                    <span className="rounded-full bg-amber-300 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-950">
-                      {pendingOrdersCount}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                    <ClipboardList className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
+                    <span>Pesanan</span>
+                  </div>
+                  <p className="mt-1 text-lg font-extrabold text-ink-primary tabular-nums">
+                    {pendingOrdersCount}{' '}
+                    <span className="text-xs font-semibold text-slate-600">aktif</span>
+                  </p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('menu')}
-                  className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-2 text-xs font-extrabold transition-colors cursor-pointer ${
+                  className={[
+                    'rounded-2xl border p-3 text-left transition-colors cursor-pointer',
                     activeTab === 'menu'
-                      ? 'bg-brand-600 text-white'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
+                      ? 'border-brand-600 bg-brand-50/70'
+                      : 'border-slate-200 bg-surface hover:bg-slate-50',
+                  ].join(' ')}
                 >
-                  <ShoppingBag className="h-4 w-4 shrink-0" />
-                  <span>Menu ({items.length})</span>
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                    <ShoppingBag className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
+                    <span>Menu</span>
+                  </div>
+                  <p className="mt-1 text-lg font-extrabold text-ink-primary tabular-nums">
+                    {availableItemsCount}
+                    <span className="text-xs font-semibold text-slate-600">/{items.length}</span>
+                  </p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('settings')}
-                  className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-2 text-xs font-extrabold transition-colors cursor-pointer ${
+                  className={[
+                    'rounded-2xl border p-3 text-left transition-colors cursor-pointer',
                     activeTab === 'settings'
-                      ? 'bg-brand-600 text-white'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
+                      ? 'border-brand-600 bg-brand-50/70'
+                      : 'border-slate-200 bg-surface hover:bg-slate-50',
+                  ].join(' ')}
                 >
-                  <Settings className="h-4 w-4 shrink-0" />
-                  <span>QRIS</span>
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                    <QrCode className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
+                    <span>QRIS</span>
+                  </div>
+                  <p className="mt-1 truncate text-sm font-extrabold text-ink-primary">
+                    {merchant.qris_image_url ? (
+                      <span className="text-brand-700">Aktif</span>
+                    ) : (
+                      <span className="text-amber-700">Belum ada</span>
+                    )}
+                  </p>
                 </button>
               </div>
 
@@ -1203,7 +1312,14 @@ export function MerchantDashboardPage() {
         />
       )}
 
-      <BottomNavBar activeTab="toko" />
+      {merchant && (
+        <MerchantBottomBar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          pendingOrdersCount={pendingOrdersCount}
+          menuCount={items.length}
+        />
+      )}
     </MobileShell>
   );
 }

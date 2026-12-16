@@ -625,7 +625,7 @@ export function HomePage() {
             </>
           )}
 
-          {/* Footer Ringkas Kelurahan & Akses Admin */}
+          {/* Footer Ringkas Pembeli & Pintu ke Pusat Mitra/Pengurus */}
           <footer className="mt-4 border-t border-slate-100 px-4 pt-5 pb-3 text-center text-xs text-slate-600">
             <p className="font-semibold text-ink-primary">
               {KELURAHAN_PROFILE.appName} · {KELURAHAN_PROFILE.name}
@@ -633,10 +633,10 @@ export function HomePage() {
             <p className="mt-1">
               {KELURAHAN_PROFILE.district}, {KELURAHAN_PROFILE.city} {KELURAHAN_PROFILE.postalCode} ·{' '}
               <Link
-                to="/admin"
+                to="/mitra"
                 className="font-bold text-brand-700 underline-offset-2 hover:underline"
               >
-                Panel Admin Pengmas
+                Pemilik Toko &amp; Pengurus RT/RW
               </Link>
             </p>
           </footer>
@@ -752,7 +752,7 @@ export function HomePage() {
         }}
       />
 
-      {/* Footer 4 Tab: Beranda · Pesanan · Daftar · Kelola */}
+      {/* Footer 3 Tab Khusus Pembeli: Beranda · Pesanan · Mitra */}
       <BottomNavBar
         activeTab="beranda"
         isVisible={isFooterVisible}

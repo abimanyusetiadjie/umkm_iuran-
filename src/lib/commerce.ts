@@ -200,7 +200,7 @@ export function saveOrderToHistory(entry: SavedOrderSummary): void {
   }
 }
 
-// Sesi ringan pemilik toko (/toko) di sessionStorage
+// Sesi Kunci Toko pemilik UMKM (/toko): mendukung "Ingat di HP ini" (localStorage) atau sementara (sessionStorage)
 const MERCHANT_AUTH_KEY = 'umkm_meruya_merchant_session_v1';
 
 export interface StoredMerchantCredentials {
@@ -208,10 +208,9 @@ export interface StoredMerchantCredentials {
   pin: string;
 }
 
-export function getStoredMerchantCredentials(): StoredMerchantCredentials | null {
+function parseMerchantCredentials(raw: string | null): StoredMerchantCredentials | null {
+  if (!raw) return null;
   try {
-    const raw = window.sessionStorage.getItem(MERCHANT_AUTH_KEY);
-    if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (
       typeof parsed === 'object' &&
@@ -230,16 +229,49 @@ export function getStoredMerchantCredentials(): StoredMerchantCredentials | null
   }
 }
 
-export function saveMerchantCredentials(creds: StoredMerchantCredentials): void {
+export function getStoredMerchantCredentials(): StoredMerchantCredentials | null {
   try {
-    window.sessionStorage.setItem(MERCHANT_AUTH_KEY, JSON.stringify(creds));
+    const fromSession = parseMerchantCredentials(window.sessionStorage.getItem(MERCHANT_AUTH_KEY));
+    if (fromSession) return fromSession;
+    return parseMerchantCredentials(window.localStorage.getItem(MERCHANT_AUTH_KEY));
   } catch {
-    // Abaikan jika dibatasi
+    return null;
+  }
+}
+
+export function hasSavedMerchantSession(): boolean {
+  return getStoredMerchantCredentials() !== null;
+}
+
+export function isMerchantSessionPersistent(): boolean {
+  try {
+    return parseMerchantCredentials(window.localStorage.getItem(MERCHANT_AUTH_KEY)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function saveMerchantCredentials(
+  creds: StoredMerchantCredentials,
+  rememberOnDevice = true
+): void {
+  try {
+    const serialized = JSON.stringify(creds);
+    if (rememberOnDevice) {
+      window.localStorage.setItem(MERCHANT_AUTH_KEY, serialized);
+      window.sessionStorage.removeItem(MERCHANT_AUTH_KEY);
+    } else {
+      window.sessionStorage.setItem(MERCHANT_AUTH_KEY, serialized);
+      window.localStorage.removeItem(MERCHANT_AUTH_KEY);
+    }
+  } catch {
+    // Abaikan jika browser membatasi penyimpanan lokal
   }
 }
 
 export function clearMerchantCredentials(): void {
   try {
+    window.localStorage.removeItem(MERCHANT_AUTH_KEY);
     window.sessionStorage.removeItem(MERCHANT_AUTH_KEY);
   } catch {
     // Abaikan jika dibatasi

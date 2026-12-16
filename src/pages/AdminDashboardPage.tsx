@@ -15,6 +15,7 @@ import {
   LogOut,
   RefreshCw,
   Search,
+  ShieldCheck,
   Store,
   X,
   XCircle,
@@ -126,7 +127,7 @@ const EMPTY_TAB_CONTENT: Record<
 export function AdminDashboardPage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  usePageTitle('Panel Admin UMKM');
+  usePageTitle('Panel Pengurus RT/RW');
   const { categories } = useCategories();
 
   const [adminModule, setAdminModule] = useState<'umkm' | 'orders' | 'tariffs'>('umkm');
@@ -525,15 +526,21 @@ export function AdminDashboardPage() {
 
   return (
     <MobileShell maxWidth="3xl">
-      <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5">
+      <header className="sticky top-0 z-30 border-b border-slate-700 bg-slate-800 px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-3 text-white">
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <BrandLogo size="sm" variant="filled" className="sm:h-11 sm:w-11" />
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-extrabold tracking-tight text-ink-primary min-[375px]:text-base sm:text-lg">
-                Panel Pengurus
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded bg-white/15 px-1.5 py-0.5 text-xs leading-none font-extrabold tracking-wide text-emerald-300 uppercase">
+                  <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Pengurus RT / RW</span>
+                </span>
+              </div>
+              <h1 className="mt-0.5 truncate text-sm font-extrabold tracking-tight text-white min-[375px]:text-base sm:text-lg">
+                Panel Tata Kelola UMKM
               </h1>
-              <p className="truncate text-xs font-medium text-ink-secondary">
+              <p className="truncate text-xs font-medium text-slate-300">
                 {KELURAHAN_PROFILE.name}
                 {user?.email ? ` · ${user.email}` : ''}
               </p>
@@ -547,7 +554,7 @@ export function AdminDashboardPage() {
               onClick={() => void fetchAllBusinesses(true)}
               aria-label="Muat ulang data moderasi"
               title="Muat ulang data"
-              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-2.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-50 disabled:opacity-60 sm:px-3 cursor-pointer"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-700/80 px-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-700 disabled:opacity-60 sm:px-3 cursor-pointer"
             >
               <RefreshCw
                 className={`h-4 w-4 shrink-0 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -558,12 +565,12 @@ export function AdminDashboardPage() {
 
             <Link
               to="/"
-              aria-label="Kembali ke Menu Utama"
-              title="Menu Utama"
-              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-2.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-50 sm:px-3"
+              aria-label="Lihat Katalog Pembeli"
+              title="Lihat Katalog"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-700/80 px-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-700 sm:px-3"
             >
-              <Home className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-              <span className="hidden sm:inline">Menu Utama</span>
+              <Home className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+              <span className="hidden sm:inline">Katalog</span>
             </Link>
 
             <button
@@ -572,7 +579,7 @@ export function AdminDashboardPage() {
               onClick={() => void handleSignOut()}
               aria-label="Keluar dari panel pengurus"
               title="Keluar"
-              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-60 sm:px-3 cursor-pointer"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-60 sm:px-3 cursor-pointer"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{isSigningOut ? 'Keluar...' : 'Keluar'}</span>
