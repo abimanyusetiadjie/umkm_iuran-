@@ -3,14 +3,11 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowUp,
-  Bike,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
   Flame,
   MapPin,
   Plus,
-  QrCode,
   RefreshCw,
   RotateCcw,
   SearchX,
@@ -31,6 +28,7 @@ import { SearchBar } from '../components/catalog/SearchBar';
 import { BottomNavBar } from '../components/layout/BottomNavBar';
 import { MobileShell } from '../components/layout/MobileShell';
 import { InstallAppBanner } from '../components/pwa/InstallAppBanner';
+import { ServiceTileArtwork } from '../components/ui/AppArtwork';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
@@ -256,11 +254,11 @@ export function HomePage() {
           {KELURAHAN_PROFILE.district}, {KELURAHAN_PROFILE.city}
         </h1>
 
-        {/* 1. Sticky Top Bar Pure Grab (Logo + Lokasi Wilayah RW/RT + Pill Search Bar) */}
-        <header className="sticky top-0 z-20 border-b border-slate-100 bg-surface px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
-          <div className="flex items-center justify-between gap-2.5">
+        {/* 1. Header Hijau Lengkung Khas Grab + Floating Search Bar */}
+        <header className="bg-brand-600 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-9 text-white">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <BrandLogo size="sm" variant="filled" />
+              <BrandLogo size="sm" variant="light" />
 
               <button
                 type="button"
@@ -268,94 +266,127 @@ export function HomePage() {
                 aria-label="Ubah filter wilayah RW dan RT"
                 className="flex min-w-0 flex-1 flex-col text-left cursor-pointer"
               >
-                <span className="text-xs font-bold tracking-wide text-brand-700">
-                  {greeting}
-                </span>
-                <span className="flex items-center gap-1 text-sm font-extrabold text-ink-primary">
-                  <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
+                <span className="text-xs font-semibold text-emerald-100">{greeting}</span>
+                <span className="flex items-center gap-1 text-sm font-extrabold text-white">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
                   <span className="truncate">
                     {compactWilayah ? `${compactWilayah} · Meruya Utara` : 'Meruya Utara · RW 01–11'}
                   </span>
-                  <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                  <ChevronDown className="h-4 w-4 shrink-0 text-emerald-100" aria-hidden="true" />
                 </span>
               </button>
             </div>
 
             <button
               type="button"
-              onClick={() => setIsTariffInfoOpen(true)}
-              aria-label="Lihat tarif ojek dan antar warga Meruya Utara"
-              className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-brand-50 px-3 py-1.5 text-xs font-extrabold text-brand-700 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
+              onClick={() => setOnlyOpen((prev) => !prev)}
+              aria-pressed={onlyOpen}
+              className={[
+                'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition-transform active:scale-95 cursor-pointer',
+                onlyOpen
+                  ? 'bg-amber-300 text-slate-900 shadow-xs'
+                  : 'bg-white/15 text-white hover:bg-white/25',
+              ].join(' ')}
             >
-              <Bike className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Tarif</span>
+              <span
+                className={`h-2 w-2 rounded-full ${onlyOpen ? 'bg-brand-700' : 'bg-emerald-300'}`}
+                aria-hidden="true"
+              />
+              <span>{openStoreCount} Buka</span>
             </button>
           </div>
+        </header>
 
-          <div className="mt-2.5">
+        {/* Search Bar Mengambang di Atas Kurva Header (Sticky saat Scroll) */}
+        <div className="sticky top-0 z-20 -mt-6 px-4 pb-2">
+          <div className="rounded-2xl bg-surface shadow-md shadow-slate-900/10">
             <SearchBar
-              variant="grab"
+              elevated
               value={searchInput}
               onChange={setSearchInput}
               onFocus={() => setIsSearchFocused(true)}
               onBlur={() => setIsSearchFocused(false)}
-              placeholder="Cari makanan, servis AC, warung..."
+              placeholder="Mau pesan atau cari apa?"
             />
-
-            {isSearchFocused && searchInput.trim() === '' && (
-              <div
-                aria-label="Saran pencarian cepat"
-                className="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
-              >
-                <span className="shrink-0 text-xs font-bold text-slate-600">
-                  Sering dicari:
-                </span>
-                {QUICK_SEARCH_CHIPS.map((keyword) => (
-                  <button
-                    key={keyword}
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      setSearchInput(keyword);
-                      setIsSearchFocused(false);
-                    }}
-                    className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-emerald-200 bg-brand-50 px-3.5 py-1.5 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
-                  >
-                    {keyword}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
-        </header>
 
-        {/* 2. Strip Highlight Layanan Pesan · Jemput · Antar + Kategori Bulat + Filter Chip */}
-        <section
-          aria-label="Kategori dan filter cepat UMKM warga"
-          className="bg-surface px-4 pt-3 pb-3.5"
-        >
-          {/* Strip Info Alur Bisnis Transparan (1 Ketuk Lihat Daftar Tarif Ojek/Antar) */}
-          <button
-            type="button"
-            onClick={() => setIsTariffInfoOpen(true)}
-            className="mb-3 flex w-full items-center justify-between gap-2.5 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50 to-teal-50/70 px-3.5 py-2.5 text-left transition-colors hover:border-brand-600/40 active:scale-[0.99] cursor-pointer"
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
-                <Bike className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-ink-primary min-[375px]:text-sm">
-                  Bisa Ambil di Toko, Antar Ojek Warga &amp; QRIS
-                </p>
-                <p className="truncate text-xs font-medium text-emerald-800">
-                  {openStoreCount > 0 ? `${openStoreCount} toko sedang BUKA · ` : ''}
-                  Ongkir ojek mulai {formatRupiah(lowestTariffFee)}
-                </p>
-              </div>
+          {isSearchFocused && searchInput.trim() === '' && (
+            <div
+              aria-label="Saran pencarian cepat"
+              className="mt-2 flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-surface p-2 shadow-sm no-scrollbar"
+            >
+              {QUICK_SEARCH_CHIPS.map((keyword) => (
+                <button
+                  key={keyword}
+                  type="button"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    setSearchInput(keyword);
+                    setIsSearchFocused(false);
+                  }}
+                  className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-emerald-200 bg-brand-50 px-3.5 py-1.5 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
+                >
+                  {keyword}
+                </button>
+              ))}
             </div>
-            <ChevronRight className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
-          </button>
+          )}
+        </div>
+
+        {/* 2. 3 Kartu Layanan Interaktif Grab + Kategori Ilustrasi + Chip Minimal */}
+        <section
+          aria-label="Layanan dan kategori UMKM warga"
+          className="bg-surface px-4 pt-2 pb-3.5"
+        >
+          {/* 3 Tile Layanan Visual (Ambil · Ojek · QRIS) — Nol Paragraf! */}
+          <div className="mb-3.5 grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => setIsTariffInfoOpen(true)}
+              className="flex flex-col items-center gap-1 rounded-2xl border border-slate-200 bg-canvas px-2 py-2.5 text-center transition-all hover:border-brand-600/40 active:scale-95 cursor-pointer"
+            >
+              <ServiceTileArtwork type="pickup" className="h-10 w-10" />
+              <span className="text-xs font-extrabold text-ink-primary">Ambil</span>
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs leading-none font-extrabold text-brand-700">
+                Rp 0
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsTariffInfoOpen(true)}
+              className="flex flex-col items-center gap-1 rounded-2xl border border-slate-200 bg-canvas px-2 py-2.5 text-center transition-all hover:border-orange-400 active:scale-95 cursor-pointer"
+            >
+              <ServiceTileArtwork type="local_delivery" className="h-10 w-10" />
+              <span className="text-xs font-extrabold text-ink-primary">Ojek</span>
+              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs leading-none font-extrabold text-orange-800">
+                {lowestTariffFee >= 1000 ? `${Math.round(lowestTariffFee / 1000)}rb+` : 'Murah'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOnlyQris((prev) => !prev)}
+              aria-pressed={onlyQris}
+              className={[
+                'flex flex-col items-center gap-1 rounded-2xl border px-2 py-2.5 text-center transition-all active:scale-95 cursor-pointer',
+                onlyQris
+                  ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-600/20'
+                  : 'border-slate-200 bg-canvas hover:border-blue-400',
+              ].join(' ')}
+            >
+              <ServiceTileArtwork type="qris" className="h-10 w-10" />
+              <span className="text-xs font-extrabold text-ink-primary">QRIS</span>
+              <span
+                className={[
+                  'rounded-full px-2 py-0.5 text-xs leading-none font-extrabold',
+                  onlyQris ? 'bg-blue-600 text-white' : 'bg-blue-100 text-blue-800',
+                ].join(' ')}
+              >
+                {onlyQris ? 'Aktif ✓' : 'Instan'}
+              </span>
+            </button>
+          </div>
 
           <CategoryPills
             categories={categories}
@@ -364,7 +395,7 @@ export function HomePage() {
             isLoading={isCategoriesLoading}
           />
 
-          {/* Baris Filter Cepat: Sedang Buka · RW/RT · QRIS · Paling Ramai · Terbaru */}
+          {/* Chip Filter Ultra-Ringkas (1–2 Kata) */}
           <div className="mt-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             <button
               type="button"
@@ -378,7 +409,7 @@ export function HomePage() {
               ].join(' ')}
             >
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Sedang Buka</span>
+              <span>Buka</span>
             </button>
 
             <button
@@ -392,22 +423,7 @@ export function HomePage() {
               ].join(' ')}
             >
               <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{compactWilayah ?? 'Pilih RW/RT'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setOnlyQris((prev) => !prev)}
-              aria-pressed={onlyQris}
-              className={[
-                'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
-                onlyQris
-                  ? 'border-blue-600 bg-blue-600 text-white'
-                  : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
-              ].join(' ')}
-            >
-              <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Ada QRIS</span>
+              <span>{compactWilayah ?? 'RW / RT'}</span>
             </button>
 
             <button
@@ -426,7 +442,7 @@ export function HomePage() {
               ) : (
                 <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               )}
-              <span>Paling Ramai</span>
+              <span>Ramai</span>
             </button>
 
             {selectedCategoryName && (
@@ -452,7 +468,7 @@ export function HomePage() {
             )}
           </div>
 
-          <div className="mt-3">
+          <div className="mt-2.5">
             <InstallAppBanner />
           </div>
         </section>
@@ -625,82 +641,84 @@ export function HomePage() {
             </>
           )}
 
-          {/* Footer Ringkas Pembeli & Pintu ke Pusat Mitra/Pengurus */}
-          <footer className="mt-4 border-t border-slate-100 px-4 pt-5 pb-3 text-center text-xs text-slate-600">
-            <p className="font-semibold text-ink-primary">
-              {KELURAHAN_PROFILE.appName} · {KELURAHAN_PROFILE.name}
-            </p>
-            <p className="mt-1">
-              {KELURAHAN_PROFILE.district}, {KELURAHAN_PROFILE.city} {KELURAHAN_PROFILE.postalCode} ·{' '}
-              <Link
-                to="/mitra"
-                className="font-bold text-brand-700 underline-offset-2 hover:underline"
-              >
-                Pemilik Toko &amp; Pengurus RT/RW
-              </Link>
-            </p>
+          {/* Footer 1 Baris Super Bersih */}
+          <footer className="mt-4 border-t border-slate-100 px-4 py-4 text-center text-xs text-slate-500">
+            <span className="font-semibold text-ink-primary">{KELURAHAN_PROFILE.name}</span> ·{' '}
+            <Link to="/mitra" className="font-bold text-brand-700 hover:underline">
+              Mitra &amp; RT/RW →
+            </Link>
           </footer>
         </main>
       </div>
 
-      {/* Bottom Sheet Info Tarif Pengantaran & Ojek Warga */}
+      {/* Bottom Sheet Visual Tarif Ojek & Opsi Pengambilan (Minim Teks!) */}
       <BottomSheet
         isOpen={isTariffInfoOpen}
         onClose={() => setIsTariffInfoOpen(false)}
-        title="Opsi Jemput, Antar & Tarif Ojek"
-        description={`Standar layanan pemesanan UMKM Warga ${KELURAHAN_PROFILE.name}.`}
+        title="Opsi & Tarif Antar"
         footer={
           <Button variant="primary" fullWidth onClick={() => setIsTariffInfoOpen(false)}>
-            Mengerti
+            Tutup
           </Button>
         }
       >
-        <div className="space-y-4">
-          <div className="space-y-2.5">
-            <div className="rounded-2xl border border-emerald-200 bg-brand-50/70 p-3.5">
-              <p className="text-sm font-extrabold text-ink-primary">
-                1. Ambil Sendiri ke Toko — <span className="text-brand-700">Gratis (Rp 0)</span>
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-700">
-                Pesan dari rumah agar tidak antre, lalu datang langsung ke warung/toko saat status
-                pesanan sudah siap diambil.
-              </p>
+        <div className="space-y-3">
+          {/* Opsi 1: Ambil */}
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-brand-50/70 p-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <ServiceTileArtwork type="pickup" className="h-11 w-11 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-ink-primary">Ambil Sendiri</p>
+                <p className="text-xs font-medium text-slate-600">Langsung ke toko</p>
+              </div>
             </div>
+            <span className="shrink-0 rounded-full bg-brand-600 px-3 py-1 text-xs font-extrabold text-white">
+              Rp 0
+            </span>
+          </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-surface p-3.5">
-              <p className="text-sm font-extrabold text-ink-primary">
-                2. Antar Ojek / Kurir Warga (Tarif Zona RW)
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-700">
-                Tarif dihitung otomatis berdasarkan jarak RW pembeli dari RW toko:
-              </p>
-              <div className="mt-2.5 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-canvas">
-                {tariffs.map((tariff) => (
-                  <div
-                    key={tariff.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-bold text-ink-primary">{tariff.zone_name}</p>
-                      <p className="text-slate-600">Estimasi ~{tariff.estimated_minutes} menit</p>
-                    </div>
-                    <span className="shrink-0 text-sm font-extrabold text-brand-700 tabular-nums">
-                      {formatRupiah(tariff.fee)}
-                    </span>
-                  </div>
-                ))}
+          {/* Opsi 2: Ojek Warga (Tabel Tarif Zona RW) */}
+          <div className="rounded-2xl border border-slate-200 bg-surface p-3">
+            <div className="flex items-center gap-3">
+              <ServiceTileArtwork type="local_delivery" className="h-11 w-11 shrink-0" />
+              <div>
+                <p className="text-sm font-extrabold text-ink-primary">Antar Ojek Warga</p>
+                <p className="text-xs font-medium text-slate-600">Otomatis per zona RW</p>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-surface p-3.5">
-              <p className="text-sm font-extrabold text-ink-primary">
-                3. Kirim Ojek Sendiri (GoSend / Grab / Ojek Pribadi)
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-700">
-                Pembeli memesan ojek/kurir sendiri untuk menjemput pesanan di toko (ongkir dibayar
-                langsung ke driver ojek Anda). Alamat toko tersedia 1-ketuk salin.
-              </p>
+            <div className="mt-2.5 divide-y divide-slate-100 rounded-xl border border-slate-100 bg-canvas">
+              {tariffs.map((tariff) => (
+                <div
+                  key={tariff.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                >
+                  <span className="font-bold text-ink-primary">{tariff.zone_name}</span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="rounded-full bg-slate-200/70 px-2 py-0.5 font-bold text-slate-600">
+                      ~{tariff.estimated_minutes}m
+                    </span>
+                    <span className="font-extrabold text-brand-700 tabular-nums">
+                      {formatRupiah(tariff.fee)}
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
+          </div>
+
+          {/* Opsi 3: Kirim Ojek Sendiri */}
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-surface p-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <ServiceTileArtwork type="customer_courier" className="h-11 w-11 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-ink-primary">Kirim Ojek Sendiri</p>
+                <p className="text-xs font-medium text-slate-600">GoSend · Grab · Pribadi</p>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-extrabold text-indigo-700">
+              Driver Anda
+            </span>
           </div>
         </div>
       </BottomSheet>

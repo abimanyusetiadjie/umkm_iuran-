@@ -1,6 +1,5 @@
 import {
   BookOpen,
-  LayoutGrid,
   Scissors,
   ShoppingBasket,
   Store,
@@ -9,6 +8,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { Category } from '../../types/database';
+import { CategoryAppIcon } from '../ui/AppArtwork';
 import { Skeleton } from '../ui/Skeleton';
 
 const CATEGORY_ICON_MAP: Record<string, LucideIcon> = {
@@ -38,9 +38,9 @@ const CATEGORY_THEME_MAP: Record<string, CategoryVisualTheme> = {
   'book-open': {
     tileBg: 'bg-violet-50',
     iconColor: 'text-violet-600',
-    shortLabel: 'Les & Sehat',
+    shortLabel: 'Les',
   },
-  store: { tileBg: 'bg-slate-100', iconColor: 'text-slate-600', shortLabel: 'Lainnya' },
+  store: { tileBg: 'bg-amber-50', iconColor: 'text-amber-600', shortLabel: 'Lainnya' },
 };
 
 export function getCategoryIcon(iconName?: string): LucideIcon {
@@ -63,7 +63,8 @@ export interface CategoryPillsProps {
 }
 
 /**
- * Satu baris kategori horizontal dengan ikon bulat minimalis ala GrabFood / GrabMart.
+ * Grid/bar kategori horizontal bergaya Grab / Gojek Android:
+ * Memakai ikon squircle ilustrasi multi-warna 52×52px dengan ring aktif interaktif & label 1 kata.
  */
 export function CategoryPills({
   categories,
@@ -75,9 +76,9 @@ export function CategoryPills({
     return (
       <div className="flex items-center gap-3 overflow-x-auto no-scrollbar py-1" aria-hidden="true">
         {Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="flex w-16 shrink-0 flex-col items-center gap-1.5">
-            <Skeleton className="h-12 w-12 rounded-full" />
-            <Skeleton className="h-3 w-12" />
+          <div key={index} className="flex w-[62px] shrink-0 flex-col items-center gap-1.5">
+            <Skeleton className="h-[52px] w-[52px] rounded-2xl" />
+            <Skeleton className="h-3 w-11" />
           </div>
         ))}
       </div>
@@ -95,24 +96,24 @@ export function CategoryPills({
         role="tab"
         aria-selected={selectedCategoryId === null}
         onClick={() => onSelect(null)}
-        className="group flex w-16 shrink-0 flex-col items-center gap-1.5 rounded-xl py-0.5 text-center transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+        className="group flex w-[62px] shrink-0 flex-col items-center gap-1.5 rounded-2xl py-0.5 text-center transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
       >
         <span
           className={[
-            'flex h-12 w-12 items-center justify-center rounded-full transition-all',
+            'relative flex h-[52px] w-[52px] items-center justify-center rounded-2xl transition-all',
             selectedCategoryId === null
-              ? 'bg-brand-600 text-white shadow-sm'
-              : 'bg-brand-50 text-brand-700',
+              ? 'ring-2 ring-brand-600 ring-offset-2 shadow-sm'
+              : 'opacity-90 group-hover:opacity-100',
           ].join(' ')}
         >
-          <LayoutGrid className="h-5 w-5" aria-hidden="true" />
+          <CategoryAppIcon iconName="all" className="h-[52px] w-[52px]" />
         </span>
         <span
           className={[
             'line-clamp-1 text-xs leading-tight',
             selectedCategoryId === null
               ? 'font-extrabold text-brand-700'
-              : 'font-medium text-ink-secondary',
+              : 'font-semibold text-slate-600',
           ].join(' ')}
         >
           Semua
@@ -121,7 +122,6 @@ export function CategoryPills({
 
       {categories.map((category) => {
         const isActive = selectedCategoryId === category.id;
-        const Icon = getCategoryIcon(category.icon);
         const theme = getCategoryTheme(category.icon);
         const displayLabel = theme.shortLabel ?? category.name;
 
@@ -133,22 +133,22 @@ export function CategoryPills({
             aria-selected={isActive}
             aria-label={category.name}
             onClick={() => onSelect(isActive ? null : category.id)}
-            className="group flex w-16 shrink-0 flex-col items-center gap-1.5 rounded-xl py-0.5 text-center transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+            className="group flex w-[62px] shrink-0 flex-col items-center gap-1.5 rounded-2xl py-0.5 text-center transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
           >
             <span
               className={[
-                'flex h-12 w-12 items-center justify-center rounded-full transition-all',
+                'relative flex h-[52px] w-[52px] items-center justify-center rounded-2xl transition-all',
                 isActive
-                  ? 'bg-brand-600 text-white shadow-sm'
-                  : `${theme.tileBg} ${theme.iconColor}`,
+                  ? 'ring-2 ring-brand-600 ring-offset-2 shadow-sm'
+                  : 'opacity-90 group-hover:opacity-100',
               ].join(' ')}
             >
-              <Icon className="h-5 w-5" aria-hidden="true" />
+              <CategoryAppIcon iconName={category.icon} className="h-[52px] w-[52px]" />
             </span>
             <span
               className={[
                 'line-clamp-1 max-w-full text-xs leading-tight',
-                isActive ? 'font-extrabold text-brand-700' : 'font-medium text-ink-secondary',
+                isActive ? 'font-extrabold text-brand-700' : 'font-semibold text-slate-600',
               ].join(' ')}
             >
               {displayLabel}

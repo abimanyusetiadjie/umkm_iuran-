@@ -2,26 +2,21 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  Bike,
   CheckCircle2,
   ChevronDown,
   Copy,
   ImagePlus,
   Loader2,
   Minus,
-  Navigation,
   Plus,
-  QrCode,
   ShoppingBag,
-  Store,
-  Wallet,
   ZoomIn,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ServiceTileArtwork } from '../ui/AppArtwork';
 import {
   calculateDeliveryTariff,
   formatRupiah,
-  FULFILLMENT_LABELS,
   saveOrderToHistory,
 } from '../../lib/commerce';
 import {
@@ -360,47 +355,27 @@ export function OrderCheckoutSheet({
             </div>
           </section>
 
-          {/* 2. Pilih Metode Jemput / Antar & Tarif */}
+          {/* 2. Pilih Metode Jemput / Antar — 3 Kartu Visual Ikonik */}
           <section className="space-y-2.5">
-            <h3 className="text-sm font-extrabold text-ink-primary">
-              2. Pilih Jemput atau Antar
-            </h3>
+            <h3 className="text-sm font-extrabold text-ink-primary">2. Pengambilan / Antar</h3>
 
-            <div className="space-y-2">
+            <div className="grid grid-cols-3 gap-2">
               {supportsPickup && (
                 <button
                   type="button"
                   onClick={() => setFulfillmentType('pickup')}
                   className={[
-                    'flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left transition-all cursor-pointer',
+                    'flex flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition-all active:scale-95 cursor-pointer',
                     fulfillmentType === 'pickup'
-                      ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600/30'
+                      ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600/20'
                       : 'border-slate-200 bg-surface hover:bg-slate-50',
                   ].join(' ')}
                 >
-                  <span
-                    className={[
-                      'mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
-                      fulfillmentType === 'pickup'
-                        ? 'bg-brand-600 text-white'
-                        : 'bg-slate-100 text-slate-600',
-                    ].join(' ')}
-                  >
-                    <Store className="h-5 w-5" aria-hidden="true" />
+                  <ServiceTileArtwork type="pickup" className="h-10 w-10" />
+                  <span className="text-xs font-extrabold text-ink-primary">Ambil</span>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs leading-none font-extrabold text-brand-700">
+                    Rp 0
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-extrabold text-ink-primary">
-                        {FULFILLMENT_LABELS.pickup.title}
-                      </p>
-                      <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-extrabold text-brand-700">
-                        Gratis
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                      Ambil langsung ke toko (~{business.estimated_prep_minutes ?? 15} menit siap).
-                    </p>
-                  </div>
                 </button>
               )}
 
@@ -409,35 +384,17 @@ export function OrderCheckoutSheet({
                   type="button"
                   onClick={() => setFulfillmentType('local_delivery')}
                   className={[
-                    'flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left transition-all cursor-pointer',
+                    'flex flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition-all active:scale-95 cursor-pointer',
                     fulfillmentType === 'local_delivery'
-                      ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600/30'
+                      ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600/20'
                       : 'border-slate-200 bg-surface hover:bg-slate-50',
                   ].join(' ')}
                 >
-                  <span
-                    className={[
-                      'mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
-                      fulfillmentType === 'local_delivery'
-                        ? 'bg-brand-600 text-white'
-                        : 'bg-slate-100 text-slate-600',
-                    ].join(' ')}
-                  >
-                    <Bike className="h-5 w-5" aria-hidden="true" />
+                  <ServiceTileArtwork type="local_delivery" className="h-10 w-10" />
+                  <span className="text-xs font-extrabold text-ink-primary">Ojek Warga</span>
+                  <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs leading-none font-extrabold text-orange-800 tabular-nums">
+                    {formatRupiah(activeTariff.fee)}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-extrabold text-ink-primary">
-                        {FULFILLMENT_LABELS.local_delivery.title}
-                      </p>
-                      <span className="shrink-0 text-sm font-extrabold text-brand-700 tabular-nums">
-                        {formatRupiah(activeTariff.fee)}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                      {activeTariff.zone_name} · ~{activeTariff.estimated_minutes} menit.
-                    </p>
-                  </div>
                 </button>
               )}
 
@@ -446,35 +403,17 @@ export function OrderCheckoutSheet({
                   type="button"
                   onClick={() => setFulfillmentType('customer_courier')}
                   className={[
-                    'flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left transition-all cursor-pointer',
+                    'flex flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition-all active:scale-95 cursor-pointer',
                     fulfillmentType === 'customer_courier'
-                      ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600/30'
+                      ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600/20'
                       : 'border-slate-200 bg-surface hover:bg-slate-50',
                   ].join(' ')}
                 >
-                  <span
-                    className={[
-                      'mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
-                      fulfillmentType === 'customer_courier'
-                        ? 'bg-brand-600 text-white'
-                        : 'bg-slate-100 text-slate-600',
-                    ].join(' ')}
-                  >
-                    <Navigation className="h-5 w-5" aria-hidden="true" />
+                  <ServiceTileArtwork type="customer_courier" className="h-10 w-10" />
+                  <span className="text-xs font-extrabold text-ink-primary">Kirim Ojek</span>
+                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs leading-none font-bold text-indigo-700">
+                    Driver Anda
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-extrabold text-ink-primary">
-                        Kirim Ojek Sendiri
-                      </p>
-                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
-                        GoSend / Grab
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                      Anda kirim ojek/driver sendiri untuk menjemput pesanan di toko.
-                    </p>
-                  </div>
                 </button>
               )}
             </div>
@@ -640,22 +579,25 @@ export function OrderCheckoutSheet({
             </div>
           </section>
 
-          {/* 4. Metode Pembayaran (Tunai / QRIS Asli Toko) */}
+          {/* 4. Metode Pembayaran — 2 Kartu Visual */}
           <section className="space-y-2.5">
-            <h3 className="text-sm font-extrabold text-ink-primary">4. Metode Pembayaran</h3>
+            <h3 className="text-sm font-extrabold text-ink-primary">4. Pembayaran</h3>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setPaymentMethod('cash')}
                 className={[
-                  'flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors cursor-pointer',
+                  'flex items-center gap-2.5 rounded-2xl border p-3 text-left transition-all active:scale-95 cursor-pointer',
                   paymentMethod === 'cash'
-                    ? 'border-brand-600 bg-brand-50 text-brand-700'
-                    : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
+                    ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600/20'
+                    : 'border-slate-200 bg-surface hover:bg-slate-50',
                 ].join(' ')}
               >
-                <Wallet className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Tunai / COD</span>
+                <ServiceTileArtwork type="cash" className="h-10 w-10 shrink-0" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-ink-primary">Tunai</p>
+                  <p className="truncate text-xs font-semibold text-slate-500">COD</p>
+                </div>
               </button>
 
               <button
@@ -663,16 +605,21 @@ export function OrderCheckoutSheet({
                 disabled={!hasQris}
                 onClick={() => setPaymentMethod('qris')}
                 className={[
-                  'flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors',
+                  'flex items-center gap-2.5 rounded-2xl border p-3 text-left transition-all',
                   !hasQris
-                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 opacity-60'
                     : paymentMethod === 'qris'
-                      ? 'border-blue-600 bg-blue-50 text-blue-800 cursor-pointer'
-                      : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50 cursor-pointer',
+                      ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-600/20 active:scale-95 cursor-pointer'
+                      : 'border-slate-200 bg-surface hover:bg-slate-50 active:scale-95 cursor-pointer',
                 ].join(' ')}
               >
-                <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{hasQris ? 'QRIS Toko' : 'QRIS Belum Ada'}</span>
+                <ServiceTileArtwork type="qris" className="h-10 w-10 shrink-0" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-ink-primary">QRIS</p>
+                  <p className="truncate text-xs font-semibold text-slate-500">
+                    {hasQris ? 'Scan Instan' : 'Belum Ada'}
+                  </p>
+                </div>
               </button>
             </div>
 

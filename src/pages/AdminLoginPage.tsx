@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { MobileShell } from '../components/layout/MobileShell';
-import { BrandLogo } from '../components/ui/BrandLogo';
+import { RoleArtwork } from '../components/ui/AppArtwork';
 import { Button } from '../components/ui/Button';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../hooks/useAuth';
@@ -92,17 +92,15 @@ export function AdminLoginPage() {
       </header>
 
       <main className="flex flex-1 flex-col justify-center px-4 py-8">
-        <section className="rounded-2xl border border-slate-200 bg-surface p-6 shadow-xs">
-          <div className="text-center">
-            <div className="flex justify-center">
-              <BrandLogo size="lg" variant="filled" />
-            </div>
-            <h1 className="mt-3.5 text-2xl font-bold tracking-tight text-ink-primary">
+        <section className="rounded-3xl border border-slate-200 bg-surface p-6 shadow-xs">
+          <div className="flex flex-col items-center text-center">
+            <RoleArtwork role="admin" className="h-16 w-16" />
+            <h1 className="mt-3 text-xl font-extrabold tracking-tight text-ink-primary">
               Login Pengurus RT / RW
             </h1>
-            <p className="mt-1 text-base text-ink-secondary">
-              Panel tata kelola {KELURAHAN_PROFILE.appName} {KELURAHAN_PROFILE.name} ({KELURAHAN_PROFILE.totalRw} RW · {KELURAHAN_PROFILE.totalRt} RT)
-            </p>
+            <span className="mt-1.5 inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-extrabold text-slate-700">
+              {KELURAHAN_PROFILE.name} · {KELURAHAN_PROFILE.totalRw} RW
+            </span>
           </div>
 
           {errorMessage && (
@@ -192,13 +190,11 @@ export function AdminLoginPage() {
             </div>
           </form>
 
-          <p className="mt-5 text-center text-xs leading-relaxed text-ink-secondary">
-            Khusus pengurus RT/RW &amp; panitia. Pembeli tidak perlu login, sedangkan Pemilik Toko
-            cukup pakai PIN 6 angka di{' '}
-            <Link to="/toko" className="font-bold text-brand-700 hover:underline">
-              Dashboard Pemilik Toko
+          <p className="mt-5 text-center text-xs font-bold text-slate-500">
+            Pemilik Toko?{' '}
+            <Link to="/toko" className="text-brand-700 hover:underline">
+              Masuk via PIN 6 Angka →
             </Link>
-            .
           </p>
         </section>
       </main>

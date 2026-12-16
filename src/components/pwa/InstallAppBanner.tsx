@@ -55,7 +55,7 @@ export function InstallAppBanner() {
     const handleAppInstalled = () => {
       setDeferredPrompt(null);
       setIsStandalone(true);
-      toast.success('Layanan Warga berhasil dipasang di layar utama HP Anda!');
+      toast.success('UMKM Warga berhasil dipasang di layar utama HP Anda!');
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -113,8 +113,8 @@ export function InstallAppBanner() {
           Pasang di Layar Utama HP
         </p>
         {deferredPrompt ? (
-          <p className="mt-0.5 text-[11px] leading-snug text-ink-secondary min-[375px]:text-xs">
-            Buka lebih cepat 1 ketuk seperti aplikasi tanpa memori penuh.
+          <p className="mt-0.5 text-xs leading-snug text-ink-secondary">
+            Akses 1 ketuk dari layar utama HP
           </p>
         ) : (
           <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] leading-snug text-ink-secondary min-[375px]:text-xs">

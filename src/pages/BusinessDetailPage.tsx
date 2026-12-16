@@ -3,13 +3,13 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
-  Bike,
+  ChevronDown,
+  ChevronUp,
   Clock,
   ExternalLink,
   Flame,
   MapPin,
   Minus,
-  Navigation,
   Plus,
   QrCode,
   RefreshCw,
@@ -17,7 +17,6 @@ import {
   Share2,
   ShoppingBag,
   Store,
-  Tag,
   User,
   ZoomIn,
 } from 'lucide-react';
@@ -30,6 +29,7 @@ import {
 import { RealQrisCard } from '../components/detail/RealQrisCard';
 import { StickyWhatsAppBar } from '../components/detail/StickyWhatsAppBar';
 import { MobileShell } from '../components/layout/MobileShell';
+import { ServiceTileArtwork } from '../components/ui/AppArtwork';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ImageLightbox } from '../components/ui/ImageLightbox';
@@ -163,6 +163,7 @@ export function BusinessDetailPage() {
   const rwAreaHint = getRwAreaHint(business?.rw);
   const isStoreOpen = business?.is_open !== false;
   const prepMinutes = business?.estimated_prep_minutes ?? 15;
+  const [isDescExpanded, setIsDescExpanded] = useState(false);
 
   usePageTitle(
     business ? `${business.name} — ${KELURAHAN_PROFILE.appName}` : KELURAHAN_PROFILE.appName
@@ -231,38 +232,29 @@ export function BusinessDetailPage() {
 
   return (
     <MobileShell>
-      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 pt-[env(safe-area-inset-top)]">
-        {cameFromCatalog ? (
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
-          >
-            <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>Kembali</span>
-          </button>
-        ) : (
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
-          >
-            <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>Kembali ke Beranda</span>
-          </Link>
-        )}
-
-        {business && (
-          <button
-            type="button"
-            onClick={() => void handleQuickShare()}
-            aria-label={`Bagikan tautan ${business.name}`}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface px-3 py-2 text-xs font-bold text-ink-primary transition-colors hover:bg-slate-50 active:scale-95 cursor-pointer"
-          >
-            <Share2 className="h-4 w-4 text-brand-600" aria-hidden="true" />
-            <span className="hidden min-[360px]:inline">Bagikan</span>
-          </button>
-        )}
-      </header>
+      {/* Header Standar hanya tampil saat Loading / Error / Not Found; saat Toko tampil, tombol mengambang langsung di atas Hero Foto ala GrabFood */}
+      {(isLoading || error || !business) && (
+        <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 pt-[env(safe-area-inset-top)]">
+          {cameFromCatalog ? (
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+            >
+              <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>Kembali</span>
+            </button>
+          ) : (
+            <Link
+              to="/"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
+            >
+              <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>Beranda</span>
+            </Link>
+          )}
+        </header>
+      )}
 
       {isLoading ? (
         <main className="flex-1">
@@ -326,8 +318,8 @@ export function BusinessDetailPage() {
       ) : (
         <>
           <main className="flex-1 bg-canvas pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-            {/* Foto Hero Toko dengan Status BUKA/TUTUP & Tap-to-Zoom */}
-            <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+            {/* Full-Bleed Hero Foto + Floating Circular Android Buttons ala GrabFood */}
+            <div className="relative aspect-[16/11] w-full overflow-hidden bg-slate-200">
               {!imageError && business.image_url ? (
                 <button
                   type="button"
@@ -341,26 +333,54 @@ export function BusinessDetailPage() {
                     onError={() => setImageError(true)}
                     className={[
                       'h-full w-full object-cover transition-transform duration-200 group-active:scale-[0.99]',
-                      !isStoreOpen ? 'grayscale-[60%]' : '',
+                      !isStoreOpen ? 'grayscale-[65%]' : '',
                     ].join(' ')}
                   />
-                  <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-slate-900/80 px-3 py-1.5 text-xs font-bold text-white shadow-xs">
-                    <ZoomIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Perbesar</span>
+                  <span className="pointer-events-none absolute right-3 bottom-9 inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow-xs">
+                    <ZoomIn className="h-4 w-4" aria-hidden="true" />
                   </span>
                 </button>
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100 text-slate-400">
+                <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-400">
                   <Store className="h-12 w-12" aria-hidden="true" />
-                  <span className="text-sm font-medium text-ink-secondary">
-                    Foto usaha tidak tersedia
-                  </span>
                 </div>
               )}
 
+              {/* Tombol Bulat Mengambang Kembali & Bagikan di Atas Foto */}
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3.5 pt-[max(0.85rem,env(safe-area-inset-top))]">
+                {cameFromCatalog ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate(-1)}
+                    aria-label="Kembali"
+                    className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-primary shadow-md transition-transform active:scale-95 cursor-pointer"
+                  >
+                    <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <Link
+                    to="/"
+                    aria-label="Kembali ke Beranda"
+                    className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-primary shadow-md transition-transform active:scale-95"
+                  >
+                    <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                  </Link>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void handleQuickShare()}
+                  aria-label={`Bagikan ${business.name}`}
+                  className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-primary shadow-md transition-transform active:scale-95 cursor-pointer"
+                >
+                  <Share2 className="h-5 w-5 text-brand-600" aria-hidden="true" />
+                </button>
+              </div>
+
+              {/* Pill Status BUKA/TUTUP di kiri bawah foto */}
               <span
                 className={[
-                  'pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold text-white shadow-sm',
+                  'pointer-events-none absolute bottom-9 left-3.5 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold text-white shadow-sm',
                   isStoreOpen ? 'bg-brand-600' : 'bg-slate-900',
                 ].join(' ')}
               >
@@ -368,32 +388,15 @@ export function BusinessDetailPage() {
                   className={`h-2 w-2 rounded-full ${isStoreOpen ? 'bg-emerald-200' : 'bg-rose-400'}`}
                   aria-hidden="true"
                 />
-                <span>{isStoreOpen ? 'TOKO SEDANG BUKA' : 'TOKO SEDANG TUTUP'}</span>
+                <span>{isStoreOpen ? 'BUKA' : 'TUTUP'}</span>
               </span>
             </div>
 
-            <div className="space-y-4 px-4 py-5">
-              {/* Banner Peringatan bila Toko Sedang Tutup */}
-              {!isStoreOpen && (
-                <div
-                  role="status"
-                  className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-status-pending-bg p-3.5 text-sm text-status-pending-text"
-                >
-                  <Clock className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                  <div>
-                    <p className="font-extrabold">Toko Sedang Tutup Sementara</p>
-                    <p className="mt-0.5 text-xs leading-relaxed">
-                      Pemesanan sementara dinonaktifkan. Anda tetap dapat melihat daftar menu atau
-                      bertanya via WhatsApp.
-                      {business.open_hours ? ` Jam buka: ${business.open_hours}.` : ''}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Ringkasan Identitas Toko */}
-              <section className="space-y-3 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs">
-                <div className="flex flex-wrap items-center gap-2">
+            {/* Overlapping Rounded-Top Store Sheet ala GrabFood */}
+            <div className="relative z-10 -mt-6 space-y-3.5 rounded-t-3xl bg-canvas px-4 pt-4">
+              {/* Kartu Identitas Toko Ringkas */}
+              <section className="space-y-3 rounded-3xl border border-slate-200 bg-surface p-4 shadow-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Badge
                     variant="category"
                     icon={<CategoryIcon className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -401,7 +404,7 @@ export function BusinessDetailPage() {
                     {categoryName}
                   </Badge>
                   <Badge variant="location">
-                    RT {business.rt} / RW {business.rw}
+                    RT {business.rt}/RW {business.rw}
                   </Badge>
                   <Badge
                     variant={business.wa_clicks > 0 ? 'pending' : 'whatsapp'}
@@ -413,106 +416,112 @@ export function BusinessDetailPage() {
                       )
                     }
                   >
-                    {business.wa_clicks > 0
-                      ? `${business.wa_clicks.toLocaleString('id-ID')} peminat`
-                      : 'WA Aktif'}
+                    {business.wa_clicks > 0 ? `${business.wa_clicks}` : 'WA'}
                   </Badge>
+                  {business.qris_image_url && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-extrabold text-blue-700">
+                      <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>QRIS</span>
+                    </span>
+                  )}
                 </div>
 
                 <div>
-                  <h1 className="break-words text-2xl font-extrabold tracking-tight text-ink-primary">
+                  <h1 className="break-words text-xl font-extrabold tracking-tight text-ink-primary min-[375px]:text-2xl">
                     {business.name}
                   </h1>
-                  <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-ink-secondary">
-                    <User className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-                    <span className="min-w-0 break-words">
-                      Pemilik:{' '}
-                      <strong className="font-bold text-ink-primary">{business.owner_name}</strong>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-slate-600">
+                    <span className="inline-flex items-center gap-1">
+                      <User className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
+                      <span>{business.owner_name}</span>
                     </span>
-                  </p>
-                </div>
-
-                {/* Chip Opsi Layanan Tersedia */}
-                <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3 text-xs font-bold">
-                  {business.supports_pickup !== false && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-800">
-                      <Store className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Ambil Sendiri (Gratis)</span>
-                    </span>
-                  )}
-                  {business.supports_local_delivery !== false && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-800">
-                      <Bike className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Ojek Warga (~{prepMinutes} mnt)</span>
-                    </span>
-                  )}
-                  {business.supports_customer_courier !== false && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">
-                      <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Kirim Ojek Sendiri</span>
-                    </span>
-                  )}
-                  {business.qris_image_url && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-blue-800">
-                      <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>QRIS Asli</span>
-                    </span>
-                  )}
-                </div>
-
-                {(business.price_range || business.open_hours) && (
-                  <div className="grid grid-cols-1 gap-2.5 rounded-xl bg-canvas p-3 sm:grid-cols-2">
-                    {business.price_range && (
-                      <div className="flex items-start gap-2">
-                        <Tag className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-600">Kisaran Harga</p>
-                          <p className="break-words text-sm font-extrabold text-ink-primary">
-                            {business.price_range}
-                          </p>
-                        </div>
-                      </div>
-                    )}
                     {business.open_hours && (
-                      <div className="flex items-start gap-2">
-                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-600">Jam Operasional</p>
-                          <p className="break-words text-sm font-bold text-ink-primary">
-                            {business.open_hours}
-                          </p>
-                        </div>
-                      </div>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
+                        <span>{business.open_hours}</span>
+                      </span>
                     )}
+                    {business.price_range && (
+                      <span className="font-extrabold text-brand-700">{business.price_range}</span>
+                    )}
+                  </div>
+                </div>
+
+                {!isStoreOpen && (
+                  <div
+                    role="status"
+                    className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900"
+                  >
+                    <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Toko sedang tutup — pesan via WA atau cek kembali nanti.</span>
                   </div>
                 )}
 
-                <p className="break-words whitespace-pre-line text-sm leading-relaxed text-slate-700">
-                  {business.description}
-                </p>
+                {/* 3 Visual Mini-Badge Layanan (Ambil · Ojek · Kirim Ojek) */}
+                <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
+                  {business.supports_pickup !== false && (
+                    <div className="flex flex-col items-center gap-1 rounded-2xl bg-canvas p-2 text-center">
+                      <ServiceTileArtwork type="pickup" className="h-8 w-8" />
+                      <span className="text-xs font-extrabold text-ink-primary">Ambil</span>
+                      <span className="text-xs font-bold text-brand-700">Rp 0</span>
+                    </div>
+                  )}
+                  {business.supports_local_delivery !== false && (
+                    <div className="flex flex-col items-center gap-1 rounded-2xl bg-canvas p-2 text-center">
+                      <ServiceTileArtwork type="local_delivery" className="h-8 w-8" />
+                      <span className="text-xs font-extrabold text-ink-primary">Ojek</span>
+                      <span className="text-xs font-bold text-orange-700">~{prepMinutes}m</span>
+                    </div>
+                  )}
+                  {business.supports_customer_courier !== false && (
+                    <div className="flex flex-col items-center gap-1 rounded-2xl bg-canvas p-2 text-center">
+                      <ServiceTileArtwork type="customer_courier" className="h-8 w-8" />
+                      <span className="text-xs font-extrabold text-ink-primary">Kurir</span>
+                      <span className="text-xs font-bold text-indigo-700">Driver</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Deskripsi Ringkas 2 Baris + Toggle */}
+                {business.description && (
+                  <div className="border-t border-slate-100 pt-2.5">
+                    <p
+                      className={[
+                        'break-words text-sm leading-relaxed text-slate-600',
+                        !isDescExpanded ? 'line-clamp-2' : 'whitespace-pre-line',
+                      ].join(' ')}
+                    >
+                      {business.description}
+                    </p>
+                    {business.description.length > 90 && (
+                      <button
+                        type="button"
+                        onClick={() => setIsDescExpanded((prev) => !prev)}
+                        className="mt-1 inline-flex items-center gap-0.5 text-xs font-extrabold text-brand-700 cursor-pointer"
+                      >
+                        <span>{isDescExpanded ? 'Ringkas' : 'Selengkapnya'}</span>
+                        {isDescExpanded ? (
+                          <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                )}
               </section>
 
-              {/* Seksi Katalog Menu / Produk / Jasa (Bisa Tambah ke Keranjang & Pesan Langsung!) */}
+              {/* Seksi Menu & Layanan — Langsung Scannable Tanpa Teks Penjelas */}
               <section
                 aria-labelledby="katalog-menu-heading"
-                className="space-y-3 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs"
+                className="space-y-3 rounded-3xl border border-slate-200 bg-surface p-4 shadow-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h2
-                      id="katalog-menu-heading"
-                      className="text-base font-extrabold text-ink-primary"
-                    >
-                      Daftar Menu &amp; Layanan
-                    </h2>
-                    <p className="text-xs font-medium text-slate-600">
-                      {isStoreOpen
-                        ? 'Pilih produk lalu lanjutkan ke pilihan Jemput / Antar'
-                        : 'Daftar produk tersedia saat toko kembali buka'}
-                    </p>
-                  </div>
+                  <h2 id="katalog-menu-heading" className="text-base font-extrabold text-ink-primary">
+                    Menu &amp; Jasa
+                  </h2>
                   {menuItems.length > 0 && (
-                    <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-extrabold text-brand-700">
+                    <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-extrabold text-brand-700">
                       {menuItems.length} item
                     </span>
                   )}
@@ -524,9 +533,8 @@ export function BusinessDetailPage() {
                     <Skeleton className="h-20 w-full rounded-xl" />
                   </div>
                 ) : menuItems.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-canvas p-4 text-center text-sm text-slate-600">
-                    Daftar menu digital belum ditambahkan. Anda tetap bisa langsung memesan atau
-                    bertanya melalui tombol <strong>WhatsApp</strong> di bawah.
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-canvas p-4 text-center text-xs font-semibold text-slate-600">
+                    Menu belum diunggah — pesan langsung lewat tombol WhatsApp di bawah.
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-100">
@@ -538,7 +546,7 @@ export function BusinessDetailPage() {
                         <div
                           key={item.id}
                           className={[
-                            'flex items-start justify-between gap-3 py-3.5 first:pt-1 last:pb-1',
+                            'flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1',
                             !item.is_available ? 'opacity-60' : '',
                           ].join(' ')}
                         >
@@ -555,12 +563,12 @@ export function BusinessDetailPage() {
                             </div>
 
                             {item.description && (
-                              <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600">
+                              <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
                                 {item.description}
                               </p>
                             )}
 
-                            <p className="mt-1.5 text-sm font-extrabold text-brand-700 tabular-nums">
+                            <p className="mt-1 text-sm font-extrabold text-brand-700 tabular-nums">
                               {formatRupiah(item.price)}{' '}
                               <span className="text-xs font-semibold text-slate-500">
                                 / {item.unit_label}
@@ -568,27 +576,28 @@ export function BusinessDetailPage() {
                             </p>
                           </div>
 
-                          <div className="shrink-0 pt-1">
+                          <div className="shrink-0">
                             {!canOrderItem ? (
-                              <span className="inline-flex min-h-11 items-center rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-500">
+                              <span className="inline-flex min-h-11 items-center rounded-full bg-slate-100 px-3 text-xs font-bold text-slate-500">
                                 {!item.is_available ? 'Habis' : 'Tutup'}
                               </span>
                             ) : qty === 0 ? (
                               <button
                                 type="button"
                                 onClick={() => handleChangeCartQty(item.id, 1)}
-                                className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-brand-600 bg-brand-50 px-3.5 py-2 text-xs font-extrabold text-brand-700 transition-colors hover:bg-brand-600 hover:text-white active:scale-95 cursor-pointer"
+                                aria-label={`Tambah ${item.name}`}
+                                className="inline-flex h-11 items-center gap-1 rounded-full bg-brand-600 px-4 text-xs font-extrabold text-white shadow-xs transition-transform hover:bg-brand-700 active:scale-95 cursor-pointer"
                               >
                                 <Plus className="h-4 w-4" aria-hidden="true" />
                                 <span>Tambah</span>
                               </button>
                             ) : (
-                              <div className="inline-flex items-center gap-1.5 rounded-xl border border-brand-600/30 bg-brand-50 p-1">
+                              <div className="inline-flex items-center gap-1 rounded-full border border-brand-600/30 bg-brand-50 p-1">
                                 <button
                                   type="button"
                                   onClick={() => handleChangeCartQty(item.id, -1)}
                                   aria-label={`Kurangi ${item.name}`}
-                                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-surface text-ink-primary shadow-xs hover:bg-slate-100 cursor-pointer"
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-primary shadow-xs hover:bg-slate-100 cursor-pointer"
                                 >
                                   <Minus className="h-4 w-4" aria-hidden="true" />
                                 </button>
@@ -599,7 +608,7 @@ export function BusinessDetailPage() {
                                   type="button"
                                   onClick={() => handleChangeCartQty(item.id, 1)}
                                   aria-label={`Tambah ${item.name}`}
-                                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white hover:bg-brand-700 cursor-pointer"
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-white hover:bg-brand-700 cursor-pointer"
                                 >
                                   <Plus className="h-4 w-4" aria-hidden="true" />
                                 </button>
@@ -613,27 +622,26 @@ export function BusinessDetailPage() {
                 )}
               </section>
 
-              {/* Lokasi & Patokan Alamat */}
+              {/* Lokasi 1 Baris + Pill Maps */}
               <section
                 aria-labelledby="alamat-heading"
-                className="space-y-2 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-surface p-3.5 shadow-xs"
               >
-                <div className="flex items-center gap-2 text-sm font-extrabold text-ink-primary">
-                  <MapPin className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-                  <h2 id="alamat-heading">Lokasi Toko &amp; Patokan Alamat</h2>
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                    <MapPin className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 id="alamat-heading" className="text-xs font-extrabold text-brand-700">
+                      RT {business.rt} / RW {business.rw}
+                      {rwAreaHint ? ` · ${rwAreaHint}` : ''}
+                    </h2>
+                    <p className="mt-0.5 line-clamp-2 text-sm font-bold text-ink-primary">
+                      {business.address_landmark}
+                    </p>
+                  </div>
                 </div>
-                <div className="space-y-0.5">
-                  <p className="text-sm font-bold text-emerald-800">
-                    RT {business.rt} / RW {business.rw} · {KELURAHAN_PROFILE.name},{' '}
-                    {KELURAHAN_PROFILE.district} {KELURAHAN_PROFILE.postalCode}
-                  </p>
-                  {rwAreaHint && (
-                    <p className="text-xs font-medium text-slate-600">Kawasan: {rwAreaHint}</p>
-                  )}
-                </div>
-                <p className="break-words text-sm leading-relaxed text-ink-primary">
-                  {business.address_landmark}
-                </p>
+
                 <a
                   href={buildGoogleMapsSearchUrl(
                     business.address_landmark,
@@ -642,14 +650,14 @@ export function BusinessDetailPage() {
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-canvas px-3.5 py-2 text-sm font-bold text-ink-primary transition-colors hover:bg-slate-100 sm:w-auto"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-brand-50 px-3.5 text-xs font-extrabold text-brand-700 hover:bg-brand-100"
                 >
-                  <ExternalLink className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-                  <span>Buka Lokasi di Google Maps</span>
+                  <span>Maps</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               </section>
 
-              {/* QRIS Pembayaran Asli UMKM (Bukan QR URL Alamat!) */}
+              {/* QRIS Pembayaran Asli UMKM */}
               <RealQrisCard business={business} />
             </div>
           </main>

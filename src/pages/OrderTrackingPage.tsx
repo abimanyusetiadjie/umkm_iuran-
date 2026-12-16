@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Clock,
   Copy,
+  Flame,
   ImagePlus,
   Loader2,
   MapPin,
@@ -22,6 +23,7 @@ import {
 import { toast } from 'sonner';
 import { BottomNavBar } from '../components/layout/BottomNavBar';
 import { MobileShell } from '../components/layout/MobileShell';
+import { OrderEmptyArtwork } from '../components/ui/AppArtwork';
 import { Button } from '../components/ui/Button';
 import { ImageLightbox } from '../components/ui/ImageLightbox';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -45,10 +47,10 @@ import { buildOrderWhatsAppUrl } from '../lib/whatsapp';
 import type { OrderRecord } from '../types/database';
 
 const TIMELINE_STEPS = [
-  'Pesanan Masuk',
-  'Diproses Toko',
-  'Siap / Diantar',
-  'Selesai',
+  { label: 'Masuk', icon: Store },
+  { label: 'Proses', icon: Flame },
+  { label: 'Antar', icon: Bike },
+  { label: 'Selesai', icon: CheckCircle2 },
 ] as const;
 
 export function OrderTrackingPage() {
@@ -218,64 +220,54 @@ export function OrderTrackingPage() {
         <main className="flex-1 space-y-4 px-4 pt-4 pb-[calc(6.25rem+env(safe-area-inset-bottom))]">
           {!code ? (
             <>
-              {/* Cari Pesanan dengan Kode */}
+              {/* Cari Pesanan dengan Kode — Pill Bar Ringkas Tanpa Paragraf */}
               <form
                 onSubmit={handleSearchSubmit}
-                className="space-y-3 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs"
+                className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-surface p-2 shadow-xs"
               >
-                <div>
-                  <h2 className="text-base font-extrabold text-ink-primary">
-                    Lacak Status Pesanan
-                  </h2>
-                  <p className="mt-0.5 text-xs font-medium text-slate-600">
-                    Masukkan kode pesanan (contoh: <strong>MU-4821</strong>) untuk melihat progres
-                    dari toko.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
                   <input
                     type="text"
                     value={searchCode}
                     onChange={(e) => setSearchCode(e.target.value.toUpperCase())}
-                    placeholder="Kode pesanan (MU-...)"
+                    placeholder="Kode pesanan (MU-4821)"
                     aria-label="Masukkan kode pesanan"
-                    className="h-12 min-w-0 flex-1 rounded-xl border border-slate-300 bg-canvas px-3.5 text-base font-bold tracking-wider text-ink-primary uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-500 focus:border-brand-600 focus:bg-surface focus:outline-none"
+                    className="h-11 w-full rounded-xl bg-canvas pr-3 pl-9 text-base font-bold tracking-wider text-ink-primary uppercase placeholder:font-medium placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-500 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none"
                   />
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    leftIcon={<Search className="h-4 w-4" aria-hidden="true" />}
-                  >
-                    Lacak
-                  </Button>
                 </div>
+                <Button type="submit" variant="primary" size="sm" className="min-h-11 px-4">
+                  Lacak
+                </Button>
               </form>
 
               {/* Riwayat Pesanan Tersimpan di HP Warga */}
               <section className="space-y-2.5">
-                <h2 className="px-1 text-sm font-extrabold text-ink-primary">
-                  Riwayat Pesanan di HP Ini ({history.length})
-                </h2>
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-sm font-extrabold text-ink-primary">Riwayat Pesanan</h2>
+                  <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-extrabold text-brand-700">
+                    {history.length}
+                  </span>
+                </div>
 
                 {history.length === 0 ? (
-                  <div className="rounded-2xl border border-slate-200 bg-surface p-6 text-center shadow-xs">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
-                      <ClipboardList className="h-6 w-6" aria-hidden="true" />
-                    </div>
-                    <p className="mt-3 text-base font-bold text-ink-primary">
-                      Belum Ada Pesanan Tersimpan
+                  <div className="rounded-3xl border border-slate-200 bg-surface p-6 text-center shadow-xs">
+                    <OrderEmptyArtwork className="mx-auto h-24 w-24" />
+                    <p className="mt-3 text-base font-extrabold text-ink-primary">
+                      Belum Ada Pesanan
                     </p>
-                    <p className="mt-1 text-sm text-slate-600">
-                      Pesanan yang Anda buat dari katalog UMKM Warga akan otomatis muncul di sini
-                      tanpa perlu login.
+                    <p className="mt-1 text-xs font-medium text-slate-500">
+                      Otomatis tersimpan di HP · 0-Login
                     </p>
                     <div className="mt-4">
                       <Link
                         to="/"
-                        className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-600 px-4 py-2.5 text-base font-bold text-white hover:bg-brand-700"
+                        className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-brand-600 px-4 py-2.5 text-base font-extrabold text-white transition-transform hover:bg-brand-700 active:scale-[0.98]"
                       >
-                        Jelajahi UMKM Warga
+                        Mulai Belanja →
                       </Link>
                     </div>
                   </div>
@@ -403,32 +395,48 @@ export function OrderTrackingPage() {
                       {statusMeta.customerDesc}
                     </p>
 
-                    {/* Timeline Visual 4 Tahap */}
+                    {/* Visual 4-Icon Connected Stepper ala GrabFood Live Tracker */}
                     {isCancelled ? (
                       <div className="flex items-center gap-2.5 rounded-2xl bg-red-50 p-3.5 text-sm font-bold text-red-800">
                         <XCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
-                        <span>Pesanan dibatalkan. Silakan hubungi toko jika ada kekeliruan.</span>
+                        <span>Pesanan dibatalkan</span>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-4 gap-1.5 pt-1">
-                        {TIMELINE_STEPS.map((label, idx) => {
+                      <div className="grid grid-cols-4 gap-1 pt-2">
+                        {TIMELINE_STEPS.map((step, idx) => {
+                          const StepIcon = step.icon;
                           const reached = statusMeta.stepIndex >= idx;
+                          const isCurrent = statusMeta.stepIndex === idx;
                           return (
-                            <div key={label} className="space-y-1.5 text-center">
-                              <div
+                            <div key={step.label} className="relative flex flex-col items-center gap-1.5 text-center">
+                              {idx > 0 && (
+                                <span
+                                  aria-hidden="true"
+                                  className={`absolute top-5 right-1/2 h-1 w-full -translate-y-1/2 ${
+                                    reached ? 'bg-brand-600' : 'bg-slate-200'
+                                  }`}
+                                />
+                              )}
+                              <span
                                 className={[
-                                  'h-2 rounded-full transition-colors',
-                                  reached ? 'bg-brand-600' : 'bg-slate-200',
+                                  'relative z-10 flex h-10 w-10 items-center justify-center rounded-full border-2 transition-all',
+                                  isCurrent
+                                    ? 'border-brand-600 bg-brand-600 text-white ring-4 ring-brand-600/20'
+                                    : reached
+                                      ? 'border-brand-600 bg-brand-50 text-brand-700'
+                                      : 'border-slate-200 bg-surface text-slate-400',
                                 ].join(' ')}
-                              />
-                              <p
+                              >
+                                <StepIcon className="h-4 w-4" aria-hidden="true" />
+                              </span>
+                              <span
                                 className={[
-                                  'text-[11px] leading-tight font-bold',
+                                  'text-xs leading-none font-extrabold',
                                   reached ? 'text-brand-700' : 'text-slate-400',
                                 ].join(' ')}
                               >
-                                {label}
-                              </p>
+                                {step.label}
+                              </span>
                             </div>
                           );
                         })}

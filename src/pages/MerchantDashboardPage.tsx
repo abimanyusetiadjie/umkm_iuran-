@@ -35,6 +35,7 @@ import {
   MerchantBottomBar,
   type MerchantSectionTab,
 } from '../components/merchant/MerchantBottomBar';
+import { RoleArtwork, ServiceTileArtwork } from '../components/ui/AppArtwork';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { Button } from '../components/ui/Button';
 import { ImageLightbox } from '../components/ui/ImageLightbox';
@@ -591,19 +592,14 @@ export function MerchantDashboardPage() {
               noValidate
               className="space-y-4 rounded-3xl border border-slate-200 bg-surface p-5 shadow-xs"
             >
-              <div className="flex items-center gap-3 rounded-2xl bg-brand-50 p-3.5">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
-                  <Store className="h-6 w-6" aria-hidden="true" />
+              <div className="flex flex-col items-center text-center">
+                <RoleArtwork role="merchant" className="h-16 w-16" />
+                <h2 className="mt-3 text-xl font-extrabold tracking-tight text-ink-primary">
+                  Masuk Pemilik Toko
+                </h2>
+                <span className="mt-1.5 inline-flex items-center rounded-full bg-brand-50 px-3 py-1 text-xs font-extrabold text-brand-700">
+                  No. WA + PIN 6 Angka · Tanpa Email
                 </span>
-                <div>
-                  <h2 className="text-base font-extrabold text-ink-primary">
-                    Buka Kunci Dashboard Toko
-                  </h2>
-                  <p className="text-xs font-medium text-emerald-900">
-                    Tanpa akun email — cukup masukkan No. WA &amp; PIN 6 angka sekali saja di HP
-                    Anda.
-                  </p>
-                </div>
               </div>
 
               {authError && (
@@ -617,7 +613,7 @@ export function MerchantDashboardPage() {
               )}
 
               <div className="space-y-1.5">
-                <label htmlFor="merchant-wa" className="block text-base font-bold text-ink-primary">
+                <label htmlFor="merchant-wa" className="block text-sm font-extrabold text-ink-primary">
                   Nomor WhatsApp Toko
                 </label>
                 <input
@@ -629,15 +625,15 @@ export function MerchantDashboardPage() {
                     setWaInput(e.target.value);
                     setAuthError(null);
                   }}
-                  placeholder="Contoh: 0812-3456-7890"
-                  className="h-12 w-full rounded-xl border border-slate-300 bg-surface px-4 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
+                  placeholder="0812-3456-7890"
+                  className="h-12 w-full rounded-2xl border border-slate-300 bg-canvas px-4 text-base font-semibold text-ink-primary placeholder:font-normal placeholder:text-slate-500 focus:border-brand-600 focus:bg-surface focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="merchant-login-pin" className="block text-base font-bold text-ink-primary">
-                    PIN Toko (6 Angka)
+                  <label htmlFor="merchant-login-pin" className="block text-sm font-extrabold text-ink-primary">
+                    PIN 6 Angka
                   </label>
                   <button
                     type="button"
@@ -645,7 +641,7 @@ export function MerchantDashboardPage() {
                     className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
                   >
                     {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    <span>{showPin ? 'Sembunyikan' : 'Lihat'}</span>
+                    <span>{showPin ? 'Tutup' : 'Lihat'}</span>
                   </button>
                 </div>
                 <input
@@ -658,20 +654,35 @@ export function MerchantDashboardPage() {
                     setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
                     setAuthError(null);
                   }}
-                  placeholder="Masukkan 6 angka PIN"
-                  className="h-12 w-full rounded-xl border border-slate-300 bg-surface px-4 text-base font-bold tracking-[0.2em] text-ink-primary placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
+                  placeholder="••••••"
+                  className="h-12 w-full rounded-2xl border border-slate-300 bg-canvas px-4 text-center text-base font-extrabold tracking-[0.35em] text-ink-primary placeholder:tracking-[0.25em] placeholder:text-slate-400 focus:border-brand-600 focus:bg-surface focus:outline-none"
                 />
               </div>
 
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl bg-canvas px-3 py-2 text-sm font-semibold text-ink-primary">
-                <input
-                  type="checkbox"
-                  checked={rememberDevice}
-                  onChange={(e) => setRememberDevice(e.target.checked)}
-                  className="h-5 w-5 shrink-0 accent-brand-600"
-                />
-                <span>Ingat di HP ini (besok langsung masuk otomatis)</span>
-              </label>
+              {/* Sakelar Geser Android "Ingat di HP ini" */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={rememberDevice}
+                onClick={() => setRememberDevice((prev) => !prev)}
+                className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-canvas px-3.5 py-2 text-left transition-colors hover:bg-slate-100 cursor-pointer"
+              >
+                <span className="text-sm font-bold text-ink-primary">Ingat di HP ini</span>
+                <span
+                  aria-hidden="true"
+                  className={[
+                    'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors',
+                    rememberDevice ? 'bg-brand-600' : 'bg-slate-300',
+                  ].join(' ')}
+                >
+                  <span
+                    className={[
+                      'inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
+                      rememberDevice ? 'translate-x-6' : 'translate-x-1',
+                    ].join(' ')}
+                  />
+                </span>
+              </button>
 
               <Button
                 type="submit"
@@ -681,151 +692,158 @@ export function MerchantDashboardPage() {
                 disabled={isLoggingIn}
                 leftIcon={<KeyRound className="h-5 w-5" />}
               >
-                {isLoggingIn ? 'Memeriksa...' : 'Masuk Mode Penjual'}
+                {isLoggingIn ? 'Memeriksa...' : 'Buka Mode Penjual'}
               </Button>
 
-              <p className="text-center text-xs leading-relaxed text-slate-600">
-                Belum mendaftarkan toko?{' '}
+              <div className="flex items-center justify-between pt-1 text-xs font-bold text-slate-500">
                 <Link
                   to="/daftar"
                   state={{ fromInternal: true }}
-                  className="font-bold text-brand-700 hover:underline"
+                  className="text-brand-700 hover:underline"
                 >
-                  Daftar Gratis di Sini
+                  Daftar UMKM Baru →
                 </Link>
-                <br />
-                Lupa PIN 6 angka? Minta Pengurus RT/RW reset di Panel Pengurus.
-              </p>
+                <span>Lupa PIN? Hubungi RT/RW</span>
+              </div>
             </form>
           ) : (
             <>
-              {/* 1. Sakelar Besar 1-Ketuk BUKA / TUTUP TOKO */}
+              {/* 1. Sakelar Geser Android Material 1-Ketuk BUKA / TUTUP TOKO */}
               <section
                 className={[
                   'rounded-3xl border p-4 shadow-xs transition-colors',
                   merchant.is_open
-                    ? 'border-emerald-200 bg-emerald-50/70'
+                    ? 'border-emerald-200 bg-emerald-50/80'
                     : 'border-slate-300 bg-slate-100',
                 ].join(' ')}
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-bold tracking-wide text-slate-600 uppercase">
-                      Status Operasional Toko
-                    </p>
-                    <p className="mt-0.5 flex items-center gap-2 text-xl font-extrabold text-ink-primary">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                        merchant.is_open
+                          ? 'bg-brand-600 text-white'
+                          : 'bg-slate-700 text-white'
+                      }`}
+                    >
                       <span
-                        className={`h-3 w-3 rounded-full ${
-                          merchant.is_open ? 'bg-brand-600' : 'bg-rose-500'
+                        className={`h-2 w-2 rounded-full ${
+                          merchant.is_open ? 'bg-emerald-200' : 'bg-rose-400'
                         }`}
                       />
-                      <span>{merchant.is_open ? 'SEDANG BUKA' : 'SEDANG TUTUP'}</span>
+                      <span>{merchant.is_open ? 'TOKO BUKA' : 'TOKO TUTUP'}</span>
+                    </span>
+                    <p className="mt-1.5 text-xs font-semibold text-slate-600">
+                      {merchant.is_open ? 'Siap terima pesanan warga' : 'Pesanan dijeda sementara'}
                     </p>
                   </div>
 
+                  {/* Tactile Android Switch */}
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={merchant.is_open}
+                    aria-label={merchant.is_open ? 'Tutup toko sekarang' : 'Buka toko sekarang'}
                     disabled={isTogglingOpen}
                     onClick={() => void handleToggleStoreOpen()}
                     className={[
-                      'inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold text-white shadow-xs transition-transform active:scale-95 disabled:opacity-60 cursor-pointer',
-                      merchant.is_open
-                        ? 'bg-slate-800 hover:bg-slate-900'
-                        : 'bg-brand-600 hover:bg-brand-700',
+                      'relative inline-flex h-12 w-22 shrink-0 items-center rounded-full p-1 transition-colors active:scale-95 disabled:opacity-60 cursor-pointer',
+                      merchant.is_open ? 'bg-brand-600' : 'bg-slate-400',
                     ].join(' ')}
                   >
-                    <Power className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      {isTogglingOpen
-                        ? 'Menyimpan...'
-                        : merchant.is_open
-                          ? 'Tutup Toko'
-                          : 'Buka Toko'}
+                    <span
+                      className={[
+                        'inline-flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-md transition-transform',
+                        merchant.is_open
+                          ? 'translate-x-10 text-brand-600'
+                          : 'translate-x-0 text-slate-600',
+                      ].join(' ')}
+                    >
+                      {isTogglingOpen ? (
+                        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Power className="h-5 w-5" aria-hidden="true" />
+                      )}
                     </span>
                   </button>
                 </div>
 
                 {merchant.status !== 'approved' && (
-                  <p className="mt-2.5 rounded-xl bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900">
-                    Catatan: Toko Anda berstatus <strong>Menunggu ACC Pengurus RT/RW</strong>. Anda
-                    sudah bisa melengkapi menu &amp; QRIS sambil menunggu disetujui.
+                  <p className="mt-3 rounded-xl bg-amber-100 px-3 py-2 text-xs font-extrabold text-amber-900">
+                    Menunggu ACC RT/RW — menu &amp; QRIS sudah bisa disiapkan.
                   </p>
                 )}
 
                 {merchant.status === 'approved' && (
                   <Link
                     to={`/usaha/${merchant.slug}`}
-                    className="mt-2.5 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline"
+                    className="mt-2.5 inline-flex items-center gap-1 text-xs font-extrabold text-brand-700 hover:underline"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    <span>Intip Halaman Toko Saya (Tampilan Pembeli)</span>
+                    <span>Lihat Toko di Katalog</span>
                   </Link>
                 )}
               </section>
 
-              {/* 2. Ringkasan Cepat Seller (KPI Sinkron dengan MerchantBottomBar) */}
+              {/* 2. 3 Kartu KPI Visual Seller (Sinkron dengan MerchantBottomBar) */}
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveTab('orders')}
                   className={[
-                    'rounded-2xl border p-3 text-left transition-colors cursor-pointer',
+                    'flex flex-col items-center rounded-2xl border p-3 text-center transition-all active:scale-95 cursor-pointer',
                     activeTab === 'orders'
-                      ? 'border-brand-600 bg-brand-50/70'
+                      ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600/20'
                       : 'border-slate-200 bg-surface hover:bg-slate-50',
                   ].join(' ')}
                 >
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                    <ClipboardList className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
-                    <span>Pesanan</span>
-                  </div>
-                  <p className="mt-1 text-lg font-extrabold text-ink-primary tabular-nums">
-                    {pendingOrdersCount}{' '}
-                    <span className="text-xs font-semibold text-slate-600">aktif</span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-brand-700">
+                    <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <p className="mt-1.5 text-lg leading-none font-extrabold text-ink-primary tabular-nums">
+                    {pendingOrdersCount}
                   </p>
+                  <span className="mt-1 text-xs font-bold text-slate-600">Aktif</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('menu')}
                   className={[
-                    'rounded-2xl border p-3 text-left transition-colors cursor-pointer',
+                    'flex flex-col items-center rounded-2xl border p-3 text-center transition-all active:scale-95 cursor-pointer',
                     activeTab === 'menu'
-                      ? 'border-brand-600 bg-brand-50/70'
+                      ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600/20'
                       : 'border-slate-200 bg-surface hover:bg-slate-50',
                   ].join(' ')}
                 >
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                    <ShoppingBag className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
-                    <span>Menu</span>
-                  </div>
-                  <p className="mt-1 text-lg font-extrabold text-ink-primary tabular-nums">
-                    {availableItemsCount}
-                    <span className="text-xs font-semibold text-slate-600">/{items.length}</span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
+                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <p className="mt-1.5 text-lg leading-none font-extrabold text-ink-primary tabular-nums">
+                    {availableItemsCount}/{items.length}
                   </p>
+                  <span className="mt-1 text-xs font-bold text-slate-600">Menu</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('settings')}
                   className={[
-                    'rounded-2xl border p-3 text-left transition-colors cursor-pointer',
+                    'flex flex-col items-center rounded-2xl border p-3 text-center transition-all active:scale-95 cursor-pointer',
                     activeTab === 'settings'
-                      ? 'border-brand-600 bg-brand-50/70'
+                      ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-600/20'
                       : 'border-slate-200 bg-surface hover:bg-slate-50',
                   ].join(' ')}
                 >
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                    <QrCode className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
-                    <span>QRIS</span>
-                  </div>
-                  <p className="mt-1 truncate text-sm font-extrabold text-ink-primary">
+                  <ServiceTileArtwork type="qris" className="h-9 w-9" />
+                  <p className="mt-1.5 text-xs leading-none font-extrabold text-ink-primary">
                     {merchant.qris_image_url ? (
-                      <span className="text-brand-700">Aktif</span>
+                      <span className="text-brand-700">Aktif ✓</span>
                     ) : (
-                      <span className="text-amber-700">Belum ada</span>
+                      <span className="text-amber-700">Kosong</span>
                     )}
                   </p>
+                  <span className="mt-1 text-xs font-bold text-slate-600">QRIS</span>
                 </button>
               </div>
 
