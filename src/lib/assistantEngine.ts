@@ -207,7 +207,7 @@ function extractSearchKeywords(lower: string): string {
 export const INITIAL_QUICK_REPLIES = [
   'Cari kuliner & jajanan',
   'Cari servis AC & jasa',
-  'Cari warung sembako',
+  'Info Kas & Iuran RT',
   'Usaha di RW 04',
   'Cara daftar usaha',
 ];

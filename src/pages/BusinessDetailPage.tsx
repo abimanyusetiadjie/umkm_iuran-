@@ -275,7 +275,7 @@ export function BusinessDetailPage() {
         </main>
       ) : (
         <>
-          <main className="flex-1 pb-28">
+          <main className="flex-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
             <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
               {!imageError && business.image_url ? (
                 <button

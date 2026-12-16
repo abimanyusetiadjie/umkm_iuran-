@@ -90,6 +90,7 @@ export function BottomNavBar({
 
         <Link
           to="/daftar"
+          state={{ fromInternal: true }}
           tabIndex={isVisible ? 0 : -1}
           aria-current={isDaftar ? 'page' : undefined}
           className={getItemClass(isDaftar)}

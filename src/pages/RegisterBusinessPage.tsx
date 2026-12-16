@@ -7,7 +7,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -210,6 +210,14 @@ function validateForm(
 }
 
 export function RegisterBusinessPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const cameFromInternal =
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    'fromInternal' in location.state &&
+    (location.state as { fromInternal?: unknown }).fromInternal === true;
+
   const {
     categories,
     isLoading: isCategoriesLoading,
@@ -479,13 +487,24 @@ export function RegisterBusinessPage() {
   return (
     <MobileShell>
       <header className="sticky top-0 z-30 flex min-h-14 items-center border-b border-border-subtle bg-surface px-3 pt-[env(safe-area-inset-top)]">
-        <Link
-          to="/umkm"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
-        >
-          <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span>Kembali ke UMKM Warga</span>
-        </Link>
+        {cameFromInternal ? (
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+          >
+            <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>Kembali</span>
+          </button>
+        ) : (
+          <Link
+            to="/umkm"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
+          >
+            <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>Kembali ke UMKM Warga</span>
+          </Link>
+        )}
       </header>
 
       <main className="flex-1 px-4 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))]">
@@ -900,7 +919,7 @@ export function RegisterBusinessPage() {
                   onChange={(e) => updateField('description', e.target.value)}
                   placeholder="Jelaskan menu andalan, jenis jasa, atau layanan antar yang tersedia..."
                   className={[
-                    'w-full rounded-xl border bg-surface px-3.5 py-3 text-base leading-relaxed text-ink-primary placeholder:text-slate-400 transition-colors focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:bg-slate-100',
+                    'w-full rounded-xl border bg-surface px-3.5 py-3 text-base leading-relaxed text-ink-primary placeholder:text-slate-500 transition-colors focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:bg-slate-100',
                     errors.description ? 'border-red-500' : 'border-slate-300',
                   ].join(' ')}
                 />

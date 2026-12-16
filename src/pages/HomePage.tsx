@@ -227,7 +227,7 @@ export function HomePage() {
               aria-label="Ubah filter wilayah RW dan RT"
               className="flex min-w-0 flex-1 flex-col text-left cursor-pointer"
             >
-              <span className="text-[10px] font-bold tracking-wider text-brand-700 uppercase">
+              <span className="text-xs font-bold tracking-wide text-brand-700 uppercase">
                 {KELURAHAN_PROFILE.appName}
               </span>
               <span className="flex items-center gap-1 text-sm font-extrabold text-ink-primary">
@@ -255,7 +255,7 @@ export function HomePage() {
                 aria-label="Saran pencarian cepat"
                 className="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
               >
-                <span className="shrink-0 text-[11px] font-bold text-slate-500">
+                <span className="shrink-0 text-xs font-bold text-slate-600">
                   Sering dicari:
                 </span>
                 {QUICK_SEARCH_CHIPS.map((keyword) => (
@@ -267,7 +267,7 @@ export function HomePage() {
                       setSearchInput(keyword);
                       setIsSearchFocused(false);
                     }}
-                    className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-emerald-200 bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
+                    className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-emerald-200 bg-brand-50 px-3.5 py-1.5 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
                   >
                     {keyword}
                   </button>
@@ -294,7 +294,7 @@ export function HomePage() {
             type="button"
             onClick={() => setIsWilayahOpen(true)}
             className={[
-              'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+              'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
               compactWilayah
                 ? 'border-brand-600 bg-brand-50 text-brand-700'
                 : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
@@ -308,7 +308,7 @@ export function HomePage() {
             type="button"
             onClick={() => setSortMode('popular')}
             className={[
-              'inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+              'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
               sortMode === 'popular'
                 ? 'border-brand-600 bg-brand-600 text-white'
                 : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
@@ -322,7 +322,7 @@ export function HomePage() {
             type="button"
             onClick={() => setSortMode('newest')}
             className={[
-              'inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+              'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
               sortMode === 'newest'
                 ? 'border-brand-600 bg-brand-600 text-white'
                 : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
@@ -336,7 +336,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => setSelectedCategoryId(null)}
-              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700 cursor-pointer"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-brand-50 px-3.5 py-2 text-xs font-bold text-brand-700 cursor-pointer"
             >
               <span>{selectedCategoryName}</span>
               <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -347,7 +347,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Reset</span>
@@ -360,7 +360,7 @@ export function HomePage() {
       <div className="h-2 bg-slate-100" aria-hidden="true" />
 
       {/* 3. Konten Katalog Pure Grab Clean List (Latar Putih Penuh, Tanpa Border Kartu) */}
-      <main className="flex-1 bg-surface pb-24">
+      <main className="flex-1 bg-surface pb-[calc(6.25rem+env(safe-area-inset-bottom))]">
         {isBusinessesLoading ? (
           <div className="px-4">
             <BusinessListSkeleton count={4} />

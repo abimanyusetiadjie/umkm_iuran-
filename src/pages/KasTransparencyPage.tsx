@@ -673,7 +673,7 @@ export function KasTransparencyPage() {
         </nav>
 
         {/* 4. Konten Utama */}
-        <main className="flex-1 px-4 pt-4 pb-24">
+        <main className="flex-1 px-4 pt-4 pb-[calc(6.25rem+env(safe-area-inset-bottom))]">
           {isLoading ? (
             <div className="space-y-3" role="status" aria-label="Memuat catatan kas">
               <Skeleton className="h-14 w-full rounded-2xl" />

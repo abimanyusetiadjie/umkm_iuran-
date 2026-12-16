@@ -39,7 +39,7 @@ function createWelcomeMessage(): ChatMessage {
   return {
     id: 'welcome-msg',
     sender: 'bot',
-    text: `Halo warga ${KELURAHAN_PROFILE.name}! Saya Asisten ${KELURAHAN_PROFILE.appName}.\n\nSaya bisa bantu mencarikan jajanan, sembako, jasa servis di RW 01–11, info Kantor Kelurahan & RPTRA, atau cara mendaftarkan usaha Anda.`,
+    text: `Halo warga ${KELURAHAN_PROFILE.name}! Saya Asisten ${KELURAHAN_PROFILE.portalName}.\n\nSaya bisa bantu mencarikan jajanan, sembako, jasa servis di RW 01–11, info Transparansi Kas & Iuran RT, Kantor Kelurahan, atau cara mendaftarkan usaha Anda.`,
     quickReplies: INITIAL_QUICK_REPLIES,
   };
 }
@@ -163,7 +163,7 @@ export function WargaAssistantDrawer({
                 id="assistant-drawer-title"
                 className="truncate text-base font-extrabold leading-tight"
               >
-                Asisten {KELURAHAN_PROFILE.appName}
+                Asisten {KELURAHAN_PROFILE.portalName}
               </h2>
               <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-emerald-100">
                 <span className="h-2 w-2 rounded-full bg-emerald-300" aria-hidden="true" />
@@ -193,7 +193,7 @@ export function WargaAssistantDrawer({
         </div>
 
         {/* Daftar Pesan */}
-        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4">
+        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-4 py-4">
           {messages.map((msg, index) => {
             const isLatest = index === messages.length - 1;
 
@@ -207,7 +207,7 @@ export function WargaAssistantDrawer({
               >
                 <div
                   className={[
-                    'max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-line break-words shadow-xs',
+                    'max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-line break-words shadow-xs',
                     msg.sender === 'user'
                       ? 'rounded-br-md bg-brand-600 text-white font-medium'
                       : 'rounded-bl-md border border-border-subtle bg-surface text-ink-primary',
@@ -257,17 +257,18 @@ export function WargaAssistantDrawer({
                           <div className="mt-2 flex items-center gap-2">
                             <Link
                               to={`/usaha/${business.slug}`}
+                              state={{ fromCatalog: true }}
                               onClick={onClose}
-                              className="inline-flex min-h-10 flex-1 items-center justify-center rounded-lg border border-slate-300 bg-surface px-2.5 text-xs font-bold text-ink-primary hover:bg-slate-50"
+                              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-surface px-2.5 text-xs font-bold text-ink-primary hover:bg-slate-50"
                             >
                               Detail
                             </Link>
                             <button
                               type="button"
                               onClick={() => handleOpenWhatsApp(business)}
-                              className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-lg bg-wa-500 px-2.5 text-xs font-bold text-white hover:bg-wa-600 cursor-pointer"
+                              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-wa-500 px-2.5 text-xs font-bold text-white hover:bg-wa-600 cursor-pointer"
                             >
-                              <WhatsAppIcon className="h-3.5 w-3.5 shrink-0" />
+                              <WhatsAppIcon className="h-4 w-4 shrink-0" />
                               <span>Chat WA</span>
                             </button>
                           </div>
@@ -291,13 +292,13 @@ export function WargaAssistantDrawer({
 
                 {/* Tombol Saran Cepat hanya pada pesan terbaru */}
                 {isLatest && msg.quickReplies && msg.quickReplies.length > 0 && !isThinking && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
+                  <div className="flex flex-wrap gap-2 pt-1">
                     {msg.quickReplies.map((suggestion) => (
                       <button
                         key={suggestion}
                         type="button"
                         onClick={() => void sendMessage(suggestion)}
-                        className="inline-flex min-h-9 items-center rounded-full border border-emerald-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
+                        className="inline-flex min-h-11 items-center rounded-full border border-emerald-200 bg-brand-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
                       >
                         {suggestion}
                       </button>
@@ -332,9 +333,9 @@ export function WargaAssistantDrawer({
             value={input}
             disabled={isThinking}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Tanya: cari kuliner RW 04, servis AC..."
-            aria-label="Ketik pertanyaan untuk Asisten UMKM Warga"
-            className="h-12 flex-1 rounded-xl border border-slate-300 bg-canvas px-3.5 text-base text-ink-primary placeholder:text-slate-500 transition-colors focus:border-brand-600 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:opacity-60"
+            placeholder="Tanya: cari kuliner, info kas RT..."
+            aria-label="Ketik pertanyaan untuk Asisten Layanan Warga"
+            className="h-12 min-w-0 flex-1 rounded-xl border border-slate-300 bg-canvas px-3.5 text-base text-ink-primary placeholder:text-slate-500 transition-colors focus:border-brand-600 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:opacity-60"
           />
           <button
             type="submit"

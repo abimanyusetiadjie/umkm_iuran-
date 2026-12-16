@@ -59,7 +59,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
           </div>
         )}
 
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold leading-none tracking-tight text-white">
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/85 px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-tight text-white">
           RT {business.rt}/RW {business.rw}
         </span>
       </Link>
@@ -183,8 +183,8 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
           </div>
         )}
 
-        <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center gap-0.5 rounded-md bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
-          <MapPin className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+        <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center gap-0.5 rounded-md bg-slate-900/85 px-2 py-0.5 text-[11px] font-bold text-white">
+          <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>
             RT {business.rt}/RW {business.rw}
           </span>
@@ -219,7 +219,7 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
             type="button"
             onClick={() => onWhatsAppClick(business)}
             aria-label={`Chat WhatsApp ${business.name}`}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-wa-500 text-white shadow-xs transition-transform hover:bg-wa-600 active:scale-95 cursor-pointer"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-wa-500 text-white shadow-xs transition-transform hover:bg-wa-600 active:scale-95 cursor-pointer"
           >
             <WhatsAppIcon className="h-5 w-5" />
           </button>

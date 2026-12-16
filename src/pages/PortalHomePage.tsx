@@ -102,7 +102,7 @@ export function PortalHomePage() {
 
           {/* Wordmark Layanan Warga bersih di zona langit atas ilustrasi */}
           <div className="relative z-10 px-5 pt-4 text-center text-white min-[375px]:px-6">
-            <p className="text-[11px] font-bold tracking-widest text-emerald-100 uppercase">
+            <p className="text-xs font-bold tracking-widest text-emerald-100 uppercase">
               {KELURAHAN_PROFILE.totalRw} RW · {KELURAHAN_PROFILE.totalRt} RT
             </p>
             <p className="mt-0.5 text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-[0_1px_2px_rgba(4,120,87,0.45)] min-[375px]:text-[28px]">
@@ -116,7 +116,7 @@ export function PortalHomePage() {
         </section>
 
         {/* 3. Menu Utama Kanan–Kiri Horizontal (2 Squircle Ber-ikon Duotone, Tanpa Deskripsi!) */}
-        <main className="relative z-20 -mt-11 flex flex-1 flex-col px-4 pb-24 min-[375px]:-mt-12 min-[375px]:px-5">
+        <main className="relative z-20 -mt-11 flex flex-1 flex-col px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] min-[375px]:-mt-12 min-[375px]:px-5">
           <nav
             aria-label="Menu utama layanan warga"
             className="grid grid-cols-2 gap-4 px-0.5 min-[375px]:gap-5 min-[375px]:px-1"
@@ -165,16 +165,17 @@ export function PortalHomePage() {
                     : 'UMKM & Kas RT Aktif'}
                 </p>
               </div>
-              <span className="shrink-0 rounded-full bg-brand-50 px-2 py-1 text-[11px] font-bold text-brand-700 min-[375px]:px-2.5 min-[375px]:text-xs">
+              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">
                 Gratis · Tanpa Login
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-2 min-[375px]:gap-2.5">
-              <Link
-                to="/daftar"
-                className="inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-surface px-2.5 py-2.5 text-xs font-bold text-ink-primary shadow-[0_1px_3px_rgba(15,23,42,0.03)] transition-colors hover:border-brand-600/40 hover:bg-brand-50/40 active:scale-[0.98] min-[375px]:px-3 min-[375px]:text-sm"
-              >
+            <Link
+              to="/daftar"
+              state={{ fromInternal: true }}
+              className="inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-surface px-2.5 py-2.5 text-xs font-bold text-ink-primary shadow-[0_1px_3px_rgba(15,23,42,0.03)] transition-colors hover:border-brand-600/40 hover:bg-brand-50/40 active:scale-[0.98] min-[375px]:px-3 min-[375px]:text-sm"
+            >
                 <Plus className="h-4 w-4 shrink-0 text-brand-600 stroke-[2.5]" aria-hidden="true" />
                 <span className="truncate">Daftar UMKM</span>
               </Link>
@@ -202,7 +203,7 @@ export function PortalHomePage() {
               <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Masuk Panel Pengurus &amp; Bendahara RT</span>
             </Link>
-            <p className="mt-1 text-[11px] font-medium text-slate-500">
+            <p className="mt-1 text-xs font-medium text-slate-600">
               v1.0 · {KELURAHAN_PROFILE.name}, {KELURAHAN_PROFILE.district}
             </p>
           </footer>

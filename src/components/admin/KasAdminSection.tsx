@@ -12,6 +12,7 @@ import {
   AlertCircle,
   ArrowDownLeft,
   ArrowUpRight,
+  CalendarDays,
   Camera,
   Check,
   CheckCircle2,
@@ -55,7 +56,6 @@ import {
   formatShortDate,
   formatTransactionTitle,
   getCurrentPeriodMonth,
-  getRecentPeriodOptions,
   getTodayIsoDate,
   INCOME_CATEGORIES,
 } from '../../lib/kasHelpers';
@@ -79,6 +79,7 @@ import type {
   RtDuesPayment,
   RtHousehold,
 } from '../../types/database';
+import { KasCalendarPicker } from '../kas/KasCalendarPicker';
 import { ReceiptPreviewModal } from '../kas/ReceiptPreviewModal';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -97,6 +98,7 @@ export function KasAdminSection() {
   const [activeSubTab, setActiveSubTab] = useState<KasAdminTab>('iuran');
 
   const [modalMode, setModalMode] = useState<ModalMode>(null);
+  const [isAdminCalendarOpen, setIsAdminCalendarOpen] = useState<boolean>(false);
   const [previewReceipt, setPreviewReceipt] = useState<RtCashTransaction | null>(null);
   const [busyHouseholdId, setBusyHouseholdId] = useState<string | null>(null);
   const [busyTxId, setBusyTxId] = useState<string | null>(null);
@@ -133,7 +135,6 @@ export function KasAdminSection() {
   const qrisInputRef = useRef<HTMLInputElement>(null);
   const hiddenQrWrapperRef = useRef<HTMLDivElement>(null);
 
-  const periodOptions = useMemo(() => getRecentPeriodOptions(6), []);
   const rtOptions = useMemo(() => getRtOptionsForRw(rw), [rw]);
   const rwHint = getRwAreaHint(rw);
 
@@ -783,13 +784,14 @@ export function KasAdminSection() {
             {rwHint && <p className="text-xs text-ink-secondary">Kawasan: {rwHint}</p>}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <Button
               variant="primary"
               size="sm"
               onClick={handleDownloadMonthlyPoster}
               disabled={isLoading || Boolean(error)}
               leftIcon={<ImageDown className="h-4 w-4" aria-hidden="true" />}
+              className="col-span-2 w-full sm:w-auto"
             >
               Poster WA (PNG)
             </Button>
@@ -799,6 +801,7 @@ export function KasAdminSection() {
               onClick={openPaymentSettingsModal}
               disabled={isLoading || Boolean(error)}
               leftIcon={<Landmark className="h-4 w-4 text-brand-600" aria-hidden="true" />}
+              className="w-full sm:w-auto"
             >
               Rekening / QRIS
             </Button>
@@ -807,6 +810,7 @@ export function KasAdminSection() {
               size="sm"
               onClick={() => void handleCopyPublicLink()}
               leftIcon={<Copy className="h-4 w-4 text-brand-600" aria-hidden="true" />}
+              className="w-full sm:w-auto"
             >
               Salin Link
             </Button>
@@ -816,6 +820,7 @@ export function KasAdminSection() {
               onClick={handleExportCsv}
               disabled={isLoading || Boolean(error)}
               leftIcon={<FileSpreadsheet className="h-4 w-4 text-brand-600" aria-hidden="true" />}
+              className="w-full sm:w-auto"
             >
               CSV Kas
             </Button>
@@ -823,10 +828,10 @@ export function KasAdminSection() {
               to={`/kas?rw=${rw}&rt=${rt}&bulan=${periodMonth}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-200 bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100 sm:w-auto"
             >
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              <span>Publik</span>
+              <span>Halaman Publik</span>
             </Link>
           </div>
         </div>
@@ -871,21 +876,18 @@ export function KasAdminSection() {
             <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-ink-secondary" />
           </div>
 
-          <div className="relative col-span-2 sm:col-span-1">
-            <select
-              aria-label="Pilih Bulan Kas"
-              value={periodMonth}
-              onChange={(e) => setPeriodMonth(e.target.value)}
-              className="h-12 w-full appearance-none rounded-xl border border-slate-300 bg-canvas pr-8 pl-3 text-base font-semibold text-ink-primary focus:border-brand-600 focus:outline-none"
-            >
-              {periodOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-ink-secondary" />
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsAdminCalendarOpen(true)}
+            aria-label="Buka kalender untuk memilih bulan dan tahun kas"
+            className="col-span-2 flex h-12 items-center justify-between gap-2 rounded-xl border border-slate-300 bg-canvas px-3 text-left text-base font-semibold text-ink-primary transition-colors hover:border-brand-600/60 hover:bg-surface sm:col-span-1 cursor-pointer"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <CalendarDays className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+              <span className="truncate">{formatPeriodMonth(periodMonth)}</span>
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-ink-secondary" aria-hidden="true" />
+          </button>
         </div>
       </section>
 
@@ -1760,6 +1762,16 @@ export function KasAdminSection() {
           </div>
         </div>
       )}
+
+      <KasCalendarPicker
+        hideTrigger
+        isOpen={isAdminCalendarOpen}
+        onOpenChange={setIsAdminCalendarOpen}
+        periodMonth={periodMonth}
+        selectedDate={null}
+        transactions={periodTransactions}
+        onChange={(nextPeriod) => setPeriodMonth(nextPeriod)}
+      />
 
       <ReceiptPreviewModal
         transaction={previewReceipt}

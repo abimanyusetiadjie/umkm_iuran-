@@ -442,13 +442,13 @@ export function AdminDashboardPage() {
 
   return (
     <MobileShell maxWidth="3xl">
-      <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <BrandLogo size="md" variant="filled" />
+      <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <BrandLogo size="sm" variant="filled" className="sm:h-11 sm:w-11" />
             <div className="min-w-0">
-              <h1 className="truncate text-base font-extrabold tracking-tight text-ink-primary sm:text-lg">
-                Panel Moderasi Pengmas
+              <h1 className="truncate text-sm font-extrabold tracking-tight text-ink-primary min-[375px]:text-base sm:text-lg">
+                Panel Pengurus
               </h1>
               <p className="truncate text-xs font-medium text-ink-secondary">
                 {KELURAHAN_PROFILE.name}
@@ -457,16 +457,17 @@ export function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               disabled={isRefreshing || isLoading}
               onClick={() => void fetchAllBusinesses(true)}
               aria-label="Muat ulang data moderasi"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-3 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+              title="Muat ulang data"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-2.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-50 disabled:opacity-60 sm:px-3 cursor-pointer"
             >
               <RefreshCw
-                className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
+                className={`h-4 w-4 shrink-0 ${isRefreshing ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
               <span className="hidden sm:inline">Muat Ulang</span>
@@ -474,26 +475,30 @@ export function AdminDashboardPage() {
 
             <Link
               to="/"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-3 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-50"
+              aria-label="Kembali ke Menu Utama"
+              title="Menu Utama"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-2.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-50 sm:px-3"
             >
-              <Home className="h-4 w-4 text-brand-600" aria-hidden="true" />
-              <span>Menu Utama</span>
+              <Home className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+              <span className="hidden sm:inline">Menu Utama</span>
             </Link>
 
             <button
               type="button"
               disabled={isSigningOut}
               onClick={() => void handleSignOut()}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-60 cursor-pointer"
+              aria-label="Keluar dari panel pengurus"
+              title="Keluar"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-60 sm:px-3 cursor-pointer"
             >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span>{isSigningOut ? 'Keluar...' : 'Keluar'}</span>
+              <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{isSigningOut ? 'Keluar...' : 'Keluar'}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 space-y-5 px-4 py-5">
+      <main className="flex-1 space-y-5 px-4 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))]">
         {/* Switcher 2 Modul Utama Pengurus: Moderasi UMKM vs Bendahara Kas RT */}
         <div
           role="tablist"
