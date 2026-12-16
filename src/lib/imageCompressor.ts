@@ -31,7 +31,11 @@ function replaceExtension(filename: string, extension: string): string {
   return `${baseName}.${extension}`;
 }
 
-function buildOutputFile(blob: Blob, originalName: string, mimeType: 'image/webp' | 'image/jpeg'): File {
+function buildOutputFile(
+  blob: Blob,
+  originalName: string,
+  mimeType: 'image/webp' | 'image/jpeg'
+): File {
   const extension = mimeType === 'image/webp' ? 'webp' : 'jpg';
   return new File([blob], replaceExtension(originalName, extension), {
     type: mimeType,
@@ -40,8 +44,8 @@ function buildOutputFile(blob: Blob, originalName: string, mimeType: 'image/webp
 }
 
 /**
- * Mengompres foto UMKM di sisi browser ke format WebP (target <= 150 KB, maks 1024px)
- * dengan fallback otomatis ke JPEG (target <= 200 KB) jika browser gagal mengonversi ke WebP.
+ * Mengompres foto UMKM / QRIS / Bukti Bayar di sisi browser ke format WebP (<= 150 KB, maks 1024px)
+ * dengan fallback otomatis ke JPEG jika browser lama tidak mendukung encode WebP.
  */
 export async function compressBusinessImage(inputFile: File): Promise<CompressedImageResult> {
   if (inputFile.type && !inputFile.type.startsWith('image/')) {
@@ -62,7 +66,7 @@ export async function compressBusinessImage(inputFile: File): Promise<Compressed
       };
     }
   } catch {
-    // Lanjut ke fallback JPEG untuk browser lama yang tidak mendukung encode WebP.
+    // Lanjut ke fallback JPEG untuk browser lama.
   }
 
   try {
@@ -74,7 +78,6 @@ export async function compressBusinessImage(inputFile: File): Promise<Compressed
       compressedSizeKB: toKilobytes(file.size),
     };
   } catch {
-    // Fallback terakhir tanpa Web Worker untuk WebView/browser mobile tertentu.
     const jpegMainThread = await imageCompression(inputFile, {
       ...JPEG_FALLBACK_OPTIONS,
       useWebWorker: false,
@@ -88,41 +91,21 @@ export async function compressBusinessImage(inputFile: File): Promise<Compressed
   }
 }
 
+export type UploadAssetPrefix = 'biz' | 'qris' | 'proof' | 'item';
+
 /**
- * Membuat path penyimpanan unik di folder `uploads/` agar tidak pernah menimpa file warga lain.
+ * Membuat path penyimpanan unik di dalam folder `uploads/` agar 100% mematuhi RLS bucket `umkm-images`
+ * dan tidak pernah menimpa file warga lain.
  */
-export function generateUploadImagePath(mimeType: string = 'image/webp'): string {
+export function generateUploadImagePath(
+  mimeType: string = 'image/webp',
+  prefix: UploadAssetPrefix = 'biz'
+): string {
   const extension = mimeType === 'image/jpeg' ? 'jpg' : 'webp';
   const randomId =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID().slice(0, 8)
       : Math.random().toString(36).slice(2, 10).padEnd(8, '0');
 
-  return `uploads/${Date.now()}-${randomId}.${extension}`;
-}
-
-/**
- * Membuat path penyimpanan unik di folder `receipts/` untuk foto struk pengeluaran kas RT.
- */
-export function generateReceiptImagePath(mimeType: string = 'image/webp'): string {
-  const extension = mimeType === 'image/jpeg' ? 'jpg' : 'webp';
-  const randomId =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID().slice(0, 8)
-      : Math.random().toString(36).slice(2, 10).padEnd(8, '0');
-
-  return `receipts/${Date.now()}-${randomId}.${extension}`;
-}
-
-/**
- * Membuat path penyimpanan unik di folder `qris/` untuk gambar QRIS resmi Kas RT.
- */
-export function generateQrisImagePath(mimeType: string = 'image/webp'): string {
-  const extension = mimeType === 'image/jpeg' ? 'jpg' : 'webp';
-  const randomId =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID().slice(0, 8)
-      : Math.random().toString(36).slice(2, 10).padEnd(8, '0');
-
-  return `qris/${Date.now()}-${randomId}.${extension}`;
+  return `uploads/${prefix}-${Date.now()}-${randomId}.${extension}`;
 }

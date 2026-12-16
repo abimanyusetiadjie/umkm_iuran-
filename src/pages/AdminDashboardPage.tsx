@@ -3,9 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   BarChart3,
+  Bike,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ClipboardList,
   Clock,
   Download,
   FileSpreadsheet,
@@ -14,17 +16,17 @@ import {
   RefreshCw,
   Search,
   Store,
-  Wallet,
   X,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { AdminOrdersSection } from '../components/admin/AdminOrdersSection';
 import { AdminStatsCards } from '../components/admin/AdminStatsCards';
+import { AdminTariffsSection } from '../components/admin/AdminTariffsSection';
 import {
   EditBusinessModal,
   type EditBusinessFields,
 } from '../components/admin/EditBusinessModal';
-import { KasAdminSection } from '../components/admin/KasAdminSection';
 import {
   ModerationCard,
   type ModerationAction,
@@ -124,10 +126,10 @@ const EMPTY_TAB_CONTENT: Record<
 export function AdminDashboardPage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  usePageTitle('Panel Pengurus & Bendahara');
+  usePageTitle('Panel Admin UMKM');
   const { categories } = useCategories();
 
-  const [adminModule, setAdminModule] = useState<'umkm' | 'kas'>('umkm');
+  const [adminModule, setAdminModule] = useState<'umkm' | 'orders' | 'tariffs'>('umkm');
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [activeTab, setActiveTab] = useState<BusinessStatus>('pending');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -296,20 +298,60 @@ export function AdminDashboardPage() {
     [setCardAction]
   );
 
+  const handleToggleStoreOpen = useCallback(
+    async (business: Business) => {
+      const nextOpen = business.is_open === false;
+      setCardAction(business.id, 'toggle_open');
+      try {
+        const { error: updErr } = await supabase
+          .from('businesses')
+          .update({ is_open: nextOpen })
+          .eq('id', business.id);
+
+        if (updErr) {
+          throw new Error(
+            updErr.message.toLowerCase().includes('column')
+              ? 'Jalankan docs/schema_umkm_commerce.sql di Supabase untuk mengaktifkan fitur Buka/Tutup toko.'
+              : updErr.message
+          );
+        }
+
+        setBusinesses((prev) =>
+          prev.map((item) =>
+            item.id === business.id ? { ...item, is_open: nextOpen } : item
+          )
+        );
+        toast.success(
+          nextOpen
+            ? `"${business.name}" sekarang BUKA!`
+            : `"${business.name}" ditandai TUTUP sementara.`
+        );
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Gagal mengubah status buka/tutup.');
+      } finally {
+        setCardAction(business.id, null);
+      }
+    },
+    [setCardAction]
+  );
+
   const handleSaveEdit = useCallback(
     async (businessId: string, fields: EditBusinessFields) => {
       setIsSavingEdit(true);
       let uploadedNewPath: string | null = null;
+      let uploadedQrisPath: string | null = null;
 
       try {
-        const { newImage, ...textFields } = fields;
+        const { newImage, newQris, newMerchantPin, ...textFields } = fields;
         const currentTarget = businesses.find((item) => item.id === businessId);
         const oldImagePath = currentTarget?.image_path ?? null;
+        const oldQrisPath = currentTarget?.qris_image_path ?? null;
 
         let imagePatch: { image_url: string; image_path: string } | Record<string, never> = {};
+        let qrisPatch: { qris_image_url: string; qris_image_path: string } | Record<string, never> = {};
 
         if (newImage) {
-          const newPath = generateUploadImagePath(newImage.file.type);
+          const newPath = generateUploadImagePath(newImage.file.type, 'biz');
           const { error: uploadError } = await supabase.storage
             .from(UMKM_IMAGES_BUCKET)
             .upload(newPath, newImage.file, {
@@ -322,18 +364,33 @@ export function AdminDashboardPage() {
           }
 
           uploadedNewPath = newPath;
-          const { data: pub } = supabase.storage
+          const { data: pub } = supabase.storage.from(UMKM_IMAGES_BUCKET).getPublicUrl(newPath);
+          imagePatch = { image_url: pub.publicUrl, image_path: newPath };
+        }
+
+        if (newQris) {
+          const nextQrisPath = generateUploadImagePath(newQris.file.type, 'qris');
+          const { error: qrisUploadErr } = await supabase.storage
             .from(UMKM_IMAGES_BUCKET)
-            .getPublicUrl(newPath);
-          imagePatch = {
-            image_url: pub.publicUrl,
-            image_path: newPath,
-          };
+            .upload(nextQrisPath, newQris.file, {
+              cacheControl: '3600',
+              contentType: newQris.file.type,
+            });
+
+          if (qrisUploadErr) {
+            throw new Error('Gagal mengunggah gambar QRIS baru.');
+          }
+
+          uploadedQrisPath = nextQrisPath;
+          const { data: qrisPub } = supabase.storage
+            .from(UMKM_IMAGES_BUCKET)
+            .getPublicUrl(nextQrisPath);
+          qrisPatch = { qris_image_url: qrisPub.publicUrl, qris_image_path: nextQrisPath };
         }
 
         const { data, error: updateError } = await supabase
           .from('businesses')
-          .update({ ...textFields, ...imagePatch })
+          .update({ ...textFields, ...imagePatch, ...qrisPatch })
           .eq('id', businessId)
           .select('*, categories(id, name, slug, icon)')
           .single();
@@ -342,9 +399,31 @@ export function AdminDashboardPage() {
           throw new Error(updateError?.message || 'Gagal menyimpan perubahan.');
         }
 
-        // Hapus file foto lama di Storage HANYA setelah update DB berhasil (kecuali seed demo)
+        if (newMerchantPin && /^\d{6}$/.test(newMerchantPin)) {
+          const { error: pinErr } = await supabase
+            .from('business_merchant_access')
+            .upsert(
+              {
+                business_id: businessId,
+                pin_code: newMerchantPin,
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: 'business_id' }
+            );
+          if (pinErr) {
+            toast.error('Data toko tersimpan, namun PIN gagal diperbarui.');
+          }
+        }
+
+        const pathsToCleanup: string[] = [];
         if (uploadedNewPath && oldImagePath && !oldImagePath.startsWith('seed/')) {
-          await supabase.storage.from(UMKM_IMAGES_BUCKET).remove([oldImagePath]);
+          pathsToCleanup.push(oldImagePath);
+        }
+        if (uploadedQrisPath && oldQrisPath && !oldQrisPath.startsWith('seed/')) {
+          pathsToCleanup.push(oldQrisPath);
+        }
+        if (pathsToCleanup.length > 0) {
+          await supabase.storage.from(UMKM_IMAGES_BUCKET).remove(pathsToCleanup);
         }
 
         const updated = normalizeAdminBusiness(data as RawAdminBusiness);
@@ -354,8 +433,9 @@ export function AdminDashboardPage() {
         setEditingBusiness(null);
         toast.success(`Perubahan untuk "${updated.name}" berhasil disimpan!`);
       } catch (err) {
-        if (uploadedNewPath) {
-          await supabase.storage.from(UMKM_IMAGES_BUCKET).remove([uploadedNewPath]);
+        const orphanPaths = [uploadedNewPath, uploadedQrisPath].filter(Boolean) as string[];
+        if (orphanPaths.length > 0) {
+          await supabase.storage.from(UMKM_IMAGES_BUCKET).remove(orphanPaths);
         }
         toast.error(
           err instanceof Error
@@ -374,11 +454,14 @@ export function AdminDashboardPage() {
       setCardAction(business.id, 'delete');
 
       try {
-        // Hapus file foto terlebih dahulu di Supabase Storage agar kuota bersih dari file yatim/spam.
-        if (business.image_path) {
+        const filesToRemove = [business.image_path, business.qris_image_path].filter(
+          (p): p is string => Boolean(p && !p.startsWith('seed/'))
+        );
+
+        if (filesToRemove.length > 0) {
           const { error: storageError } = await supabase.storage
             .from(UMKM_IMAGES_BUCKET)
-            .remove([business.image_path]);
+            .remove(filesToRemove);
 
           if (storageError) {
             throw new Error(
@@ -499,11 +582,11 @@ export function AdminDashboardPage() {
       </header>
 
       <main className="flex-1 space-y-5 px-4 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))]">
-        {/* Switcher 2 Modul Utama Pengurus: Moderasi UMKM vs Bendahara Kas RT */}
+        {/* Switcher 3 Modul Utama Admin UMKM: Moderasi UMKM · Pesanan · Tarif Antar */}
         <div
           role="tablist"
-          aria-label="Pilih modul pengelolaan admin"
-          className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-surface p-1.5 shadow-xs"
+          aria-label="Pilih modul pengelolaan admin UMKM"
+          className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-surface p-1.5 shadow-xs"
         >
           <button
             type="button"
@@ -511,14 +594,14 @@ export function AdminDashboardPage() {
             aria-selected={adminModule === 'umkm'}
             onClick={() => setAdminModule('umkm')}
             className={[
-              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-2 min-[375px]:px-3 min-[375px]:text-sm cursor-pointer',
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-1.5 min-[375px]:text-sm cursor-pointer',
               adminModule === 'umkm'
                 ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
             ].join(' ')}
           >
             <Store className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">Moderasi UMKM</span>
+            <span className="truncate">UMKM</span>
             {stats.pendingCount > 0 && (
               <span
                 className={[
@@ -536,22 +619,40 @@ export function AdminDashboardPage() {
           <button
             type="button"
             role="tab"
-            aria-selected={adminModule === 'kas'}
-            onClick={() => setAdminModule('kas')}
+            aria-selected={adminModule === 'orders'}
+            onClick={() => setAdminModule('orders')}
             className={[
-              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-2 min-[375px]:px-3 min-[375px]:text-sm cursor-pointer',
-              adminModule === 'kas'
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-1.5 min-[375px]:text-sm cursor-pointer',
+              adminModule === 'orders'
                 ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
             ].join(' ')}
           >
-            <Wallet className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">Kas &amp; Iuran RT</span>
+            <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">Pesanan</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminModule === 'tariffs'}
+            onClick={() => setAdminModule('tariffs')}
+            className={[
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-1.5 min-[375px]:text-sm cursor-pointer',
+              adminModule === 'tariffs'
+                ? 'bg-brand-600 text-white shadow-xs'
+                : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
+            ].join(' ')}
+          >
+            <Bike className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">Tarif Antar</span>
           </button>
         </div>
 
-        {adminModule === 'kas' ? (
-          <KasAdminSection />
+        {adminModule === 'orders' ? (
+          <AdminOrdersSection businesses={businesses} />
+        ) : adminModule === 'tariffs' ? (
+          <AdminTariffsSection />
         ) : (
           <>
         <AdminStatsCards
@@ -802,6 +903,7 @@ export function AdminDashboardPage() {
                 onApprove={(item) => void handleUpdateStatus(item, 'approved')}
                 onEdit={(item) => setEditingBusiness(item)}
                 onReject={(item) => void handleUpdateStatus(item, 'rejected')}
+                onToggleOpen={(item) => void handleToggleStoreOpen(item)}
                 onDelete={handleDeletePermanent}
               />
             ))}

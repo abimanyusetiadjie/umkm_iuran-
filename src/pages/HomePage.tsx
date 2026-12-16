@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowUp,
+  Bike,
+  CheckCircle2,
   ChevronDown,
+  ChevronRight,
   Flame,
   MapPin,
   Plus,
+  QrCode,
   RefreshCw,
   RotateCcw,
   SearchX,
@@ -27,14 +30,20 @@ import { FilterRTRWDrawer } from '../components/catalog/FilterRTRWDrawer';
 import { SearchBar } from '../components/catalog/SearchBar';
 import { BottomNavBar } from '../components/layout/BottomNavBar';
 import { MobileShell } from '../components/layout/MobileShell';
+import { InstallAppBanner } from '../components/pwa/InstallAppBanner';
+import { BottomSheet } from '../components/ui/BottomSheet';
+import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
 import { BusinessListSkeleton } from '../components/ui/Skeleton';
 import { useBusinesses } from '../hooks/useBusinesses';
 import { useCategories } from '../hooks/useCategories';
 import { useDebounce } from '../hooks/useDebounce';
+import { useDeliveryTariffs } from '../hooks/useDeliveryTariffs';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useScrollVisibility } from '../hooks/useScrollDirection';
+import { formatRupiah } from '../lib/commerce';
 import { getRwAreaHint, KELURAHAN_PROFILE, RW_OPTIONS } from '../lib/kelurahan';
+import { getTimeBasedGreeting } from '../lib/preferences';
 import { supabase } from '../lib/supabase';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 import type { Business } from '../types/database';
@@ -46,8 +55,8 @@ const QUICK_SEARCH_CHIPS = [
   'Servis AC',
   'Sembako',
   'Jahit',
-  'Laundry',
-  'Les Privat',
+  'Ayam Bakar',
+  'Bimbel',
 ] as const;
 
 function formatCompactWilayah(rw: string | null, rt: string | null): string | null {
@@ -75,16 +84,22 @@ export function HomePage() {
   const [sortMode, setSortMode] = useState<SortMode>(() =>
     searchParams.get('sort') === 'popular' ? 'popular' : 'newest'
   );
+  const [onlyOpen, setOnlyOpen] = useState<boolean>(() => searchParams.get('buka') === '1');
+  const [onlyQris, setOnlyQris] = useState<boolean>(() => searchParams.get('qris') === '1');
 
   const [isWilayahOpen, setIsWilayahOpen] = useState(false);
+  const [isTariffInfoOpen, setIsTariffInfoOpen] = useState(false);
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
 
   const debouncedSearch = useDebounce(searchInput, 300);
-  usePageTitle(KELURAHAN_PROFILE.appName);
+  const greeting = useMemo(() => getTimeBasedGreeting(), []);
+  usePageTitle();
 
-  // Sinkronkan filter aktif ke URL agar saat kembali dari detail usaha filter tidak hilang
+  const { tariffs } = useDeliveryTariffs();
+
+  // Sinkronkan filter aktif ke URL agar saat kembali dari detail toko filter tetap utuh
   useEffect(() => {
     const nextParams = new URLSearchParams();
     const trimmed = debouncedSearch.trim();
@@ -93,13 +108,24 @@ export function HomePage() {
     if (selectedRw) nextParams.set('rw', selectedRw);
     if (selectedRt) nextParams.set('rt', selectedRt);
     if (sortMode === 'popular') nextParams.set('sort', 'popular');
+    if (onlyOpen) nextParams.set('buka', '1');
+    if (onlyQris) nextParams.set('qris', '1');
 
     if (nextParams.toString() !== searchParams.toString()) {
       setSearchParams(nextParams, { replace: true });
     }
-  }, [debouncedSearch, selectedCategoryId, selectedRw, selectedRt, sortMode, searchParams, setSearchParams]);
+  }, [
+    debouncedSearch,
+    selectedCategoryId,
+    selectedRw,
+    selectedRt,
+    sortMode,
+    onlyOpen,
+    onlyQris,
+    searchParams,
+    setSearchParams,
+  ]);
 
-  // Tampilkan tombol ringan "Ke Atas" hanya ketika warga sudah menggulir agak jauh
   useEffect(() => {
     const handleScroll = () => {
       setShowBackToTop(window.scrollY > 650);
@@ -108,9 +134,8 @@ export function HomePage() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Auto-hide footer saat scroll ke bawah, muncul kembali saat ditarik ke atas (gaya Grab)
   const isFooterVisible = useScrollVisibility({
-    forceVisible: isWilayahOpen || isAssistantOpen,
+    forceVisible: isWilayahOpen || isAssistantOpen || isTariffInfoOpen,
   });
 
   const {
@@ -141,24 +166,43 @@ export function HomePage() {
   const activeRwHint = getRwAreaHint(selectedRw);
 
   const hasActiveFilter = Boolean(
-    searchInput.trim() || selectedCategoryId || selectedRw || selectedRt
+    searchInput.trim() || selectedCategoryId || selectedRw || selectedRt || onlyOpen || onlyQris
   );
 
-  // Daftar tersortir ringan di sisi klien (Terbaru vs Paling Ramai)
+  // Filter buka/QRIS & urutkan toko BUKA terlebih dahulu agar warga tidak kecewa
   const displayedBusinesses = useMemo(() => {
-    if (sortMode === 'popular') {
-      return [...businesses].sort((a, b) => b.wa_clicks - a.wa_clicks);
-    }
-    return businesses;
-  }, [businesses, sortMode]);
+    const filtered = businesses.filter((item) => {
+      if (onlyOpen && item.is_open === false) return false;
+      if (onlyQris && !item.qris_image_url) return false;
+      return true;
+    });
 
-  // Carousel Horizontal "Populer di Meruya Utara" (gaya GrabFood anti-deep-scroll)
+    return [...filtered].sort((a, b) => {
+      const aOpen = a.is_open !== false ? 1 : 0;
+      const bOpen = b.is_open !== false ? 1 : 0;
+      if (aOpen !== bOpen) return bOpen - aOpen;
+      if (sortMode === 'popular') return b.wa_clicks - a.wa_clicks;
+      return 0;
+    });
+  }, [businesses, sortMode, onlyOpen, onlyQris]);
+
+  const openStoreCount = useMemo(
+    () => businesses.filter((b) => b.is_open !== false).length,
+    [businesses]
+  );
+
   const popularCarousel = useMemo(() => {
     if (hasActiveFilter || businesses.length < 2) return [];
     return [...businesses]
+      .filter((b) => b.is_open !== false)
       .sort((a, b) => b.wa_clicks - a.wa_clicks)
       .slice(0, 6);
   }, [businesses, hasActiveFilter]);
+
+  const lowestTariffFee = useMemo(() => {
+    if (tariffs.length === 0) return 3000;
+    return Math.min(...tariffs.map((t) => t.fee));
+  }, [tariffs]);
 
   const handleApplyWilayah = useCallback((rw: string | null, rt: string | null) => {
     setSelectedRw(rw);
@@ -171,6 +215,8 @@ export function HomePage() {
     setSelectedRw(null);
     setSelectedRt(null);
     setSortMode('newest');
+    setOnlyOpen(false);
+    setOnlyQris(false);
   }, []);
 
   const handleRetry = useCallback(() => {
@@ -187,7 +233,6 @@ export function HomePage() {
       KELURAHAN_PROFILE.name
     );
 
-    // Catat klik WhatsApp secara fire-and-forget agar tidak memblokir pop-up browser mobile.
     void supabase.rpc('increment_wa_clicks', { target_id: business.id }).then(
       () => undefined,
       () => undefined
@@ -199,6 +244,7 @@ export function HomePage() {
   const handleScrollHome = useCallback(() => {
     setIsWilayahOpen(false);
     setIsAssistantOpen(false);
+    setIsTariffInfoOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -206,37 +252,43 @@ export function HomePage() {
     <MobileShell>
       <div className="flex min-h-dvh flex-col bg-surface">
         <h1 className="sr-only">
-          {KELURAHAN_PROFILE.appName} — Direktori UMKM dan Jasa Lokal {KELURAHAN_PROFILE.name},{' '}
+          {KELURAHAN_PROFILE.appName} — Platform Pesan, Jemput &amp; Antar UMKM {KELURAHAN_PROFILE.name},{' '}
           {KELURAHAN_PROFILE.district}, {KELURAHAN_PROFILE.city}
         </h1>
 
-        {/* 1. Sticky Top Bar Pure Grab (Lokasi Wilayah + Pill Search Bar + safe-area top) */}
+        {/* 1. Sticky Top Bar Pure Grab (Logo + Lokasi Wilayah RW/RT + Pill Search Bar) */}
         <header className="sticky top-0 z-20 border-b border-slate-100 bg-surface px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
-          <div className="flex items-center gap-2">
-            <Link
-              to="/"
-              aria-label="Kembali ke Menu Utama Layanan Warga"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-primary transition-colors hover:bg-slate-100 active:scale-95"
-            >
-              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-            </Link>
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <BrandLogo size="sm" variant="filled" />
+
+              <button
+                type="button"
+                onClick={() => setIsWilayahOpen(true)}
+                aria-label="Ubah filter wilayah RW dan RT"
+                className="flex min-w-0 flex-1 flex-col text-left cursor-pointer"
+              >
+                <span className="text-xs font-bold tracking-wide text-brand-700">
+                  {greeting}
+                </span>
+                <span className="flex items-center gap-1 text-sm font-extrabold text-ink-primary">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
+                  <span className="truncate">
+                    {compactWilayah ? `${compactWilayah} · Meruya Utara` : 'Meruya Utara · RW 01–11'}
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                </span>
+              </button>
+            </div>
 
             <button
               type="button"
-              onClick={() => setIsWilayahOpen(true)}
-              aria-label="Ubah filter wilayah RW dan RT"
-              className="flex min-w-0 flex-1 flex-col text-left cursor-pointer"
+              onClick={() => setIsTariffInfoOpen(true)}
+              aria-label="Lihat tarif ojek dan antar warga Meruya Utara"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-brand-50 px-3 py-1.5 text-xs font-extrabold text-brand-700 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
             >
-              <span className="text-xs font-bold tracking-wide text-brand-700 uppercase">
-                {KELURAHAN_PROFILE.appName}
-              </span>
-              <span className="flex items-center gap-1 text-sm font-extrabold text-ink-primary">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
-                <span className="truncate">
-                  {compactWilayah ? `${compactWilayah} · Meruya Utara` : 'Meruya Utara · Semua RW'}
-                </span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-              </span>
+              <Bike className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Tarif</span>
             </button>
           </div>
 
@@ -277,269 +329,381 @@ export function HomePage() {
           </div>
         </header>
 
-        {/* 2. Kategori Bulat Minimalis + Filter Chip 1 Baris (Gaya GrabFood) */}
+        {/* 2. Strip Highlight Layanan Pesan · Jemput · Antar + Kategori Bulat + Filter Chip */}
         <section
           aria-label="Kategori dan filter cepat UMKM warga"
           className="bg-surface px-4 pt-3 pb-3.5"
         >
-        <CategoryPills
-          categories={categories}
-          selectedCategoryId={selectedCategoryId}
-          onSelect={setSelectedCategoryId}
-          isLoading={isCategoriesLoading}
-        />
-
-        <div className="mt-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          {/* Strip Info Alur Bisnis Transparan (1 Ketuk Lihat Daftar Tarif Ojek/Antar) */}
           <button
             type="button"
-            onClick={() => setIsWilayahOpen(true)}
-            className={[
-              'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
-              compactWilayah
-                ? 'border-brand-600 bg-brand-50 text-brand-700'
-                : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
-            ].join(' ')}
+            onClick={() => setIsTariffInfoOpen(true)}
+            className="mb-3 flex w-full items-center justify-between gap-2.5 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50 to-teal-50/70 px-3.5 py-2.5 text-left transition-colors hover:border-brand-600/40 active:scale-[0.99] cursor-pointer"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{compactWilayah ?? 'Pilih RW/RT'}</span>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
+                <Bike className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-extrabold text-ink-primary min-[375px]:text-sm">
+                  Bisa Ambil di Toko, Antar Ojek Warga &amp; QRIS
+                </p>
+                <p className="truncate text-xs font-medium text-emerald-800">
+                  {openStoreCount > 0 ? `${openStoreCount} toko sedang BUKA · ` : ''}
+                  Ongkir ojek mulai {formatRupiah(lowestTariffFee)}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => setSortMode('popular')}
-            className={[
-              'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
-              sortMode === 'popular'
-                ? 'border-brand-600 bg-brand-600 text-white'
-                : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
-            ].join(' ')}
-          >
-            <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Paling Ramai</span>
-          </button>
+          <CategoryPills
+            categories={categories}
+            selectedCategoryId={selectedCategoryId}
+            onSelect={setSelectedCategoryId}
+            isLoading={isCategoriesLoading}
+          />
 
-          <button
-            type="button"
-            onClick={() => setSortMode('newest')}
-            className={[
-              'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
-              sortMode === 'newest'
-                ? 'border-brand-600 bg-brand-600 text-white'
-                : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
-            ].join(' ')}
-          >
-            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Terbaru</span>
-          </button>
-
-          {selectedCategoryName && (
+          {/* Baris Filter Cepat: Sedang Buka · RW/RT · QRIS · Paling Ramai · Terbaru */}
+          <div className="mt-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             <button
               type="button"
-              onClick={() => setSelectedCategoryId(null)}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-brand-50 px-3.5 py-2 text-xs font-bold text-brand-700 cursor-pointer"
+              onClick={() => setOnlyOpen((prev) => !prev)}
+              aria-pressed={onlyOpen}
+              className={[
+                'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
+                onlyOpen
+                  ? 'border-brand-600 bg-brand-600 text-white'
+                  : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
+              ].join(' ')}
             >
-              <span>{selectedCategoryName}</span>
-              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Sedang Buka</span>
             </button>
-          )}
 
-          {hasActiveFilter && (
             <button
               type="button"
-              onClick={handleResetFilters}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
+              onClick={() => setIsWilayahOpen(true)}
+              className={[
+                'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
+                compactWilayah
+                  ? 'border-brand-600 bg-brand-50 text-brand-700'
+                  : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
+              ].join(' ')}
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Reset</span>
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{compactWilayah ?? 'Pilih RW/RT'}</span>
             </button>
-          )}
-        </div>
-      </section>
 
-      {/* Pemisah seksi halus khas Grab */}
-      <div className="h-2 bg-slate-100" aria-hidden="true" />
-
-      {/* 3. Konten Katalog Pure Grab Clean List (Latar Putih Penuh, Tanpa Border Kartu) */}
-      <main className="flex-1 bg-surface pb-[calc(6.25rem+env(safe-area-inset-bottom))]">
-        {isBusinessesLoading ? (
-          <div className="px-4">
-            <BusinessListSkeleton count={4} />
-          </div>
-        ) : businessesError ? (
-          <div className="p-4">
-            <section
-              role="alert"
-              className="rounded-2xl border border-red-200 bg-surface p-6 text-center"
+            <button
+              type="button"
+              onClick={() => setOnlyQris((prev) => !prev)}
+              aria-pressed={onlyQris}
+              className={[
+                'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
+                onlyQris
+                  ? 'border-blue-600 bg-blue-600 text-white'
+                  : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
+              ].join(' ')}
             >
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-status-rejected-bg text-status-rejected-text">
-                <AlertCircle className="h-6 w-6" aria-hidden="true" />
-              </div>
-              <h2 className="mt-3 text-lg font-bold text-ink-primary">
-                Gagal Memuat Daftar UMKM
-              </h2>
-              <p className="mt-1.5 text-base leading-relaxed text-ink-secondary">
-                {businessesError}
-              </p>
-              <div className="mt-5">
-                <Button
-                  variant="primary"
-                  fullWidth
-                  onClick={handleRetry}
-                  leftIcon={<RefreshCw className="h-5 w-5" aria-hidden="true" />}
-                >
-                  Coba Lagi
-                </Button>
-              </div>
-            </section>
-          </div>
-        ) : displayedBusinesses.length === 0 ? (
-          <div className="p-4">
-            <section className="rounded-2xl border border-border-subtle bg-canvas p-6 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-600">
-                {hasActiveFilter ? (
-                  <SearchX className="h-7 w-7" aria-hidden="true" />
-                ) : (
-                  <Store className="h-7 w-7" aria-hidden="true" />
-                )}
-              </div>
+              <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Ada QRIS</span>
+            </button>
 
-              <h2 className="mt-3.5 text-lg font-bold text-ink-primary">
-                {hasActiveFilter
-                  ? 'UMKM Belum Ditemukan'
-                  : 'Belum Ada UMKM yang Tayang'}
-              </h2>
-
-              <p className="mt-1.5 text-base leading-relaxed text-ink-secondary">
-                {hasActiveFilter
-                  ? 'Coba ubah kata kunci, kategori, atau pilih Semua RW.'
-                  : `Jadilah pelaku UMKM pertama di ${KELURAHAN_PROFILE.name}. Gratis tanpa buat akun!`}
-              </p>
-
-              {hasActiveFilter && (
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
-                  {QUICK_SEARCH_CHIPS.slice(0, 4).map((keyword) => (
-                    <button
-                      key={`empty-${keyword}`}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCategoryId(null);
-                        setSelectedRw(null);
-                        setSelectedRt(null);
-                        setSearchInput(keyword);
-                      }}
-                      className="inline-flex min-h-9 items-center rounded-full border border-emerald-200 bg-surface px-3 py-1 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
-                    >
-                      Coba “{keyword}”
-                    </button>
-                  ))}
-                </div>
+            <button
+              type="button"
+              onClick={() => setSortMode(sortMode === 'popular' ? 'newest' : 'popular')}
+              aria-pressed={sortMode === 'popular'}
+              className={[
+                'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
+                sortMode === 'popular'
+                  ? 'border-brand-600 bg-brand-600 text-white'
+                  : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
+              ].join(' ')}
+            >
+              {sortMode === 'popular' ? (
+                <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               )}
+              <span>Paling Ramai</span>
+            </button>
 
-              <div className="mt-5 space-y-3">
-                {hasActiveFilter && (
+            {selectedCategoryName && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategoryId(null)}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-brand-50 px-3.5 py-2 text-xs font-bold text-brand-700 cursor-pointer"
+              >
+                <span>{selectedCategoryName}</span>
+                <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </button>
+            )}
+
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+
+          <div className="mt-3">
+            <InstallAppBanner />
+          </div>
+        </section>
+
+        {/* Pemisah seksi halus khas Grab */}
+        <div className="h-2 bg-slate-100" aria-hidden="true" />
+
+        {/* 3. Konten Katalog Pure Grab Clean List */}
+        <main className="flex-1 bg-surface pb-[calc(6.25rem+env(safe-area-inset-bottom))]">
+          {isBusinessesLoading ? (
+            <div className="px-4">
+              <BusinessListSkeleton count={4} />
+            </div>
+          ) : businessesError ? (
+            <div className="p-4">
+              <section
+                role="alert"
+                className="rounded-2xl border border-red-200 bg-surface p-6 text-center"
+              >
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-status-rejected-bg text-status-rejected-text">
+                  <AlertCircle className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <h2 className="mt-3 text-lg font-bold text-ink-primary">
+                  Gagal Memuat Daftar UMKM
+                </h2>
+                <p className="mt-1.5 text-base leading-relaxed text-ink-secondary">
+                  {businessesError}
+                </p>
+                <div className="mt-5">
                   <Button
                     variant="primary"
                     fullWidth
-                    onClick={handleResetFilters}
-                    leftIcon={<RotateCcw className="h-5 w-5" aria-hidden="true" />}
+                    onClick={handleRetry}
+                    leftIcon={<RefreshCw className="h-5 w-5" aria-hidden="true" />}
                   >
-                    Reset Filter
+                    Coba Lagi
                   </Button>
-                )}
+                </div>
+              </section>
+            </div>
+          ) : displayedBusinesses.length === 0 ? (
+            <div className="p-4">
+              <section className="rounded-2xl border border-border-subtle bg-canvas p-6 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+                  {hasActiveFilter ? (
+                    <SearchX className="h-7 w-7" aria-hidden="true" />
+                  ) : (
+                    <Store className="h-7 w-7" aria-hidden="true" />
+                  )}
+                </div>
 
-                <Link
-                  to="/daftar"
-                  className={[
-                    'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-base font-semibold transition-colors',
-                    hasActiveFilter
-                      ? 'border border-slate-300 bg-surface text-ink-primary hover:bg-slate-50'
-                      : 'bg-brand-600 text-white hover:bg-brand-700',
-                  ].join(' ')}
-                >
-                  <Plus className="h-5 w-5" aria-hidden="true" />
-                  <span>Daftarkan Usaha Gratis</span>
-                </Link>
-              </div>
-            </section>
-          </div>
-        ) : (
-          <>
-            {/* Strip Horizontal Geser Kanan-Kiri "Populer di Meruya Utara" (Pure Grab) */}
-            {popularCarousel.length > 0 && (
-              <>
-                <section aria-label="UMKM populer di Meruya Utara" className="py-4">
-                  <div className="mb-3 flex items-baseline justify-between gap-2 px-4">
-                    <h2 className="text-base font-extrabold tracking-tight text-ink-primary">
-                      Populer di Meruya Utara
-                    </h2>
-                    <span className="text-xs font-semibold text-brand-700">Geser →</span>
-                  </div>
+                <h2 className="mt-3.5 text-lg font-bold text-ink-primary">
+                  {hasActiveFilter ? 'UMKM Belum Ditemukan' : 'Belum Ada UMKM yang Tayang'}
+                </h2>
 
-                  <div className="flex scroll-pl-4 snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-1 no-scrollbar">
-                    {popularCarousel.map((business) => (
-                      <BusinessCarouselCard
-                        key={`pop-${business.id}`}
-                        business={business}
-                        onWhatsAppClick={handleWhatsAppClick}
-                      />
+                <p className="mt-1.5 text-base leading-relaxed text-ink-secondary">
+                  {hasActiveFilter
+                    ? 'Coba ubah kata kunci, matikan filter tertentu, atau pilih Semua RW.'
+                    : `Jadilah pelaku UMKM pertama di ${KELURAHAN_PROFILE.name}. Gratis tanpa buat akun!`}
+                </p>
+
+                {hasActiveFilter && (
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
+                    {QUICK_SEARCH_CHIPS.slice(0, 4).map((keyword) => (
+                      <button
+                        key={`empty-${keyword}`}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategoryId(null);
+                          setSelectedRw(null);
+                          setSelectedRt(null);
+                          setOnlyOpen(false);
+                          setOnlyQris(false);
+                          setSearchInput(keyword);
+                        }}
+                        className="inline-flex min-h-10 items-center rounded-full border border-emerald-200 bg-surface px-3 py-1 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
+                      >
+                        Coba “{keyword}”
+                      </button>
                     ))}
                   </div>
-                </section>
-                <div className="h-2 bg-slate-100" aria-hidden="true" />
-              </>
-            )}
+                )}
 
-            {/* Pure Grab Clean List: Foto 116×116px, Tanpa Kotak Border, Garis Rambut Halus */}
-            <section aria-label="Daftar seluruh UMKM warga" className="px-4 pt-4">
-              <div className="mb-1 flex items-baseline justify-between gap-2">
-                <h2 className="text-base font-extrabold tracking-tight text-ink-primary">
-                  {hasActiveFilter
-                    ? 'Hasil Pencarian'
-                    : sortMode === 'popular'
-                      ? 'UMKM Paling Ramai'
-                      : 'Semua UMKM Warga'}
-                </h2>
-                <p className="shrink-0 text-xs font-semibold text-slate-500">
-                  {displayedBusinesses.length} UMKM
-                </p>
-              </div>
+                <div className="mt-5 space-y-3">
+                  {hasActiveFilter && (
+                    <Button
+                      variant="primary"
+                      fullWidth
+                      onClick={handleResetFilters}
+                      leftIcon={<RotateCcw className="h-5 w-5" aria-hidden="true" />}
+                    >
+                      Reset Semua Filter
+                    </Button>
+                  )}
 
-              {activeRwHint && (
-                <p className="mb-1 truncate text-xs font-medium text-emerald-800">
-                  Kawasan RW {selectedRw}: {activeRwHint}
-                </p>
+                  <Link
+                    to="/daftar"
+                    state={{ fromInternal: true }}
+                    className={[
+                      'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-base font-semibold transition-colors',
+                      hasActiveFilter
+                        ? 'border border-slate-300 bg-surface text-ink-primary hover:bg-slate-50'
+                        : 'bg-brand-600 text-white hover:bg-brand-700',
+                    ].join(' ')}
+                  >
+                    <Plus className="h-5 w-5" aria-hidden="true" />
+                    <span>Daftarkan Usaha Gratis</span>
+                  </Link>
+                </div>
+              </section>
+            </div>
+          ) : (
+            <>
+              {/* Strip Horizontal "Populer & Buka di Meruya Utara" */}
+              {popularCarousel.length > 0 && (
+                <>
+                  <section aria-label="UMKM populer di Meruya Utara" className="py-4">
+                    <div className="mb-3 flex items-baseline justify-between gap-2 px-4">
+                      <h2 className="text-base font-extrabold tracking-tight text-ink-primary">
+                        Populer &amp; Sedang Buka
+                      </h2>
+                      <span className="text-xs font-semibold text-brand-700">Geser →</span>
+                    </div>
+
+                    <div className="flex scroll-pl-4 snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-1 no-scrollbar">
+                      {popularCarousel.map((business) => (
+                        <BusinessCarouselCard
+                          key={`pop-${business.id}`}
+                          business={business}
+                          onWhatsAppClick={handleWhatsAppClick}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                  <div className="h-2 bg-slate-100" aria-hidden="true" />
+                </>
               )}
 
-              <div className="divide-y divide-slate-100">
-                {displayedBusinesses.map((business) => (
-                  <BusinessCard
-                    key={business.id}
-                    business={business}
-                    onWhatsAppClick={handleWhatsAppClick}
-                  />
+              {/* Daftar Lengkap UMKM Warga */}
+              <section aria-label="Daftar seluruh UMKM warga" className="px-4 pt-4">
+                <div className="mb-1 flex items-baseline justify-between gap-2">
+                  <h2 className="text-base font-extrabold tracking-tight text-ink-primary">
+                    {hasActiveFilter
+                      ? 'Hasil Pencarian'
+                      : sortMode === 'popular'
+                        ? 'UMKM Paling Ramai'
+                        : 'Semua UMKM Warga'}
+                  </h2>
+                  <p className="shrink-0 text-xs font-semibold text-slate-600">
+                    {displayedBusinesses.length} toko
+                  </p>
+                </div>
+
+                {activeRwHint && (
+                  <p className="mb-1 truncate text-xs font-medium text-emerald-800">
+                    Kawasan RW {selectedRw}: {activeRwHint}
+                  </p>
+                )}
+
+                <div className="divide-y divide-slate-100">
+                  {displayedBusinesses.map((business) => (
+                    <BusinessCard
+                      key={business.id}
+                      business={business}
+                      onWhatsAppClick={handleWhatsAppClick}
+                    />
+                  ))}
+                </div>
+              </section>
+            </>
+          )}
+
+          {/* Footer Ringkas Kelurahan & Akses Admin */}
+          <footer className="mt-4 border-t border-slate-100 px-4 pt-5 pb-3 text-center text-xs text-slate-600">
+            <p className="font-semibold text-ink-primary">
+              {KELURAHAN_PROFILE.appName} · {KELURAHAN_PROFILE.name}
+            </p>
+            <p className="mt-1">
+              {KELURAHAN_PROFILE.district}, {KELURAHAN_PROFILE.city} {KELURAHAN_PROFILE.postalCode} ·{' '}
+              <Link
+                to="/admin"
+                className="font-bold text-brand-700 underline-offset-2 hover:underline"
+              >
+                Panel Admin Pengmas
+              </Link>
+            </p>
+          </footer>
+        </main>
+      </div>
+
+      {/* Bottom Sheet Info Tarif Pengantaran & Ojek Warga */}
+      <BottomSheet
+        isOpen={isTariffInfoOpen}
+        onClose={() => setIsTariffInfoOpen(false)}
+        title="Opsi Jemput, Antar & Tarif Ojek"
+        description={`Standar layanan pemesanan UMKM Warga ${KELURAHAN_PROFILE.name}.`}
+        footer={
+          <Button variant="primary" fullWidth onClick={() => setIsTariffInfoOpen(false)}>
+            Mengerti
+          </Button>
+        }
+      >
+        <div className="space-y-4">
+          <div className="space-y-2.5">
+            <div className="rounded-2xl border border-emerald-200 bg-brand-50/70 p-3.5">
+              <p className="text-sm font-extrabold text-ink-primary">
+                1. Ambil Sendiri ke Toko — <span className="text-brand-700">Gratis (Rp 0)</span>
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                Pesan dari rumah agar tidak antre, lalu datang langsung ke warung/toko saat status
+                pesanan sudah siap diambil.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-surface p-3.5">
+              <p className="text-sm font-extrabold text-ink-primary">
+                2. Antar Ojek / Kurir Warga (Tarif Zona RW)
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                Tarif dihitung otomatis berdasarkan jarak RW pembeli dari RW toko:
+              </p>
+              <div className="mt-2.5 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-canvas">
+                {tariffs.map((tariff) => (
+                  <div
+                    key={tariff.id}
+                    className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-ink-primary">{tariff.zone_name}</p>
+                      <p className="text-slate-600">Estimasi ~{tariff.estimated_minutes} menit</p>
+                    </div>
+                    <span className="shrink-0 text-sm font-extrabold text-brand-700 tabular-nums">
+                      {formatRupiah(tariff.fee)}
+                    </span>
+                  </div>
                 ))}
               </div>
-            </section>
-          </>
-        )}
+            </div>
 
-        {/* Footer Ringkas Kelurahan */}
-        <footer className="mt-4 border-t border-slate-100 px-4 pt-5 pb-3 text-center text-xs text-slate-600">
-          <p className="font-semibold text-ink-primary">
-            {KELURAHAN_PROFILE.appName} · {KELURAHAN_PROFILE.name}
-          </p>
-          <p className="mt-1">
-            {KELURAHAN_PROFILE.district}, {KELURAHAN_PROFILE.city} {KELURAHAN_PROFILE.postalCode} ·{' '}
-            <Link
-              to="/admin/login"
-              className="font-bold text-brand-700 underline-offset-2 hover:underline"
-            >
-              Panel Pengurus
-            </Link>
-          </p>
-        </footer>
-      </main>
-      </div>
+            <div className="rounded-2xl border border-slate-200 bg-surface p-3.5">
+              <p className="text-sm font-extrabold text-ink-primary">
+                3. Kirim Ojek Sendiri (GoSend / Grab / Ojek Pribadi)
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                Pembeli memesan ojek/kurir sendiri untuk menjemput pesanan di toko (ongkir dibayar
+                langsung ke driver ojek Anda). Alamat toko tersedia 1-ketuk salin.
+              </p>
+            </div>
+          </div>
+        </div>
+      </BottomSheet>
 
       {/* Bottom Sheet Pemilih RW 01–11 & RT */}
       <FilterRTRWDrawer
@@ -551,15 +715,15 @@ export function HomePage() {
         onApply={handleApplyWilayah}
       />
 
-      {/* Smart Asisten Warga Chatbot Drawer */}
+      {/* Smart Asisten UMKM Warga Chatbot Drawer */}
       <WargaAssistantDrawer
         isOpen={isAssistantOpen}
         onClose={() => setIsAssistantOpen(false)}
         categories={categories}
       />
 
-      {/* Tombol Ringan "Ke Atas" di Sisi Kiri Bawah (Anti-Tabrakan dengan FAB Kanan & Footer) */}
-      {showBackToTop && !isWilayahOpen && !isAssistantOpen && (
+      {/* Tombol Ringan "Ke Atas" di Sisi Kiri Bawah */}
+      {showBackToTop && !isWilayahOpen && !isAssistantOpen && !isTariffInfoOpen && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md">
           <button
             type="button"
@@ -577,19 +741,20 @@ export function HomePage() {
         </div>
       )}
 
-      {/* Tombol Asisten Chat Mengambang Bulat (ikut turun halus saat footer sembunyi) */}
+      {/* Tombol Asisten Chat Mengambang */}
       <FloatingAssistantButton
         position="above-nav"
         isNavVisible={isFooterVisible}
         onClick={() => {
           setIsWilayahOpen(false);
+          setIsTariffInfoOpen(false);
           setIsAssistantOpen(true);
         }}
       />
 
-      {/* Footer Datar Auto-Hide saat Scroll ke Bawah, Muncul Lagi saat Tarik ke Atas */}
+      {/* Footer 4 Tab: Beranda · Pesanan · Daftar · Kelola */}
       <BottomNavBar
-        activeTab="umkm"
+        activeTab="beranda"
         isVisible={isFooterVisible}
         onSameTabClick={handleScrollHome}
       />

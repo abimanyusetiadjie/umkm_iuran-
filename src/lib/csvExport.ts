@@ -1,4 +1,5 @@
-import type { Business, BusinessStatus } from '../types/database';
+import type { Business, BusinessStatus, OrderRecord } from '../types/database';
+import { FULFILLMENT_LABELS, ORDER_STATUS_META, PAYMENT_METHOD_LABELS } from './commerce';
 import { getRwAreaHint, KELURAHAN_PROFILE, MERUYA_UTARA_RW_LIST } from './kelurahan';
 
 const STATUS_ID_LABELS: Record<BusinessStatus, string> = {
@@ -222,5 +223,52 @@ export function exportRwSummaryToCsv(businesses: Business[]): void {
   triggerCsvDownload(
     lines.join('\r\n'),
     `rekap-per-rw-meruya-utara-${getTodayStamp()}.csv`
+  );
+}
+
+/**
+ * Mengunduh rekap seluruh pesanan UMKM warga (beserta metode jemput/antar, tarif ongkir, & omzet) ke CSV.
+ */
+export function exportOrdersToCsv(orders: OrderRecord[], businessNameMap: Map<string, string>): void {
+  const headers = [
+    'Kode Pesanan',
+    'Tanggal',
+    'Nama UMKM',
+    'Nama Pembeli',
+    'No. WA Pembeli',
+    'Layanan Jemput/Antar',
+    'Zona Tarif',
+    'Subtotal (Rp)',
+    'Ongkir (Rp)',
+    'Total Bayar (Rp)',
+    'Metode Bayar',
+    'Status Pesanan',
+    'Daftar Item',
+  ];
+
+  const rows = orders.map((order) => [
+    order.order_code,
+    formatDateForCsv(order.created_at),
+    order.business?.name ?? businessNameMap.get(order.business_id) ?? '-',
+    order.customer_name,
+    formatPhoneForSpreadsheet(order.customer_whatsapp),
+    FULFILLMENT_LABELS[order.fulfillment_type].shortLabel,
+    order.delivery_zone_name ?? '-',
+    order.subtotal,
+    order.delivery_fee,
+    order.total_amount,
+    PAYMENT_METHOD_LABELS[order.payment_method],
+    ORDER_STATUS_META[order.status].label,
+    order.items.map((it) => `${it.item_name} x${it.quantity}`).join('; '),
+  ]);
+
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => row.map(escapeCsvCell).join(',')),
+  ];
+
+  triggerCsvDownload(
+    lines.join('\r\n'),
+    `rekap-pesanan-umkm-meruya-utara-${getTodayStamp()}.csv`
   );
 }

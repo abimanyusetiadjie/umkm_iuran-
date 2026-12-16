@@ -13,7 +13,7 @@ import { KELURAHAN_PROFILE } from '../lib/kelurahan';
 export function AdminLoginPage() {
   const navigate = useNavigate();
   const { user, loading, signIn } = useAuth();
-  usePageTitle('Login Pengurus & Bendahara');
+  usePageTitle('Login Admin Pengmas');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -94,10 +94,10 @@ export function AdminLoginPage() {
               <BrandLogo size="lg" variant="filled" />
             </div>
             <h1 className="mt-3.5 text-2xl font-bold tracking-tight text-ink-primary">
-              Login Pengurus &amp; Bendahara
+              Login Admin Pengmas
             </h1>
             <p className="mt-1 text-base text-ink-secondary">
-              Khusus pengurus RT/RW, Bendahara &amp; panitia {KELURAHAN_PROFILE.name}
+              Khusus panitia &amp; pengurus {KELURAHAN_PROFILE.appName} {KELURAHAN_PROFILE.name}
             </p>
           </div>
 

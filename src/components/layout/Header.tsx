@@ -17,7 +17,7 @@ export function Header({ hideRegisterButton = false }: HeaderProps) {
         <BrandLogo size="md" variant="filled" />
         <div className="min-w-0">
           <p className="truncate text-base font-extrabold tracking-tight text-ink-primary leading-tight">
-            {KELURAHAN_PROFILE.portalName}
+            {KELURAHAN_PROFILE.appName}
           </p>
           <p className="truncate text-xs font-medium text-ink-secondary leading-tight">
             {KELURAHAN_PROFILE.name} · {KELURAHAN_PROFILE.district}

@@ -39,7 +39,7 @@ function createWelcomeMessage(): ChatMessage {
   return {
     id: 'welcome-msg',
     sender: 'bot',
-    text: `Halo warga ${KELURAHAN_PROFILE.name}! Saya Asisten ${KELURAHAN_PROFILE.portalName}.\n\nSaya bisa bantu mencarikan jajanan, sembako, jasa servis di RW 01–11, info Transparansi Kas & Iuran RT, Kantor Kelurahan, atau cara mendaftarkan usaha Anda.`,
+    text: `Halo warga ${KELURAHAN_PROFILE.name}! Saya Asisten ${KELURAHAN_PROFILE.appName}.\n\nSaya bisa bantu cari UMKM buka di RW 01–11, info tarif antar/ojek warga, cara bayar QRIS toko, cara kelola buka/tutup toko, atau mendaftarkan usaha Anda.`,
     quickReplies: INITIAL_QUICK_REPLIES,
   };
 }
@@ -163,7 +163,7 @@ export function WargaAssistantDrawer({
                 id="assistant-drawer-title"
                 className="truncate text-base font-extrabold leading-tight"
               >
-                Asisten {KELURAHAN_PROFILE.portalName}
+                Asisten {KELURAHAN_PROFILE.appName}
               </h2>
               <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-emerald-100">
                 <span className="h-2 w-2 rounded-full bg-emerald-300" aria-hidden="true" />
@@ -333,8 +333,8 @@ export function WargaAssistantDrawer({
             value={input}
             disabled={isThinking}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Tanya: cari kuliner, info kas RT..."
-            aria-label="Ketik pertanyaan untuk Asisten Layanan Warga"
+            placeholder="Tanya: cari kuliner, tarif ojek, QRIS..."
+            aria-label="Ketik pertanyaan untuk Asisten UMKM Warga"
             className="h-12 min-w-0 flex-1 rounded-xl border border-slate-300 bg-canvas px-3.5 text-base text-ink-primary placeholder:text-slate-500 transition-colors focus:border-brand-600 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:opacity-60"
           />
           <button

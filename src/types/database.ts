@@ -28,6 +28,14 @@ export interface Business {
   wa_clicks: number;
   created_at: string;
   updated_at: string;
+  // Kolom Commerce UMKM (optional di type agar tetap aman bila SQL migrasi belum dijalankan)
+  is_open?: boolean;
+  qris_image_url?: string | null;
+  qris_image_path?: string | null;
+  supports_pickup?: boolean;
+  supports_local_delivery?: boolean;
+  supports_customer_courier?: boolean;
+  estimated_prep_minutes?: number;
   categories?: Pick<Category, 'id' | 'name' | 'slug' | 'icon'>;
 }
 
@@ -47,94 +55,122 @@ export interface NewBusinessPayload {
   image_path: string;
   status: 'pending';
   wa_clicks: 0;
+  is_open?: boolean;
+  qris_image_url?: string | null;
+  qris_image_path?: string | null;
+  supports_pickup?: boolean;
+  supports_local_delivery?: boolean;
+  supports_customer_courier?: boolean;
+  estimated_prep_minutes?: number;
 }
 
-export type CashTransactionType = 'income' | 'expense';
-
-export type CashTransactionCategory =
-  | 'iuran_warga'
-  | 'donasi_sumbangan'
-  | 'kebersihan_sampah'
-  | 'keamanan_ronda'
-  | 'operasional_rt'
-  | 'sosial_kegiatan'
-  | 'perbaikan_fasilitas'
-  | 'lainnya';
-
-export interface RtHousehold {
+export interface BusinessItem {
   id: string;
-  rw: string;
-  rt: string;
-  house_number: string;
-  resident_label: string;
-  monthly_dues_amount: number;
-  access_code: string;
-  whatsapp_number: string | null;
-  is_active: boolean;
+  business_id: string;
+  name: string;
+  description: string | null;
+  price: number;
+  unit_label: string;
+  image_url: string | null;
+  image_path: string | null;
+  is_available: boolean;
+  sort_order: number;
   created_at: string;
   updated_at: string;
 }
 
-export interface RtDuesParticipation {
-  total_households: number;
-  paid_households: number;
-  total_dues_collected: number;
-}
+export type FulfillmentType = 'pickup' | 'local_delivery' | 'customer_courier';
+export type OrderPaymentMethod = 'cash' | 'qris';
+export type OrderPaymentStatus = 'unpaid' | 'pending_verification' | 'paid';
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'preparing'
+  | 'ready_or_delivering'
+  | 'completed'
+  | 'cancelled';
 
-export interface PrivateHouseholdPaymentRecord {
-  period_month: string;
-  amount: number;
-  paid_at: string;
-  note: string | null;
-}
-
-export interface PrivateHouseholdDuesResult {
-  house_number: string;
-  resident_label: string;
-  monthly_dues_amount: number;
-  payments: PrivateHouseholdPaymentRecord[];
-}
-
-export interface RtPaymentSettings {
+export interface DeliveryTariff {
   id: string;
+  zone_code: string;
+  zone_name: string;
+  description: string;
+  min_rw_diff: number;
+  max_rw_diff: number;
+  fee: number;
+  estimated_minutes: number;
+  is_active: boolean;
+  updated_at?: string;
+}
+
+export interface OrderItem {
+  id: string;
+  order_id?: string;
+  business_item_id: string | null;
+  item_name: string;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+}
+
+export interface OrderBusinessSummary {
+  id: string;
+  slug: string;
+  name: string;
+  owner_name: string;
   rw: string;
   rt: string;
-  treasurer_name: string;
-  treasurer_whatsapp: string;
-  bank_name: string | null;
-  account_number: string | null;
-  account_holder: string | null;
+  address_landmark: string;
+  whatsapp_number: string;
+  qris_image_url: string | null;
+  estimated_prep_minutes: number;
+  is_open: boolean;
+}
+
+export interface OrderRecord {
+  id: string;
+  order_code: string;
+  business_id: string;
+  customer_name: string;
+  customer_whatsapp: string;
+  fulfillment_type: FulfillmentType;
+  delivery_rw: string | null;
+  delivery_rt: string | null;
+  delivery_address: string | null;
+  courier_note: string | null;
+  delivery_zone_name: string | null;
+  delivery_fee: number;
+  subtotal: number;
+  total_amount: number;
+  payment_method: OrderPaymentMethod;
+  payment_status: OrderPaymentStatus;
+  payment_proof_url: string | null;
+  payment_proof_path?: string | null;
+  status: OrderStatus;
+  customer_note: string | null;
+  created_at: string;
+  updated_at: string;
+  business?: OrderBusinessSummary;
+  items: OrderItem[];
+}
+
+export interface MerchantSessionProfile {
+  id: string;
+  slug: string;
+  name: string;
+  owner_name: string;
+  rw: string;
+  rt: string;
+  address_landmark: string;
+  whatsapp_number: string;
+  open_hours: string | null;
+  image_url: string;
+  status: BusinessStatus;
+  is_open: boolean;
   qris_image_url: string | null;
   qris_image_path: string | null;
-  default_dues_note: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface RtDuesPayment {
-  id: string;
-  household_id: string;
-  rw: string;
-  rt: string;
-  period_month: string;
-  amount: number;
-  paid_at: string;
-  note: string | null;
-  created_at: string;
-}
-
-export interface RtCashTransaction {
-  id: string;
-  rw: string;
-  rt: string;
-  type: CashTransactionType;
-  category: CashTransactionCategory;
-  title: string;
-  amount: number;
-  transaction_date: string;
-  note: string | null;
-  receipt_url: string | null;
-  receipt_path: string | null;
-  dues_payment_id: string | null;
-  created_at: string;
+  supports_pickup: boolean;
+  supports_local_delivery: boolean;
+  supports_customer_courier: boolean;
+  estimated_prep_minutes: number;
 }

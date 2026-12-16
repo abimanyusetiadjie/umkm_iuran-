@@ -8,6 +8,8 @@ import {
   MapPin,
   Pencil,
   Phone,
+  Power,
+  QrCode,
   Store,
   Tag,
   Trash2,
@@ -19,7 +21,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
 
-export type ModerationAction = 'approve' | 'reject' | 'delete';
+export type ModerationAction = 'approve' | 'reject' | 'delete' | 'toggle_open';
 
 export interface ModerationCardProps {
   business: Business;
@@ -27,6 +29,7 @@ export interface ModerationCardProps {
   onApprove: (business: Business) => void;
   onEdit: (business: Business) => void;
   onReject: (business: Business) => void;
+  onToggleOpen: (business: Business) => void;
   onDelete: (business: Business) => Promise<void>;
 }
 
@@ -56,12 +59,14 @@ export function ModerationCard({
   onApprove,
   onEdit,
   onReject,
+  onToggleOpen,
   onDelete,
 }: ModerationCardProps) {
   const [imageError, setImageError] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const isBusy = activeAction !== null;
+  const isStoreOpen = business.is_open !== false;
   const categoryName = business.categories?.name ?? 'UMKM Warga';
 
   const handleConfirmDelete = async () => {
@@ -92,6 +97,21 @@ export function ModerationCard({
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant={business.status}>{STATUS_LABELS[business.status]}</Badge>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                  isStoreOpen
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                {isStoreOpen ? 'BUKA' : 'TUTUP'}
+              </span>
+              {business.qris_image_url && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-800">
+                  <QrCode className="h-3 w-3" aria-hidden="true" />
+                  <span>QRIS</span>
+                </span>
+              )}
               <Badge variant="category">{categoryName}</Badge>
               <Badge variant="location">
                 RT {business.rt} / RW {business.rw}
@@ -154,7 +174,7 @@ export function ModerationCard({
         </div>
 
         {business.status === 'approved' && (
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link
               to={`/usaha/${business.slug}`}
               target="_blank"
@@ -162,8 +182,28 @@ export function ModerationCard({
               className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-50 px-3.5 py-2 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-100"
             >
               <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Lihat Halaman Publik &amp; QR Code</span>
+              <span>Lihat Halaman Toko</span>
             </Link>
+
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => onToggleOpen(business)}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-bold transition-colors cursor-pointer ${
+                isStoreOpen
+                  ? 'border-slate-300 bg-surface text-ink-primary hover:bg-slate-50'
+                  : 'border-emerald-300 bg-emerald-50 text-brand-700 hover:bg-emerald-100'
+              }`}
+            >
+              <Power className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {activeAction === 'toggle_open'
+                  ? 'Menyimpan...'
+                  : isStoreOpen
+                    ? 'Tutup Toko'
+                    : 'Buka Toko'}
+              </span>
+            </button>
           </div>
         )}
 

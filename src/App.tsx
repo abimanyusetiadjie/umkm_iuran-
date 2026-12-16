@@ -6,20 +6,19 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { OfflineBanner } from './components/ui/OfflineBanner';
 import { Skeleton } from './components/ui/Skeleton';
 import { useAuth } from './hooks/useAuth';
-import { PortalHomePage } from './pages/PortalHomePage';
-
-const HomePage = lazy(() =>
-  import('./pages/HomePage').then((mod) => ({ default: mod.HomePage }))
-);
+import { HomePage } from './pages/HomePage';
 
 const BusinessDetailPage = lazy(() =>
   import('./pages/BusinessDetailPage').then((mod) => ({ default: mod.BusinessDetailPage }))
 );
-const KasTransparencyPage = lazy(() =>
-  import('./pages/KasTransparencyPage').then((mod) => ({ default: mod.KasTransparencyPage }))
+const OrderTrackingPage = lazy(() =>
+  import('./pages/OrderTrackingPage').then((mod) => ({ default: mod.OrderTrackingPage }))
 );
 const RegisterBusinessPage = lazy(() =>
   import('./pages/RegisterBusinessPage').then((mod) => ({ default: mod.RegisterBusinessPage }))
+);
+const MerchantDashboardPage = lazy(() =>
+  import('./pages/MerchantDashboardPage').then((mod) => ({ default: mod.MerchantDashboardPage }))
 );
 const AdminLoginPage = lazy(() =>
   import('./pages/AdminLoginPage').then((mod) => ({ default: mod.AdminLoginPage }))
@@ -86,66 +85,75 @@ export function App() {
         <OfflineBanner />
         <Toaster position="top-center" richColors />
         <Routes>
-        <Route path="/" element={<PortalHomePage />} />
-        <Route
-          path="/umkm"
-          element={
-            <Suspense fallback={<RouteLoadingFallback />}>
-              <HomePage />
-            </Suspense>
-          }
-        />
-        <Route path="/pasar" element={<Navigate to="/umkm" replace />} />
-        <Route
-          path="/kas"
-          element={
-            <Suspense fallback={<RouteLoadingFallback />}>
-              <KasTransparencyPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/usaha/:slug"
-          element={
-            <Suspense fallback={<RouteLoadingFallback />}>
-              <BusinessDetailPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/daftar"
-          element={
-            <Suspense fallback={<RouteLoadingFallback />}>
-              <RegisterBusinessPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/admin/login"
-          element={
-            <Suspense fallback={<RouteLoadingFallback />}>
-              <AdminLoginPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute>
-              <Suspense fallback={<RouteLoadingFallback maxWidth="3xl" />}>
-                <AdminDashboardPage />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/umkm" element={<Navigate to="/" replace />} />
+          <Route path="/pasar" element={<Navigate to="/" replace />} />
+          <Route
+            path="/usaha/:slug"
+            element={
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <BusinessDetailPage />
               </Suspense>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="*"
-          element={
-            <Suspense fallback={<RouteLoadingFallback />}>
-              <NotFoundPage />
-            </Suspense>
-          }
-        />
+            }
+          />
+          <Route
+            path="/pesanan"
+            element={
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <OrderTrackingPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/pesanan/:code"
+            element={
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <OrderTrackingPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/daftar"
+            element={
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <RegisterBusinessPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/toko"
+            element={
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <MerchantDashboardPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/admin/login"
+            element={
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <AdminLoginPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<RouteLoadingFallback maxWidth="3xl" />}>
+                  <AdminDashboardPage />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="*"
+            element={
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <NotFoundPage />
+              </Suspense>
+            }
+          />
         </Routes>
       </BrowserRouter>
     </ErrorBoundary>

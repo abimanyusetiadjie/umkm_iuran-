@@ -6,7 +6,7 @@ import { KELURAHAN_PROFILE } from '../lib/kelurahan';
  */
 export function usePageTitle(pageTitle?: string): void {
   useEffect(() => {
-    const baseTitle = `${KELURAHAN_PROFILE.portalName} — ${KELURAHAN_PROFILE.name}`;
+    const baseTitle = `${KELURAHAN_PROFILE.appName} — ${KELURAHAN_PROFILE.name}`;
     document.title = pageTitle ? `${pageTitle} · ${KELURAHAN_PROFILE.name}` : baseTitle;
   }, [pageTitle]);
 }

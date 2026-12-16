@@ -10,7 +10,6 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 export const UMKM_IMAGES_BUCKET = 'umkm-images';
-export const RT_RECEIPTS_BUCKET = 'rt-receipts';
 
 export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {

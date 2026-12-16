@@ -1,7 +1,7 @@
 {
-  "name": "Layanan Warga — Meruya Utara",
-  "short_name": "Layanan Warga",
-  "description": "Layanan Warga Kelurahan Meruya Utara, Kembangan, Jakarta Barat — UMKM Warga serta Transparansi Kas & Iuran RT.",
+  "name": "UMKM Warga — Meruya Utara",
+  "short_name": "UMKM Warga",
+  "description": "Platform UMKM Warga Kelurahan Meruya Utara, Kembangan, Jakarta Barat — Pesan produk & jasa tetangga dengan pilihan Jemput, Antar Ojek Warga, dan QRIS asli.",
   "lang": "id",
   "start_url": "/",
   "scope": "/",

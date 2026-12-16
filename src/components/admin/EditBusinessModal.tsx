@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { AlertCircle, Camera, CheckCircle2, ChevronDown, Loader2, Save, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Camera,
+  CheckCircle2,
+  ChevronDown,
+  KeyRound,
+  Loader2,
+  QrCode,
+  Save,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import {
   compressBusinessImage,
@@ -21,7 +31,14 @@ export interface EditBusinessFields {
   price_range: string | null;
   open_hours: string | null;
   description: string;
+  is_open: boolean;
+  supports_pickup: boolean;
+  supports_local_delivery: boolean;
+  supports_customer_courier: boolean;
+  estimated_prep_minutes: number;
   newImage?: CompressedImageResult | null;
+  newQris?: CompressedImageResult | null;
+  newMerchantPin?: string | null;
 }
 
 export interface EditBusinessModalProps {
@@ -43,6 +60,12 @@ interface EditFormState {
   priceRange: string;
   openHours: string;
   description: string;
+  isOpen: boolean;
+  supportsPickup: boolean;
+  supportsLocalDelivery: boolean;
+  supportsCustomerCourier: boolean;
+  estimatedPrepMinutes: string;
+  newMerchantPin: string;
 }
 
 type EditFormErrors = Partial<Record<keyof EditFormState, string>>;
@@ -59,6 +82,12 @@ function toFormState(business: Business): EditFormState {
     priceRange: business.price_range ?? '',
     openHours: business.open_hours ?? '',
     description: business.description,
+    isOpen: business.is_open !== false,
+    supportsPickup: business.supports_pickup !== false,
+    supportsLocalDelivery: business.supports_local_delivery !== false,
+    supportsCustomerCourier: business.supports_customer_courier !== false,
+    estimatedPrepMinutes: String(business.estimated_prep_minutes ?? 15),
+    newMerchantPin: '',
   };
 }
 
@@ -109,6 +138,10 @@ function validateEditForm(state: EditFormState): EditFormErrors {
     errors.description = 'Deskripsi wajib 5–350 karakter.';
   }
 
+  if (state.newMerchantPin.trim().length > 0 && !/^\d{6}$/.test(state.newMerchantPin.trim())) {
+    errors.newMerchantPin = 'PIN baru wajib tepat 6 angka (atau kosongkan jika tidak diubah).';
+  }
+
   return errors;
 }
 
@@ -133,6 +166,12 @@ export function EditBusinessModal({
           priceRange: '',
           openHours: '',
           description: '',
+          isOpen: true,
+          supportsPickup: true,
+          supportsLocalDelivery: true,
+          supportsCustomerCourier: true,
+          estimatedPrepMinutes: '15',
+          newMerchantPin: '',
         }
   );
   const [errors, setErrors] = useState<EditFormErrors>({});
@@ -141,16 +180,27 @@ export function EditBusinessModal({
     business?.image_url ?? null
   );
   const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
+  const [newQris, setNewQris] = useState<CompressedImageResult | null>(null);
+  const [qrisPreviewUrl, setQrisPreviewUrl] = useState<string | null>(
+    business?.qris_image_url ?? null
+  );
+  const [isCompressingQris, setIsCompressingQris] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const qrisInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (business) {
       setForm(toFormState(business));
       setErrors({});
       setNewImage(null);
+      setNewQris(null);
       setPhotoPreviewUrl((prev) => {
         if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
         return business.image_url || null;
+      });
+      setQrisPreviewUrl((prev) => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return business.qris_image_url || null;
       });
     }
   }, [business]);
@@ -160,8 +210,11 @@ export function EditBusinessModal({
       if (photoPreviewUrl && photoPreviewUrl.startsWith('blob:')) {
         URL.revokeObjectURL(photoPreviewUrl);
       }
+      if (qrisPreviewUrl && qrisPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(qrisPreviewUrl);
+      }
     };
-  }, [photoPreviewUrl]);
+  }, [photoPreviewUrl, qrisPreviewUrl]);
 
   useEffect(() => {
     if (!business) return;
@@ -231,15 +284,42 @@ export function EditBusinessModal({
     }
   };
 
+  const handleQrisChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = event.target.files?.[0];
+    event.target.value = '';
+    if (!selected) return;
+
+    setIsCompressingQris(true);
+    try {
+      const result = await compressBusinessImage(selected);
+      if (result.file.size > 524288) {
+        throw new Error('Ukuran gambar QRIS melebihi 512 KB.');
+      }
+      const nextUrl = URL.createObjectURL(result.file);
+      setQrisPreviewUrl((prev) => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return nextUrl;
+      });
+      setNewQris(result);
+      toast.success(`QRIS baru siap (${result.compressedSizeKB} KB)`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal memproses gambar QRIS.');
+    } finally {
+      setIsCompressingQris(false);
+    }
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isSaving || isCompressingPhoto) return;
+    if (isSaving || isCompressingPhoto || isCompressingQris) return;
 
     const validationErrors = validateEditForm(form);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
+
+    const prepMin = Math.max(5, Math.min(180, Number.parseInt(form.estimatedPrepMinutes, 10) || 15));
 
     await onSave(business.id, {
       name: form.name.trim(),
@@ -252,7 +332,15 @@ export function EditBusinessModal({
       price_range: form.priceRange.trim() || null,
       open_hours: form.openHours.trim() || null,
       description: form.description.trim(),
+      is_open: form.isOpen,
+      supports_pickup:
+        form.supportsPickup || (!form.supportsLocalDelivery && !form.supportsCustomerCourier),
+      supports_local_delivery: form.supportsLocalDelivery,
+      supports_customer_courier: form.supportsCustomerCourier,
+      estimated_prep_minutes: prepMin,
       newImage,
+      newQris,
+      newMerchantPin: form.newMerchantPin.trim() || null,
     });
   };
 
@@ -618,6 +706,116 @@ export function EditBusinessModal({
               <p className="text-sm font-medium text-red-600">{errors.description}</p>
             )}
           </div>
+
+          {/* Status Buka/Tutup & Layanan Jemput/Antar */}
+          <div className="space-y-2 rounded-2xl border border-slate-200 bg-canvas p-3.5">
+            <p className="text-sm font-extrabold text-ink-primary">
+              Status Toko &amp; Layanan Jemput/Antar
+            </p>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-bold text-brand-700">
+              <input
+                type="checkbox"
+                checked={form.isOpen}
+                onChange={(e) => updateField('isOpen', e.target.checked)}
+                className="h-5 w-5 accent-brand-600"
+              />
+              <span>Toko Sedang BUKA (menerima pesanan)</span>
+            </label>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={form.supportsPickup}
+                onChange={(e) => updateField('supportsPickup', e.target.checked)}
+                className="h-5 w-5 accent-brand-600"
+              />
+              <span>Bisa Ambil Sendiri ke Toko</span>
+            </label>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={form.supportsLocalDelivery}
+                onChange={(e) => updateField('supportsLocalDelivery', e.target.checked)}
+                className="h-5 w-5 accent-brand-600"
+              />
+              <span>Bisa Antar Ojek / Kurir Warga</span>
+            </label>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={form.supportsCustomerCourier}
+                onChange={(e) => updateField('supportsCustomerCourier', e.target.checked)}
+                className="h-5 w-5 accent-brand-600"
+              />
+              <span>Terima Kirim Ojek Sendiri (GoSend/Grab)</span>
+            </label>
+          </div>
+
+          {/* Unggah / Ganti QRIS Pembayaran Asli */}
+          <div className="space-y-2 rounded-2xl border border-blue-200 bg-blue-50/40 p-3.5">
+            <p className="flex items-center gap-1.5 text-sm font-extrabold text-ink-primary">
+              <QrCode className="h-4 w-4 text-blue-700" aria-hidden="true" />
+              <span>QRIS Pembayaran Asli Toko</span>
+            </p>
+            <input
+              ref={qrisInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => void handleQrisChange(e)}
+              className="sr-only"
+            />
+            <div className="flex items-center gap-3">
+              {qrisPreviewUrl && (
+                <img
+                  src={qrisPreviewUrl}
+                  alt="Pratinjau QRIS"
+                  className="h-16 w-16 shrink-0 rounded-xl border border-blue-200 bg-white object-contain p-1"
+                />
+              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={isSaving || isCompressingQris}
+                isLoading={isCompressingQris}
+                onClick={() => qrisInputRef.current?.click()}
+                leftIcon={
+                  isCompressingQris ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <QrCode className="h-4 w-4 text-blue-700" />
+                  )
+                }
+              >
+                {qrisPreviewUrl ? 'Ganti Gambar QRIS' : 'Unggah QRIS Asli'}
+              </Button>
+            </div>
+          </div>
+
+          {/* Reset PIN Kelola Toko (Opsional) */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="edit-merchant-pin"
+              className="flex items-center gap-1.5 text-sm font-bold text-ink-primary"
+            >
+              <KeyRound className="h-4 w-4 text-brand-600" aria-hidden="true" />
+              <span>Atur / Reset PIN Kelola Toko (6 Angka — Opsional)</span>
+            </label>
+            <input
+              id="edit-merchant-pin"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              disabled={isSaving}
+              value={form.newMerchantPin}
+              onChange={(e) =>
+                updateField('newMerchantPin', e.target.value.replace(/\D/g, '').slice(0, 6))
+              }
+              placeholder="Kosongkan jika tidak ingin mengubah PIN"
+              className={`${inputBaseClass} ${errors.newMerchantPin ? 'border-red-500' : 'border-slate-300'}`}
+            />
+            {errors.newMerchantPin && (
+              <p className="text-sm font-medium text-red-600">{errors.newMerchantPin}</p>
+            )}
+          </div>
         </form>
 
         <div className="grid grid-cols-2 gap-3 border-t border-border-subtle bg-surface px-5 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -630,7 +828,7 @@ export function EditBusinessModal({
             variant="primary"
             fullWidth
             isLoading={isSaving}
-            disabled={isSaving || isCompressingPhoto}
+            disabled={isSaving || isCompressingPhoto || isCompressingQris}
             leftIcon={<Save className="h-5 w-5" aria-hidden="true" />}
           >
             {isSaving ? 'Menyimpan...' : 'Simpan'}

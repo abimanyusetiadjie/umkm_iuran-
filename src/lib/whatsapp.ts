@@ -1,12 +1,9 @@
+import type { FulfillmentType, OrderPaymentMethod } from '../types/database';
+
 export const WHATSAPP_REGEX = /^62[0-9]{8,13}$/;
 
 /**
  * Menormalisasi berbagai format nomor WhatsApp warga Indonesia menjadi format internasional `628...`.
- * Contoh:
- * - `0812-3456-7890` -> `6281234567890`
- * - `812 3456 7890` -> `6281234567890`
- * - `+62 812-3456-7890` -> `6281234567890`
- * - `+62 0812-3456-7890` -> `6281234567890`
  */
 export function normalizeWhatsAppNumber(rawInput: string): string {
   const cleaned = rawInput.trim().replace(/[\s\-()+.]/g, '');
@@ -35,16 +32,13 @@ export function normalizeWhatsAppNumber(rawInput: string): string {
   return cleaned;
 }
 
-/**
- * Memvalidasi apakah nomor WhatsApp (setelah dinormalisasi) sesuai constraint database `/^62[0-9]{8,13}$/`.
- */
 export function isValidWhatsAppNumber(input: string): boolean {
   const normalized = normalizeWhatsAppNumber(input);
   return WHATSAPP_REGEX.test(normalized);
 }
 
 /**
- * Membangun URL `https://wa.me/...` lengkap dengan pesan pembuka Bahasa Indonesia yang sopan.
+ * Membangun URL `https://wa.me/...` untuk tanya/chat umum ke pemilik UMKM.
  */
 export function buildWhatsAppUrl(
   phone: string,
@@ -59,82 +53,88 @@ export function buildWhatsAppUrl(
     ? `UMKM Warga ${resolvedKelurahan}`
     : 'UMKM Warga';
 
-  const message = `Halo Bapak/Ibu pemilik ${cleanBusinessName}, saya melihat usaha Anda di direktori ${directoryLabel}. Apakah produk/jasa ini sedang tersedia? Terima kasih.`;
+  const message = `Halo Bapak/Ibu pemilik ${cleanBusinessName}, saya melihat toko Anda di ${directoryLabel}. Apakah produk/jasa ini sedang tersedia? Terima kasih.`;
 
   return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
 }
 
 /**
- * Membangun tautan WhatsApp pengingat iuran RT secara pribadi (japri), sopan, dan empatik
- * untuk digunakan Bendahara RT dari Panel Admin.
+ * Membangun URL WhatsApp berisi rincian pesanan lengkap (kode pesanan, daftar menu, metode jemput/antar,
+ * tarif, metode pembayaran, dan tautan pelacakan) untuk dikirim ke pemilik UMKM.
  */
-export function buildPoliteDuesReminderUrl(params: {
+export function buildOrderWhatsAppUrl(params: {
   phone: string;
-  residentLabel: string;
-  houseNumber: string;
-  rt: string;
-  rw: string;
-  periodLabel: string;
-  amountFormatted: string;
-  kelurahanName?: string;
+  businessName: string;
+  orderCode: string;
+  customerName: string;
+  items: Array<{ item_name: string; quantity: number; line_total: number }>;
+  fulfillmentType: FulfillmentType;
+  deliveryRw?: string | null;
+  deliveryRt?: string | null;
+  deliveryAddress?: string | null;
+  courierNote?: string | null;
+  deliveryFeeFormatted: string;
+  totalFormatted: string;
+  paymentMethod: OrderPaymentMethod;
+  hasPaymentProof?: boolean;
+  customerNote?: string | null;
+  trackingUrl: string;
 }): string {
   const normalized = normalizeWhatsAppNumber(params.phone);
-  const kelurahan = (
-    params.kelurahanName ??
-    import.meta.env.VITE_KELURAHAN_NAME ??
-    'Kelurahan Meruya Utara'
-  ).trim();
+  const fulfillmentLabel =
+    params.fulfillmentType === 'pickup'
+      ? 'Ambil Sendiri ke Toko (Gratis)'
+      : params.fulfillmentType === 'local_delivery'
+        ? `Antar Ojek / Kurir Warga (${params.deliveryFeeFormatted})`
+        : 'Kirim Ojek Sendiri / GoSend / Grab (Jemput di Toko)';
 
-  const message =
-    `Assalamu'alaikum / Selamat pagi Bapak/Ibu ${params.residentLabel.trim()} (${params.houseNumber.trim()}).\n\n` +
-    `Izin mengingatkan dengan hormat terkait iuran kebersihan, keamanan & kas RT ${params.rt} / RW ${params.rw} (${kelurahan}) periode ${params.periodLabel} sebesar ${params.amountFormatted}.\n\n` +
-    'Apabila Bapak/Ibu sudah melakukan pembayaran atau sedang ada kendala, mohon berkenan mengabari kami. Terima kasih banyak atas kerja sama dan pengertiannya.';
+  const itemsLines = params.items
+    .map(
+      (item, idx) =>
+        `${idx + 1}. ${item.item_name} × ${item.quantity} (Rp ${new Intl.NumberFormat('id-ID').format(item.line_total)})`
+    )
+    .join('\n');
 
-  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
-}
+  const lines: string[] = [
+    `Halo *${params.businessName.trim()}*, ada pesanan baru dari *UMKM Warga Meruya Utara*:`,
+    '',
+    `Kode Pesanan: *${params.orderCode}*`,
+    `Pemesan: *${params.customerName.trim()}*`,
+    '',
+    '*Daftar Pesanan:*',
+    itemsLines,
+    '',
+    `Layanan: *${fulfillmentLabel}*`,
+  ];
 
-/**
- * Membangun tautan WhatsApp untuk warga yang ingin mengonfirmasi pembayaran iuran
- * (misalnya mengirimkan bukti transfer / QRIS) langsung ke Bendahara RT.
- */
-export function buildPaymentConfirmationUrl(params: {
-  treasurerPhone: string;
-  treasurerName: string;
-  houseNumber: string;
-  residentLabel: string;
-  rt: string;
-  rw: string;
-  periodLabel: string;
-  amountFormatted: string;
-}): string {
-  const normalized = normalizeWhatsAppNumber(params.treasurerPhone);
-  const message =
-    `Assalamu'alaikum / Selamat pagi ${params.treasurerName.trim()}.\n\n` +
-    `Saya dari rumah *${params.houseNumber.trim()} (${params.residentLabel.trim()})*, RT ${params.rt} / RW ${params.rw}, ingin mengonfirmasi pembayaran iuran bulan *${params.periodLabel}* sebesar *${params.amountFormatted}*.\n\n` +
-    'Berikut saya lampirkan bukti pembayarannya. Mohon berkenan dicatat sebagai lunas. Terima kasih.';
+  if (params.fulfillmentType === 'local_delivery' && params.deliveryAddress) {
+    const rtrw =
+      params.deliveryRt && params.deliveryRw
+        ? `RT ${params.deliveryRt} / RW ${params.deliveryRw}, `
+        : params.deliveryRw
+          ? `RW ${params.deliveryRw}, `
+          : '';
+    lines.push(`Alamat Antar: ${rtrw}${params.deliveryAddress}`);
+  }
 
-  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
-}
+  if (params.courierNote?.trim()) {
+    lines.push(`Info Ojek / Patokan: ${params.courierNote.trim()}`);
+  }
 
-/**
- * Membangun tautan WhatsApp bagi warga senior yang lupa 4 digit Kode Rumah
- * agar dapat menanyakannya langsung kepada Bendahara RT secara sopan.
- */
-export function buildForgotAccessCodeUrl(params: {
-  treasurerPhone: string;
-  treasurerName: string;
-  rt: string;
-  rw: string;
-  houseNumberHint?: string;
-}): string {
-  const normalized = normalizeWhatsAppNumber(params.treasurerPhone);
-  const houseText = params.houseNumberHint?.trim()
-    ? ` (rumah ${params.houseNumberHint.trim()})`
-    : '';
-  const message =
-    `Assalamu'alaikum / Selamat pagi ${params.treasurerName.trim()}.\n\n` +
-    `Saya warga RT ${params.rt} / RW ${params.rw}${houseText} ingin menanyakan kembali Kode Rumah 4 angka saya untuk mengecek status iuran di Layanan Warga.\n\n` +
-    'Terima kasih banyak atas bantuannya.';
+  lines.push(
+    `Pembayaran: *${params.paymentMethod === 'qris' ? 'QRIS Toko' : 'Tunai / COD'}*${
+      params.paymentMethod === 'qris' && params.hasPaymentProof ? ' (Bukti bayar terlampir)' : ''
+    }`
+  );
+  lines.push(`*Total Bayar: ${params.totalFormatted}*`);
 
-  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
+  if (params.customerNote?.trim()) {
+    lines.push(`Catatan: ${params.customerNote.trim()}`);
+  }
+
+  lines.push('');
+  lines.push(`Lacak pesanan: ${params.trackingUrl}`);
+  lines.push('Mohon dikonfirmasi ya, terima kasih!');
+
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(lines.join('\n'))}`;
 }

@@ -206,9 +206,9 @@ function extractSearchKeywords(lower: string): string {
 
 export const INITIAL_QUICK_REPLIES = [
   'Cari kuliner & jajanan',
-  'Cari servis AC & jasa',
-  'Info Kas & Iuran RT',
-  'Usaha di RW 04',
+  'Tarif antar & ojek warga',
+  'Cara pesan & bayar QRIS',
+  'Kelola buka/tutup toko',
   'Cara daftar usaha',
 ];
 
@@ -230,35 +230,43 @@ export async function getAssistantReply(
     };
   }
 
-  // 0. Intent: Cek Transparansi Kas & Iuran RT/RW
+  // 0. Intent: Tarif Antar, Ojek, Jemput Sendiri & Cara Pesan / QRIS
   if (
-    /\b(kas rt|iuran|saldo kas|uang kas|bendahara|struk|tunggakan|lunas|transparansi kas|bayar sampah|iuran keamanan)\b/.test(
+    /\b(tarif|ongkir|ojek|antar|jemput|kirim ojek|gosend|grab|qris|cara pesan|beli|checkout|lacak)\b/.test(
       lower
     )
   ) {
-    const rw = extractRw(lower);
-    const rt = extractRt(lower);
-    const targetParams = new URLSearchParams();
-    if (rw) targetParams.set('rw', rw);
-    if (rt) targetParams.set('rt', rt);
-    const kasUrl = targetParams.toString() ? `/kas?${targetParams.toString()}` : '/kas';
-    const areaText =
-      rw && rt
-        ? `RT ${rt} / RW ${rw}`
-        : rw
-          ? `RW ${rw}`
-          : KELURAHAN_PROFILE.name;
-
     return {
       text:
-        `Halaman Kas RT menerapkan prinsip Transparansi Bermartabat di ${areaText}:\n\n` +
-        '• Saldo kas & seluruh pengeluaran beserta foto struk belanja terbuka 100%.\n' +
-        '• Demi menjaga privasi & kerukunan tetangga, daftar penunggak tidak dipajang ke publik — warga dapat mengecek status rumahnya sendiri secara privat menggunakan Nomor Rumah + 4 digit Kode Akses.',
+        'Alur pemesanan di UMKM Warga Meruya Utara sangat praktis:\n\n' +
+        '1. Pilih toko yang berstatus *BUKA*, tambahkan menu/produk ke keranjang.\n' +
+        '2. Pilih metode pengambilan/pengantaran:\n' +
+        '   • *Ambil Sendiri ke Toko* — Gratis (Rp 0).\n' +
+        '   • *Antar Ojek Warga* — Tarif otomatis per zona RW (Satu RW Rp 3.000 · RW Tetangga Rp 5.000 · Lintas RW Rp 8.000).\n' +
+        '   • *Kirim Ojek Sendiri (GoSend/Grab/Ojek)* — Anda kirim driver ke toko.\n' +
+        '3. Bayar via *Tunai (COD)* atau scan *QRIS Asli Toko*, lalu pantau status pesanan secara real-time!',
       actionLink: {
-        label: `Buka Transparansi Kas ${rw && rt ? `RT ${rt} / RW ${rw}` : 'RT'}`,
-        to: kasUrl,
+        label: 'Lihat & Lacak Pesanan Saya',
+        to: '/pesanan',
       },
-      quickReplies: ['Cari kuliner & jajanan', 'Cara daftar usaha', 'Info Kantor Kelurahan & RPTRA'],
+      quickReplies: ['Cari kuliner & jajanan', 'Kelola buka/tutup toko', 'Cara daftar usaha'],
+    };
+  }
+
+  // 0B. Intent: Kelola Toko (Buka/Tutup Toko, Menu & QRIS)
+  if (/\b(buka toko|tutup toko|kelola toko|pin toko|pemilik toko|dashboard penjual)\b/.test(lower)) {
+    return {
+      text:
+        'Pemilik UMKM dapat mengelola tokonya sendiri langsung dari HP lewat menu *Kelola*:\n\n' +
+        '• Sakelar 1-ketuk *Buka Toko / Tutup Toko* secara real-time.\n' +
+        '• Tambah, ubah harga, atau tandai *Stok Habis* pada menu.\n' +
+        '• Unggah *QRIS Pembayaran Asli* toko Anda.\n' +
+        '• Terima & perbarui status pesanan masuk (Diproses → Siap/Diantar → Selesai).',
+      actionLink: {
+        label: 'Buka Dashboard Kelola Toko',
+        to: '/toko',
+      },
+      quickReplies: ['Cara daftar usaha', 'Tarif antar & ojek warga', 'Cari kuliner & jajanan'],
     };
   }
 
