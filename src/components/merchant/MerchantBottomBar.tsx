@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ClipboardList, Settings, ShoppingBag, Store } from 'lucide-react';
+import { MaterialIcon } from '../ui/MaterialIcon';
 
 export type MerchantSectionTab = 'orders' | 'menu' | 'settings';
 
@@ -11,8 +11,8 @@ export interface MerchantBottomBarProps {
 }
 
 /**
- * Bottom Navigation Bar khusus ROLE PENGUSAHA / PEMILIK TOKO (/toko).
- * Terpisah total dari BottomNavBar Pembeli agar pengalaman terasa seperti aplikasi Seller (GoBiz/GrabMerchant).
+ * Navigation Bar bergaya Android Material Design 3 khusus ROLE PENGUSAHA (/toko):
+ * Kapsul indikator aktif + Google Material Symbols Rounded (Outlined ↔ Filled).
  */
 export function MerchantBottomBar({
   activeTab,
@@ -20,12 +20,10 @@ export function MerchantBottomBar({
   pendingOrdersCount,
   menuCount,
 }: MerchantBottomBarProps) {
-  const getBtnClass = (active: boolean) =>
+  const getPillClass = (active: boolean) =>
     [
-      'relative flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl px-1.5 pt-2 pb-1.5 transition-colors active:scale-[0.97] cursor-pointer',
-      active
-        ? 'bg-emerald-50 text-brand-700'
-        : 'text-slate-600 hover:bg-slate-50 hover:text-ink-primary',
+      'relative inline-flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-200',
+      active ? 'bg-brand-100 text-brand-700' : 'bg-transparent text-slate-600 group-hover:bg-slate-100',
     ].join(' ');
 
   const getLabelClass = (active: boolean) =>
@@ -37,33 +35,25 @@ export function MerchantBottomBar({
   return (
     <nav
       aria-label="Navigasi Dashboard Pemilik Toko"
-      className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-emerald-200 bg-surface px-2.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-2px_14px_rgba(15,23,42,0.08)]"
+      className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-emerald-200 bg-surface px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-2px_14px_rgba(15,23,42,0.08)]"
     >
       <div className="grid grid-cols-4 items-stretch gap-1">
         <button
           type="button"
           onClick={() => onSelectTab('orders')}
           aria-current={activeTab === 'orders' ? 'page' : undefined}
-          className={getBtnClass(activeTab === 'orders')}
+          className="group flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl py-0.5 transition-transform active:scale-95 cursor-pointer"
         >
-          {activeTab === 'orders' && (
-            <span
-              className="absolute top-0 left-1/2 h-[3px] w-9 -translate-x-1/2 rounded-b-full bg-brand-600"
-              aria-hidden="true"
-            />
-          )}
-          <span className="relative">
-            <ClipboardList
-              className={
-                activeTab === 'orders'
-                  ? 'h-[21px] w-[21px] text-brand-600'
-                  : 'h-[21px] w-[21px] text-slate-500'
-              }
-              strokeWidth={activeTab === 'orders' ? 2.25 : 1.85}
-              aria-hidden="true"
+          <span className={getPillClass(activeTab === 'orders')}>
+            <MaterialIcon
+              name="receipt_long"
+              filled={activeTab === 'orders'}
+              weight={activeTab === 'orders' ? 600 : 500}
+              size={22}
+              className={activeTab === 'orders' ? 'animate-tab-pop' : ''}
             />
             {pendingOrdersCount > 0 && (
-              <span className="absolute -top-1.5 -right-3 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-xs leading-none font-extrabold text-white">
+              <span className="absolute -top-1 right-0 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-xs leading-none font-extrabold text-white">
                 {pendingOrdersCount > 9 ? '9+' : pendingOrdersCount}
               </span>
             )}
@@ -75,26 +65,18 @@ export function MerchantBottomBar({
           type="button"
           onClick={() => onSelectTab('menu')}
           aria-current={activeTab === 'menu' ? 'page' : undefined}
-          className={getBtnClass(activeTab === 'menu')}
+          className="group flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl py-0.5 transition-transform active:scale-95 cursor-pointer"
         >
-          {activeTab === 'menu' && (
-            <span
-              className="absolute top-0 left-1/2 h-[3px] w-9 -translate-x-1/2 rounded-b-full bg-brand-600"
-              aria-hidden="true"
-            />
-          )}
-          <span className="relative">
-            <ShoppingBag
-              className={
-                activeTab === 'menu'
-                  ? 'h-[21px] w-[21px] text-brand-600'
-                  : 'h-[21px] w-[21px] text-slate-500'
-              }
-              strokeWidth={activeTab === 'menu' ? 2.25 : 1.85}
-              aria-hidden="true"
+          <span className={getPillClass(activeTab === 'menu')}>
+            <MaterialIcon
+              name="menu_book"
+              filled={activeTab === 'menu'}
+              weight={activeTab === 'menu' ? 600 : 500}
+              size={22}
+              className={activeTab === 'menu' ? 'animate-tab-pop' : ''}
             />
             {menuCount > 0 && (
-              <span className="absolute -top-1.5 -right-3 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-slate-200 px-1 text-xs leading-none font-extrabold text-slate-700">
+              <span className="absolute -top-1 right-0 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-slate-200 px-1 text-xs leading-none font-extrabold text-slate-700">
                 {menuCount > 99 ? '99+' : menuCount}
               </span>
             )}
@@ -106,31 +88,27 @@ export function MerchantBottomBar({
           type="button"
           onClick={() => onSelectTab('settings')}
           aria-current={activeTab === 'settings' ? 'page' : undefined}
-          className={getBtnClass(activeTab === 'settings')}
+          className="group flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl py-0.5 transition-transform active:scale-95 cursor-pointer"
         >
-          {activeTab === 'settings' && (
-            <span
-              className="absolute top-0 left-1/2 h-[3px] w-9 -translate-x-1/2 rounded-b-full bg-brand-600"
-              aria-hidden="true"
+          <span className={getPillClass(activeTab === 'settings')}>
+            <MaterialIcon
+              name="settings"
+              filled={activeTab === 'settings'}
+              weight={activeTab === 'settings' ? 600 : 500}
+              size={22}
+              className={activeTab === 'settings' ? 'animate-tab-pop' : ''}
             />
-          )}
-          <Settings
-            className={
-              activeTab === 'settings'
-                ? 'h-[21px] w-[21px] text-brand-600'
-                : 'h-[21px] w-[21px] text-slate-500'
-            }
-            strokeWidth={activeTab === 'settings' ? 2.25 : 1.85}
-            aria-hidden="true"
-          />
+          </span>
           <span className={getLabelClass(activeTab === 'settings')}>QRIS &amp; Toko</span>
         </button>
 
         <Link
           to="/"
-          className="relative flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl px-1.5 pt-2 pb-1.5 text-slate-600 transition-colors hover:bg-slate-50 hover:text-ink-primary active:scale-[0.97]"
+          className="group flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl py-0.5 transition-transform active:scale-95"
         >
-          <Store className="h-[21px] w-[21px] text-slate-500" strokeWidth={1.85} aria-hidden="true" />
+          <span className="inline-flex h-8 w-12 items-center justify-center rounded-full text-slate-600 transition-colors group-hover:bg-slate-100">
+            <MaterialIcon name="storefront" size={22} />
+          </span>
           <span className="max-w-full truncate text-xs leading-none font-semibold tracking-tight text-slate-600">
             Katalog
           </span>

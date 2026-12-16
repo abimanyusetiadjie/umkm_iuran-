@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bike, Clock, Flame, QrCode, ShoppingBag, Sparkles, Store } from 'lucide-react';
 import type { Business } from '../../types/database';
+import { MaterialIcon } from '../ui/MaterialIcon';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
 import { getCategoryTheme } from './CategoryPills';
 
@@ -11,9 +11,8 @@ export interface BusinessCardProps {
 }
 
 /**
- * Pure GrabFood Clean List Row:
- * - Info visual langsung di foto (BUKA/TUTUP, QRIS, RW) agar kolom teks tetap sangat ringkas & lega.
- * - Maksimal 3 baris singkat + tombol pill "Pesan" & ikon bulat WA.
+ * Pure GrabFood Clean List Row dengan Google Material Symbols Rounded:
+ * - Badge visual langsung di foto (BUKA/TUTUP, QRIS, RW) agar teks tetap sangat ringkas.
  */
 export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
@@ -62,12 +61,11 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
             ].join(' ')}
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-500">
-            <Store className="h-8 w-8" aria-hidden="true" />
+          <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-400">
+            <MaterialIcon name="storefront" size={32} />
           </div>
         )}
 
-        {/* Status BUKA / TUTUP */}
         <span
           className={[
             'pointer-events-none absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs leading-none font-extrabold text-white shadow-xs',
@@ -81,23 +79,21 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
           <span>{isOpen ? 'BUKA' : 'TUTUP'}</span>
         </span>
 
-        {/* Badge QRIS langsung di sudut kanan atas foto */}
         {hasQris && (
           <span
             title="Terima QRIS"
             className="pointer-events-none absolute top-1.5 right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-md bg-blue-600 text-white shadow-xs"
           >
-            <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+            <MaterialIcon name="qr_code_2" size={14} weight={600} />
           </span>
         )}
 
-        {/* Badge RW ringkas */}
         <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/85 px-1.5 py-0.5 text-xs leading-none font-bold text-white">
           RW {business.rw}
         </span>
       </Link>
 
-      {/* Kolom Kanan: Ultra-Ringkas 3 Baris (Judul · Meta · Harga & Aksi) */}
+      {/* Kolom Kanan: Ultra-Ringkas 3 Baris */}
       <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
         <Link
           to={detailPath}
@@ -116,7 +112,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
                   ·
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-0.5 text-emerald-700">
-                  <Bike className="h-3.5 w-3.5" aria-hidden="true" />
+                  <MaterialIcon name="delivery_dining" filled size={15} />
                   <span>{prepMinutes}m</span>
                 </span>
               </>
@@ -133,9 +129,14 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
             )}
             <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-slate-600">
               {hasClicks ? (
-                <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                <MaterialIcon
+                  name="local_fire_department"
+                  filled
+                  size={15}
+                  className="text-amber-500"
+                />
               ) : (
-                <Sparkles className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
+                <MaterialIcon name="auto_awesome" filled size={15} className="text-brand-600" />
               )}
               <span>{hasClicks ? business.wa_clicks : 'Baru'}</span>
             </span>
@@ -158,7 +159,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
             to={detailPath}
             state={detailState}
             className={[
-              'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition-transform active:scale-95',
+              'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-4 py-2 text-xs font-extrabold transition-transform active:scale-95',
               isOpen
                 ? 'bg-brand-600 text-white hover:bg-brand-700'
                 : 'border border-slate-300 bg-slate-100 text-slate-700',
@@ -166,12 +167,12 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
           >
             {isOpen ? (
               <>
-                <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <MaterialIcon name="shopping_bag" filled size={16} />
                 <span>Pesan</span>
               </>
             ) : (
               <>
-                <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <MaterialIcon name="schedule" size={16} />
                 <span>Menu</span>
               </>
             )}
@@ -183,7 +184,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
 }
 
 /**
- * Kartu Horizontal Carousel Clean ("Populer & Buka") bergaya GrabFood — minim teks, fokus foto & aksi.
+ * Kartu Horizontal Carousel Clean ("Populer & Buka") bergaya GrabFood + Material Symbols.
  */
 export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
@@ -225,8 +226,8 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
             ].join(' ')}
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-500">
-            <Store className="h-8 w-8" aria-hidden="true" />
+          <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-400">
+            <MaterialIcon name="storefront" size={30} />
           </div>
         )}
 
@@ -241,7 +242,7 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
 
         {hasQris && (
           <span className="pointer-events-none absolute top-2 right-2 inline-flex h-5 w-5 items-center justify-center rounded-md bg-blue-600 text-white">
-            <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+            <MaterialIcon name="qr_code_2" size={14} weight={600} />
           </span>
         )}
 
@@ -261,11 +262,16 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
         </Link>
 
         <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="inline-flex min-w-0 items-center gap-1 text-xs font-bold text-slate-600">
+          <span className="inline-flex min-w-0 items-center gap-0.5 text-xs font-bold text-slate-600">
             {hasClicks ? (
-              <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+              <MaterialIcon
+                name="local_fire_department"
+                filled
+                size={15}
+                className="text-amber-500"
+              />
             ) : (
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
+              <MaterialIcon name="auto_awesome" filled size={15} className="text-brand-600" />
             )}
             <span>{hasClicks ? business.wa_clicks : 'Baru'}</span>
           </span>

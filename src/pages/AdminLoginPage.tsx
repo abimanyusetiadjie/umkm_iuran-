@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { MobileShell } from '../components/layout/MobileShell';
 import { RoleArtwork } from '../components/ui/AppArtwork';
 import { Button } from '../components/ui/Button';
+import { MaterialIcon } from '../components/ui/MaterialIcon';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../hooks/useAuth';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -82,16 +82,16 @@ export function AdminLoginPage() {
           to="/mitra"
           className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
         >
-          <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <MaterialIcon name="arrow_back" size={22} />
           <span>Pusat Mitra</span>
         </Link>
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-3 py-1 text-xs font-extrabold text-white">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+          <MaterialIcon name="admin_panel_settings" filled size={16} className="text-emerald-300" />
           <span>Pengurus RT / RW</span>
         </span>
       </header>
 
-      <main className="flex flex-1 flex-col justify-center px-4 py-8">
+      <main className="animate-page-enter flex flex-1 flex-col justify-center px-4 py-8">
         <section className="rounded-3xl border border-slate-200 bg-surface p-6 shadow-xs">
           <div className="flex flex-col items-center text-center">
             <RoleArtwork role="admin" className="h-16 w-16" />
@@ -108,7 +108,7 @@ export function AdminLoginPage() {
               role="alert"
               className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-status-rejected-bg p-3.5 text-sm font-medium text-status-rejected-text"
             >
-              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+              <MaterialIcon name="error" filled size={20} className="mt-0.5" />
               <p className="leading-relaxed">{errorMessage}</p>
             </div>
           )}
@@ -168,9 +168,9 @@ export function AdminLoginPage() {
                   className="absolute top-1/2 right-1.5 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-slate-100 hover:text-ink-primary cursor-pointer"
                 >
                   {showPassword ? (
-                    <EyeOff className="h-5 w-5" aria-hidden="true" />
+                    <MaterialIcon name="visibility_off" size={21} />
                   ) : (
-                    <Eye className="h-5 w-5" aria-hidden="true" />
+                    <MaterialIcon name="visibility" size={21} />
                   )}
                 </button>
               </div>
@@ -183,7 +183,7 @@ export function AdminLoginPage() {
                 fullWidth
                 disabled={isSubmitting}
                 isLoading={isSubmitting}
-                leftIcon={<LogIn className="h-5 w-5" aria-hidden="true" />}
+                leftIcon={<MaterialIcon name="login" size={20} />}
               >
                 {isSubmitting ? 'Memeriksa akun...' : 'Masuk Panel Pengurus RT/RW'}
               </Button>

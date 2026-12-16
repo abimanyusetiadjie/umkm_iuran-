@@ -1,25 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import {
-  AlertCircle,
-  ArrowLeft,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  ExternalLink,
-  Flame,
-  MapPin,
-  Minus,
-  Plus,
-  QrCode,
-  RefreshCw,
-  SearchX,
-  Share2,
-  ShoppingBag,
-  Store,
-  User,
-  ZoomIn,
-} from 'lucide-react';
 import { toast } from 'sonner';
 import { getCategoryIcon } from '../components/catalog/CategoryPills';
 import {
@@ -33,6 +13,7 @@ import { ServiceTileArtwork } from '../components/ui/AppArtwork';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ImageLightbox } from '../components/ui/ImageLightbox';
+import { MaterialIcon } from '../components/ui/MaterialIcon';
 import { Skeleton } from '../components/ui/Skeleton';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { useBusinessItems } from '../hooks/useBusinessItems';
@@ -241,7 +222,7 @@ export function BusinessDetailPage() {
               onClick={() => navigate(-1)}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
             >
-              <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <MaterialIcon name="arrow_back" size={22} />
               <span>Kembali</span>
             </button>
           ) : (
@@ -249,7 +230,7 @@ export function BusinessDetailPage() {
               to="/"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
             >
-              <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <MaterialIcon name="arrow_back" size={22} />
               <span>Beranda</span>
             </Link>
           )}
@@ -267,7 +248,7 @@ export function BusinessDetailPage() {
             className="rounded-2xl border border-red-200 bg-surface p-6 text-center shadow-xs"
           >
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-status-rejected-bg text-status-rejected-text">
-              <AlertCircle className="h-6 w-6" aria-hidden="true" />
+              <MaterialIcon name="error" filled size={24} />
             </div>
             <h1 className="mt-3 text-xl font-bold text-ink-primary">
               Gagal Memuat Detail Toko
@@ -278,7 +259,7 @@ export function BusinessDetailPage() {
                 variant="primary"
                 fullWidth
                 onClick={() => void fetchBusinessDetail()}
-                leftIcon={<RefreshCw className="h-5 w-5" aria-hidden="true" />}
+                leftIcon={<MaterialIcon name="refresh" size={20} />}
               >
                 Coba Lagi
               </Button>
@@ -286,7 +267,7 @@ export function BusinessDetailPage() {
                 to="/"
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-surface px-4 py-2.5 text-base font-semibold text-ink-primary transition-colors hover:bg-slate-50"
               >
-                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                <MaterialIcon name="arrow_back" size={20} />
                 <span>Kembali ke Beranda</span>
               </Link>
             </div>
@@ -296,7 +277,7 @@ export function BusinessDetailPage() {
         <main className="flex flex-1 flex-col justify-center px-4 py-8">
           <section className="rounded-2xl border border-border-subtle bg-surface p-6 text-center shadow-xs">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-ink-secondary">
-              <SearchX className="h-7 w-7" aria-hidden="true" />
+              <MaterialIcon name="search_off" size={28} />
             </div>
             <h1 className="mt-3.5 text-xl font-bold text-ink-primary">
               Toko Tidak Ditemukan
@@ -309,7 +290,7 @@ export function BusinessDetailPage() {
                 to="/"
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-base font-semibold text-white transition-colors hover:bg-brand-700"
               >
-                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                <MaterialIcon name="arrow_back" size={20} />
                 <span>Kembali ke Beranda</span>
               </Link>
             </div>
@@ -317,7 +298,7 @@ export function BusinessDetailPage() {
         </main>
       ) : (
         <>
-          <main className="flex-1 bg-canvas pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+          <main className="animate-page-enter flex-1 bg-canvas pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
             {/* Full-Bleed Hero Foto + Floating Circular Android Buttons ala GrabFood */}
             <div className="relative aspect-[16/11] w-full overflow-hidden bg-slate-200">
               {!imageError && business.image_url ? (
@@ -337,12 +318,12 @@ export function BusinessDetailPage() {
                     ].join(' ')}
                   />
                   <span className="pointer-events-none absolute right-3 bottom-9 inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow-xs">
-                    <ZoomIn className="h-4 w-4" aria-hidden="true" />
+                    <MaterialIcon name="zoom_in" size={19} />
                   </span>
                 </button>
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-400">
-                  <Store className="h-12 w-12" aria-hidden="true" />
+                  <MaterialIcon name="storefront" size={44} />
                 </div>
               )}
 
@@ -355,7 +336,7 @@ export function BusinessDetailPage() {
                     aria-label="Kembali"
                     className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-primary shadow-md transition-transform active:scale-95 cursor-pointer"
                   >
-                    <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                    <MaterialIcon name="arrow_back" weight={600} size={22} />
                   </button>
                 ) : (
                   <Link
@@ -363,7 +344,7 @@ export function BusinessDetailPage() {
                     aria-label="Kembali ke Beranda"
                     className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-primary shadow-md transition-transform active:scale-95"
                   >
-                    <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                    <MaterialIcon name="arrow_back" weight={600} size={22} />
                   </Link>
                 )}
 
@@ -373,7 +354,7 @@ export function BusinessDetailPage() {
                   aria-label={`Bagikan ${business.name}`}
                   className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-primary shadow-md transition-transform active:scale-95 cursor-pointer"
                 >
-                  <Share2 className="h-5 w-5 text-brand-600" aria-hidden="true" />
+                  <MaterialIcon name="share" weight={600} size={21} className="text-brand-600" />
                 </button>
               </div>
 
@@ -410,7 +391,12 @@ export function BusinessDetailPage() {
                     variant={business.wa_clicks > 0 ? 'pending' : 'whatsapp'}
                     icon={
                       business.wa_clicks > 0 ? (
-                        <Flame className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                        <MaterialIcon
+                          name="local_fire_department"
+                          filled
+                          size={15}
+                          className="text-amber-600"
+                        />
                       ) : (
                         <WhatsAppIcon className="h-3.5 w-3.5 text-wa-600" />
                       )
@@ -420,7 +406,7 @@ export function BusinessDetailPage() {
                   </Badge>
                   {business.qris_image_url && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-extrabold text-blue-700">
-                      <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                      <MaterialIcon name="qr_code_2" size={15} />
                       <span>QRIS</span>
                     </span>
                   )}
@@ -432,12 +418,12 @@ export function BusinessDetailPage() {
                   </h1>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-slate-600">
                     <span className="inline-flex items-center gap-1">
-                      <User className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
+                      <MaterialIcon name="person" filled size={15} className="text-brand-600" />
                       <span>{business.owner_name}</span>
                     </span>
                     {business.open_hours && (
                       <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
+                        <MaterialIcon name="schedule" size={15} className="text-brand-600" />
                         <span>{business.open_hours}</span>
                       </span>
                     )}
@@ -452,7 +438,7 @@ export function BusinessDetailPage() {
                     role="status"
                     className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900"
                   >
-                    <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <MaterialIcon name="schedule" filled size={18} />
                     <span>Toko sedang tutup — pesan via WA atau cek kembali nanti.</span>
                   </div>
                 )}
@@ -501,9 +487,9 @@ export function BusinessDetailPage() {
                       >
                         <span>{isDescExpanded ? 'Ringkas' : 'Selengkapnya'}</span>
                         {isDescExpanded ? (
-                          <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                          <MaterialIcon name="expand_less" size={17} />
                         ) : (
-                          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                          <MaterialIcon name="expand_more" size={17} />
                         )}
                       </button>
                     )}
@@ -588,7 +574,7 @@ export function BusinessDetailPage() {
                                 aria-label={`Tambah ${item.name}`}
                                 className="inline-flex h-11 items-center gap-1 rounded-full bg-brand-600 px-4 text-xs font-extrabold text-white shadow-xs transition-transform hover:bg-brand-700 active:scale-95 cursor-pointer"
                               >
-                                <Plus className="h-4 w-4" aria-hidden="true" />
+                                <MaterialIcon name="add" weight={600} size={18} />
                                 <span>Tambah</span>
                               </button>
                             ) : (
@@ -599,7 +585,7 @@ export function BusinessDetailPage() {
                                   aria-label={`Kurangi ${item.name}`}
                                   className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-primary shadow-xs hover:bg-slate-100 cursor-pointer"
                                 >
-                                  <Minus className="h-4 w-4" aria-hidden="true" />
+                                  <MaterialIcon name="remove" weight={600} size={18} />
                                 </button>
                                 <span className="min-w-6 text-center text-sm font-extrabold text-brand-700 tabular-nums">
                                   {qty}
@@ -610,7 +596,7 @@ export function BusinessDetailPage() {
                                   aria-label={`Tambah ${item.name}`}
                                   className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-white hover:bg-brand-700 cursor-pointer"
                                 >
-                                  <Plus className="h-4 w-4" aria-hidden="true" />
+                                  <MaterialIcon name="add" weight={600} size={18} />
                                 </button>
                               </div>
                             )}
@@ -629,7 +615,7 @@ export function BusinessDetailPage() {
               >
                 <div className="flex min-w-0 items-start gap-2.5">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-                    <MapPin className="h-5 w-5" aria-hidden="true" />
+                    <MaterialIcon name="location_on" filled size={22} />
                   </span>
                   <div className="min-w-0">
                     <h2 id="alamat-heading" className="text-xs font-extrabold text-brand-700">
@@ -653,7 +639,7 @@ export function BusinessDetailPage() {
                   className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-brand-50 px-3.5 text-xs font-extrabold text-brand-700 hover:bg-brand-100"
                 >
                   <span>Maps</span>
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  <MaterialIcon name="open_in_new" size={15} />
                 </a>
               </section>
 
@@ -684,7 +670,7 @@ export function BusinessDetailPage() {
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-sm font-extrabold">
-                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                  <MaterialIcon name="shopping_bag" filled size={19} />
                   <span>Lanjut Pesan →</span>
                 </span>
               </button>

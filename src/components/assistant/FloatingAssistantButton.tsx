@@ -1,8 +1,8 @@
-import { MessageSquareText } from 'lucide-react';
+import { MaterialIcon } from '../ui/MaterialIcon';
 
 export interface FloatingAssistantButtonProps {
   onClick: () => void;
-  /** Gunakan 'above-nav' saat berada di halaman yang memiliki bottom navigation bar (/umkm) */
+  /** Gunakan 'above-nav' saat berada di halaman yang memiliki bottom navigation bar */
   position?: 'bottom' | 'above-nav';
   /** Saat footer sedang sembunyi karena scroll ke bawah, tombol ikut turun & menyusut menjadi bulat */
   isNavVisible?: boolean;
@@ -11,9 +11,7 @@ export interface FloatingAssistantButtonProps {
 }
 
 /**
- * Material 3 Extended → Collapsed Circle FAB untuk Asisten Chat Warga:
- * - Di posisi diam / atas layar: tampil kapsul bulat berlabel "Tanya" agar orang tua tidak ragu menekan.
- * - Saat scroll ke bawah di katalog: otomatis menyusut halus menjadi lingkaran murni agar hemat ruang.
+ * Android Material Design 3 Extended → Collapsed Circle FAB untuk Asisten Chat Warga.
  */
 export function FloatingAssistantButton({
   onClick,
@@ -25,7 +23,7 @@ export function FloatingAssistantButton({
   const isExtended = extended && (position === 'bottom' || isNavVisible);
 
   const bottomClass = showAboveNav
-    ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'
+    ? 'bottom-[calc(4.9rem+env(safe-area-inset-bottom))]'
     : 'bottom-[max(1.25rem,env(safe-area-inset-bottom))]';
 
   return (
@@ -41,7 +39,7 @@ export function FloatingAssistantButton({
           bottomClass,
         ].join(' ')}
       >
-        <MessageSquareText className="h-5 w-5 shrink-0" strokeWidth={2.25} aria-hidden="true" />
+        <MaterialIcon name="chat" filled weight={600} size={22} />
         {isExtended && (
           <span className="text-sm font-extrabold tracking-tight whitespace-nowrap">
             Tanya

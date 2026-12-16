@@ -1,21 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-  AlertCircle,
-  ArrowUp,
-  CheckCircle2,
-  ChevronDown,
-  Flame,
-  MapPin,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  SearchX,
-  SlidersHorizontal,
-  Sparkles,
-  Store,
-  X,
-} from 'lucide-react';
 import { FloatingAssistantButton } from '../components/assistant/FloatingAssistantButton';
 import { WargaAssistantDrawer } from '../components/assistant/WargaAssistantDrawer';
 import {
@@ -32,6 +16,7 @@ import { ServiceTileArtwork } from '../components/ui/AppArtwork';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
+import { MaterialIcon } from '../components/ui/MaterialIcon';
 import { BusinessListSkeleton } from '../components/ui/Skeleton';
 import { useBusinesses } from '../hooks/useBusinesses';
 import { useCategories } from '../hooks/useCategories';
@@ -248,7 +233,7 @@ export function HomePage() {
 
   return (
     <MobileShell>
-      <div className="flex min-h-dvh flex-col bg-surface">
+      <div className="animate-page-enter flex min-h-dvh flex-col bg-surface">
         <h1 className="sr-only">
           {KELURAHAN_PROFILE.appName} — Platform Pesan, Jemput &amp; Antar UMKM {KELURAHAN_PROFILE.name},{' '}
           {KELURAHAN_PROFILE.district}, {KELURAHAN_PROFILE.city}
@@ -268,11 +253,11 @@ export function HomePage() {
               >
                 <span className="text-xs font-semibold text-emerald-100">{greeting}</span>
                 <span className="flex items-center gap-1 text-sm font-extrabold text-white">
-                  <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+                  <MaterialIcon name="location_on" filled size={16} className="text-amber-300" />
                   <span className="truncate">
                     {compactWilayah ? `${compactWilayah} · Meruya Utara` : 'Meruya Utara · RW 01–11'}
                   </span>
-                  <ChevronDown className="h-4 w-4 shrink-0 text-emerald-100" aria-hidden="true" />
+                  <MaterialIcon name="expand_more" size={18} className="text-emerald-100" />
                 </span>
               </button>
             </div>
@@ -395,7 +380,7 @@ export function HomePage() {
             isLoading={isCategoriesLoading}
           />
 
-          {/* Chip Filter Ultra-Ringkas (1–2 Kata) */}
+          {/* Chip Filter Ultra-Ringkas (Google Material Symbols) */}
           <div className="mt-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             <button
               type="button"
@@ -408,7 +393,7 @@ export function HomePage() {
                   : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
               ].join(' ')}
             >
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <MaterialIcon name="check_circle" filled={onlyOpen} size={17} />
               <span>Buka</span>
             </button>
 
@@ -422,7 +407,7 @@ export function HomePage() {
                   : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
               ].join(' ')}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <MaterialIcon name="tune" size={17} />
               <span>{compactWilayah ?? 'RW / RT'}</span>
             </button>
 
@@ -438,9 +423,9 @@ export function HomePage() {
               ].join(' ')}
             >
               {sortMode === 'popular' ? (
-                <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <MaterialIcon name="local_fire_department" filled size={17} />
               ) : (
-                <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <MaterialIcon name="auto_awesome" size={17} />
               )}
               <span>Ramai</span>
             </button>
@@ -452,7 +437,7 @@ export function HomePage() {
                 className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-brand-50 px-3.5 py-2 text-xs font-bold text-brand-700 cursor-pointer"
               >
                 <span>{selectedCategoryName}</span>
-                <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <MaterialIcon name="close" size={16} />
               </button>
             )}
 
@@ -462,7 +447,7 @@ export function HomePage() {
                 onClick={handleResetFilters}
                 className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <MaterialIcon name="restart_alt" size={17} />
                 <span>Reset</span>
               </button>
             )}
@@ -489,7 +474,7 @@ export function HomePage() {
                 className="rounded-2xl border border-red-200 bg-surface p-6 text-center"
               >
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-status-rejected-bg text-status-rejected-text">
-                  <AlertCircle className="h-6 w-6" aria-hidden="true" />
+                  <MaterialIcon name="error" filled size={24} />
                 </div>
                 <h2 className="mt-3 text-lg font-bold text-ink-primary">
                   Gagal Memuat Daftar UMKM
@@ -502,7 +487,7 @@ export function HomePage() {
                     variant="primary"
                     fullWidth
                     onClick={handleRetry}
-                    leftIcon={<RefreshCw className="h-5 w-5" aria-hidden="true" />}
+                    leftIcon={<MaterialIcon name="refresh" size={20} />}
                   >
                     Coba Lagi
                   </Button>
@@ -514,9 +499,9 @@ export function HomePage() {
               <section className="rounded-2xl border border-border-subtle bg-canvas p-6 text-center">
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-600">
                   {hasActiveFilter ? (
-                    <SearchX className="h-7 w-7" aria-hidden="true" />
+                    <MaterialIcon name="search_off" size={28} />
                   ) : (
-                    <Store className="h-7 w-7" aria-hidden="true" />
+                    <MaterialIcon name="storefront" filled size={28} />
                   )}
                 </div>
 
@@ -558,7 +543,7 @@ export function HomePage() {
                       variant="primary"
                       fullWidth
                       onClick={handleResetFilters}
-                      leftIcon={<RotateCcw className="h-5 w-5" aria-hidden="true" />}
+                      leftIcon={<MaterialIcon name="restart_alt" size={20} />}
                     >
                       Reset Semua Filter
                     </Button>
@@ -574,7 +559,7 @@ export function HomePage() {
                         : 'bg-brand-600 text-white hover:bg-brand-700',
                     ].join(' ')}
                   >
-                    <Plus className="h-5 w-5" aria-hidden="true" />
+                    <MaterialIcon name="add" size={20} />
                     <span>Daftarkan Usaha Gratis</span>
                   </Link>
                 </div>
@@ -754,7 +739,7 @@ export function HomePage() {
                 : 'bottom-[max(1.25rem,env(safe-area-inset-bottom))]',
             ].join(' ')}
           >
-            <ArrowUp className="h-5 w-5 text-brand-700" aria-hidden="true" />
+            <MaterialIcon name="arrow_upward" weight={600} size={22} className="text-brand-700" />
           </button>
         </div>
       )}

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Search, X } from 'lucide-react';
+import { MaterialIcon } from '../ui/MaterialIcon';
 
 export interface SearchBarProps {
   value: string;
@@ -14,7 +14,7 @@ export interface SearchBarProps {
 export function SearchBar({
   value,
   onChange,
-  placeholder = 'Cari makanan, servis AC, warung...',
+  placeholder = 'Mau pesan atau cari apa?',
   elevated = false,
   variant = 'default',
   onFocus,
@@ -29,13 +29,14 @@ export function SearchBar({
 
   return (
     <div className="relative">
-      <Search
+      <span
         className={[
-          'pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2',
+          'pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2',
           variant === 'grab' ? 'text-slate-500' : 'text-brand-600',
         ].join(' ')}
-        aria-hidden="true"
-      />
+      >
+        <MaterialIcon name="search" weight={600} size={22} />
+      </span>
       <input
         ref={inputRef}
         type="text"
@@ -61,9 +62,9 @@ export function SearchBar({
           type="button"
           onClick={handleClear}
           aria-label="Hapus kata kunci pencarian"
-          className="absolute top-1/2 right-2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-slate-100 hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+          className="absolute top-1/2 right-2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-slate-100 hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
         >
-          <X className="h-5 w-5" aria-hidden="true" />
+          <MaterialIcon name="close" size={20} />
         </button>
       )}
     </div>
