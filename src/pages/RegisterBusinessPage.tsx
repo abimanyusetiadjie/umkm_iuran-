@@ -1065,7 +1065,7 @@ export function RegisterBusinessPage() {
                           prev.map((m, i) => (i === idx ? { ...m, name: e.target.value } : m))
                         )
                       }
-                      placeholder="Nama menu (misal: Nasi Uduk)"
+                      placeholder="Misal: Nasi Uduk"
                       className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
                     />
                     <div className="grid grid-cols-2 gap-2">
@@ -1082,7 +1082,7 @@ export function RegisterBusinessPage() {
                             )
                           )
                         }
-                        placeholder="Harga (15000)"
+                        placeholder="Rp 15000"
                         className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
                       />
                       <input
@@ -1095,7 +1095,7 @@ export function RegisterBusinessPage() {
                             )
                           )
                         }
-                        placeholder="Satuan (porsi)"
+                        placeholder="porsi"
                         className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
                       />
                     </div>
