@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { ArrowSquareOut, MagnifyingGlassPlus } from '@phosphor-icons/react';
 import type { Business } from '../../types/database';
 import { ServiceTileArtwork } from '../ui/AppArtwork';
 import { ImageLightbox } from '../ui/ImageLightbox';
+import { SolarIcon } from '../ui/SolarIcon';
 
 export interface RealQrisCardProps {
   business: Business;
 }
 
 /**
- * Kartu QRIS Pembayaran Asli UMKM bergaya Grab minimalis (Phosphor icons).
+ * Kartu QRIS Pembayaran Asli UMKM bergaya Grab minimalis (3D Studio + Solar Bold-Duotone).
  */
 export function RealQrisCard({ business }: RealQrisCardProps) {
   const [isZoomOpen, setIsZoomOpen] = useState(false);
@@ -44,7 +44,7 @@ export function RealQrisCard({ business }: RealQrisCardProps) {
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <ServiceTileArtwork type="qris" className="h-10 w-10 shrink-0" />
+          <ServiceTileArtwork type="qris" className="h-11 w-11 shrink-0" />
           <div className="min-w-0">
             <h2
               id="qris-payment-heading"
@@ -76,7 +76,7 @@ export function RealQrisCard({ business }: RealQrisCardProps) {
             className="mx-auto max-h-56 w-full rounded-xl bg-slate-50 object-contain"
           />
           <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-slate-900/85 px-2.5 py-1 text-xs font-bold text-white">
-            <MagnifyingGlassPlus size={14} weight="bold" aria-hidden="true" />
+            <SolarIcon name="magnifer-zoom-in-bold-duotone" size={15} />
             <span>Zoom</span>
           </span>
         </button>
@@ -87,7 +87,7 @@ export function RealQrisCard({ business }: RealQrisCardProps) {
             onClick={() => setIsZoomOpen(true)}
             className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-slate-100 px-3 py-2 text-xs font-extrabold text-ink-primary hover:bg-slate-200/70 cursor-pointer"
           >
-            <MagnifyingGlassPlus size={16} weight="bold" className="text-brand-600" aria-hidden="true" />
+            <SolarIcon name="magnifer-zoom-in-bold-duotone" size={17} className="text-brand-600" />
             <span>Perbesar</span>
           </button>
 
@@ -97,7 +97,7 @@ export function RealQrisCard({ business }: RealQrisCardProps) {
             rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-blue-700"
           >
-            <ArrowSquareOut size={16} weight="bold" aria-hidden="true" />
+            <SolarIcon name="square-top-down-bold-duotone" size={17} />
             <span>Simpan QRIS</span>
           </a>
         </div>

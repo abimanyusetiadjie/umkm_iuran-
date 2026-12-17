@@ -117,6 +117,21 @@
   animation: page-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes shimmer-slide {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
 @utility animate-tab-pop {
   animation: tab-pop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-shimmer {
+  background: linear-gradient(90deg, #eef2f1 25%, #f8faf9 50%, #eef2f1 75%);
+  background-size: 200% 100%;
+  animation: shimmer-slide 1.4s ease-in-out infinite;
 }

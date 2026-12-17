@@ -1,23 +1,16 @@
 import { Link } from 'react-router-dom';
-import {
-  BookOpen,
-  CaretRight,
-  Moped,
-  Power,
-  QrCode,
-  SealCheck,
-} from '@phosphor-icons/react';
 import { BottomNavBar } from '../components/layout/BottomNavBar';
 import { MobileShell } from '../components/layout/MobileShell';
 import { RoleArtwork } from '../components/ui/AppArtwork';
 import { BrandLogo } from '../components/ui/BrandLogo';
+import { SolarIcon } from '../components/ui/SolarIcon';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { hasSavedMerchantSession } from '../lib/commerce';
 import { KELURAHAN_PROFILE } from '../lib/kelurahan';
 
 /**
- * Pusat Mitra & Pengurus (/mitra) bergaya Grab Account / Partner Hub:
- * Header Grab Green #00B14F + kartu ilustrasi bersih tanpa garis berat + Phosphor Duotone.
+ * Pusat Mitra & Pengurus (/mitra) bergaya Grab Account / Partner Hub
+ * dengan Ikon 3D Studio + Solar Bold-Duotone.
  */
 export function PartnerHubPage() {
   usePageTitle('Mitra & Pengurus');
@@ -41,14 +34,14 @@ export function PartnerHubPage() {
             </div>
 
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/20 px-3 py-1 text-xs font-extrabold text-white">
-              <SealCheck size={15} weight="fill" className="text-lime-200" aria-hidden="true" />
+              <SolarIcon name="verified-check-bold-duotone" size={16} className="text-lime-200" />
               <span>Belanja 0-Login</span>
             </span>
           </div>
         </header>
 
         <main className="-mt-4 flex-1 space-y-3.5 px-4 pb-[calc(6.25rem+env(safe-area-inset-bottom))]">
-          {/* 1. Grid 2 Kartu Besar Visual: Pemilik Toko & Daftar UMKM */}
+          {/* 1. Grid 2 Kartu Besar Visual 3D: Pemilik Toko & Daftar UMKM */}
           <section aria-label="Akses Mitra UMKM" className="grid grid-cols-2 gap-3">
             <Link
               to="/toko"
@@ -56,7 +49,7 @@ export function PartnerHubPage() {
             >
               <RoleArtwork
                 role="merchant"
-                className="h-16 w-16 transition-transform group-hover:scale-105"
+                className="h-18 w-18 transition-transform group-hover:scale-105"
               />
               <h2 className="mt-3 text-base font-extrabold text-ink-primary">Pemilik Toko</h2>
               <span
@@ -76,7 +69,7 @@ export function PartnerHubPage() {
             >
               <RoleArtwork
                 role="register"
-                className="h-16 w-16 transition-transform group-hover:scale-105"
+                className="h-18 w-18 transition-transform group-hover:scale-105"
               />
               <h2 className="mt-3 text-base font-extrabold text-ink-primary">Daftar UMKM</h2>
               <span className="mt-1.5 inline-flex items-center rounded-full bg-orange-100 px-2.5 py-1 text-xs font-extrabold text-orange-800">
@@ -91,7 +84,7 @@ export function PartnerHubPage() {
             className="group flex items-center justify-between gap-3 rounded-3xl bg-surface p-4 shadow-[0_2px_14px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.99]"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <RoleArtwork role="admin" className="h-14 w-14 shrink-0" />
+              <RoleArtwork role="admin" className="h-15 w-15 shrink-0" />
               <div className="min-w-0">
                 <span className="inline-block rounded-md bg-slate-800 px-2 py-0.5 text-xs leading-none font-extrabold text-emerald-300">
                   RT / RW
@@ -106,39 +99,39 @@ export function PartnerHubPage() {
             </div>
 
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-transform group-hover:translate-x-0.5">
-              <CaretRight size={18} weight="bold" aria-hidden="true" />
+              <SolarIcon name="alt-arrow-right-linear" size={18} />
             </span>
           </Link>
 
-          {/* 3. Strip 4 Ikon Fitur Grab Phosphor Duotone */}
+          {/* 3. Strip 4 Ikon Fitur Solar Bold-Duotone */}
           <section
             aria-label="Fitur utama ekosistem"
             className="grid grid-cols-4 gap-2 rounded-3xl bg-surface p-3.5 shadow-[0_2px_14px_rgba(15,23,42,0.04)]"
           >
             <div className="flex flex-col items-center gap-1.5 text-center">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-600">
-                <Power size={22} weight="duotone" aria-hidden="true" />
+                <SolarIcon name="power-bold-duotone" size={23} />
               </span>
               <span className="text-xs font-bold text-ink-primary">Buka/Tutup</span>
             </div>
 
             <div className="flex flex-col items-center gap-1.5 text-center">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-orange-50 text-orange-600">
-                <BookOpen size={22} weight="duotone" aria-hidden="true" />
+                <SolarIcon name="book-2-bold-duotone" size={23} />
               </span>
               <span className="text-xs font-bold text-ink-primary">Menu</span>
             </div>
 
             <div className="flex flex-col items-center gap-1.5 text-center">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-600">
-                <QrCode size={22} weight="duotone" aria-hidden="true" />
+                <SolarIcon name="qr-code-bold-duotone" size={23} />
               </span>
               <span className="text-xs font-bold text-ink-primary">QRIS Asli</span>
             </div>
 
             <div className="flex flex-col items-center gap-1.5 text-center">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-50 text-amber-600">
-                <Moped size={22} weight="duotone" aria-hidden="true" />
+                <SolarIcon name="scooter-bold-duotone" size={23} />
               </span>
               <span className="text-xs font-bold text-ink-primary">Ojek RW</span>
             </div>

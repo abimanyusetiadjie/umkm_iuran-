@@ -1,25 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import {
-  ArrowLeft,
-  ArrowSquareOut,
-  ArrowsClockwise,
-  CaretDown,
-  CaretUp,
-  Clock,
-  Fire,
-  MagnifyingGlass,
-  MagnifyingGlassPlus,
-  MapPin,
-  Minus,
-  Plus,
-  QrCode,
-  ShareNetwork,
-  ShoppingBag,
-  Storefront,
-  User,
-  WarningCircle,
-} from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { getCategoryIcon } from '../components/catalog/CategoryPills';
 import {
@@ -34,6 +14,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ImageLightbox } from '../components/ui/ImageLightbox';
 import { Skeleton } from '../components/ui/Skeleton';
+import { SolarIcon } from '../components/ui/SolarIcon';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { useBusinessItems } from '../hooks/useBusinessItems';
 import { useDeliveryTariffs } from '../hooks/useDeliveryTariffs';
@@ -241,7 +222,7 @@ export function BusinessDetailPage() {
               onClick={() => navigate(-1)}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
             >
-              <ArrowLeft size={20} weight="bold" aria-hidden="true" />
+              <SolarIcon name="arrow-left-linear" size={20} />
               <span>Kembali</span>
             </button>
           ) : (
@@ -249,7 +230,7 @@ export function BusinessDetailPage() {
               to="/"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100"
             >
-              <ArrowLeft size={20} weight="bold" aria-hidden="true" />
+              <SolarIcon name="arrow-left-linear" size={20} />
               <span>Beranda</span>
             </Link>
           )}
@@ -267,7 +248,7 @@ export function BusinessDetailPage() {
             className="rounded-2xl border border-red-200 bg-surface p-6 text-center shadow-xs"
           >
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-status-rejected-bg text-status-rejected-text">
-              <WarningCircle size={24} weight="fill" aria-hidden="true" />
+              <SolarIcon name="danger-circle-bold-duotone" size={24} />
             </div>
             <h1 className="mt-3 text-xl font-bold text-ink-primary">
               Gagal Memuat Detail Toko
@@ -278,7 +259,7 @@ export function BusinessDetailPage() {
                 variant="primary"
                 fullWidth
                 onClick={() => void fetchBusinessDetail()}
-                leftIcon={<ArrowsClockwise size={18} weight="bold" aria-hidden="true" />}
+                leftIcon={<SolarIcon name="refresh-bold-duotone" size={19} />}
               >
                 Coba Lagi
               </Button>
@@ -286,7 +267,7 @@ export function BusinessDetailPage() {
                 to="/"
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-surface px-4 py-2.5 text-base font-semibold text-ink-primary transition-colors hover:bg-slate-50"
               >
-                <ArrowLeft size={18} weight="bold" aria-hidden="true" />
+                <SolarIcon name="arrow-left-linear" size={19} />
                 <span>Kembali ke Beranda</span>
               </Link>
             </div>
@@ -296,7 +277,7 @@ export function BusinessDetailPage() {
         <main className="flex flex-1 flex-col justify-center px-4 py-8">
           <section className="rounded-2xl border border-border-subtle bg-surface p-6 text-center shadow-xs">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-ink-secondary">
-              <MagnifyingGlass size={26} weight="duotone" aria-hidden="true" />
+              <SolarIcon name="magnifer-bold-duotone" size={26} />
             </div>
             <h1 className="mt-3.5 text-xl font-bold text-ink-primary">
               Toko Tidak Ditemukan
@@ -309,7 +290,7 @@ export function BusinessDetailPage() {
                 to="/"
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-base font-semibold text-white transition-colors hover:bg-brand-700"
               >
-                <ArrowLeft size={18} weight="bold" aria-hidden="true" />
+                <SolarIcon name="arrow-left-linear" size={19} />
                 <span>Kembali ke Beranda</span>
               </Link>
             </div>
@@ -337,12 +318,12 @@ export function BusinessDetailPage() {
                     ].join(' ')}
                   />
                   <span className="pointer-events-none absolute right-3 bottom-9 inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow-xs">
-                    <MagnifyingGlassPlus size={18} weight="bold" aria-hidden="true" />
+                    <SolarIcon name="magnifer-zoom-in-bold-duotone" size={19} />
                   </span>
                 </button>
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-400">
-                  <Storefront size={44} weight="duotone" aria-hidden="true" />
+                  <SolarIcon name="shop-2-bold-duotone" size={44} />
                 </div>
               )}
 
@@ -354,7 +335,7 @@ export function BusinessDetailPage() {
                     aria-label="Kembali"
                     className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-primary shadow-md transition-transform active:scale-95 cursor-pointer"
                   >
-                    <ArrowLeft size={20} weight="bold" aria-hidden="true" />
+                    <SolarIcon name="arrow-left-linear" size={21} />
                   </button>
                 ) : (
                   <Link
@@ -362,7 +343,7 @@ export function BusinessDetailPage() {
                     aria-label="Kembali ke Beranda"
                     className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-primary shadow-md transition-transform active:scale-95"
                   >
-                    <ArrowLeft size={20} weight="bold" aria-hidden="true" />
+                    <SolarIcon name="arrow-left-linear" size={21} />
                   </Link>
                 )}
 
@@ -372,7 +353,7 @@ export function BusinessDetailPage() {
                   aria-label={`Bagikan ${business.name}`}
                   className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-brand-600 shadow-md transition-transform active:scale-95 cursor-pointer"
                 >
-                  <ShareNetwork size={20} weight="bold" aria-hidden="true" />
+                  <SolarIcon name="share-bold-duotone" size={21} />
                 </button>
               </div>
 
@@ -409,7 +390,7 @@ export function BusinessDetailPage() {
                     variant={business.wa_clicks > 0 ? 'pending' : 'whatsapp'}
                     icon={
                       business.wa_clicks > 0 ? (
-                        <Fire size={14} weight="fill" className="text-amber-600" aria-hidden="true" />
+                        <SolarIcon name="fire-bold-duotone" size={15} className="text-amber-600" />
                       ) : (
                         <WhatsAppIcon className="h-3.5 w-3.5 text-wa-600" />
                       )
@@ -419,7 +400,7 @@ export function BusinessDetailPage() {
                   </Badge>
                   {business.qris_image_url && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-extrabold text-blue-700">
-                      <QrCode size={14} weight="bold" aria-hidden="true" />
+                      <SolarIcon name="qr-code-bold-duotone" size={15} />
                       <span>QRIS</span>
                     </span>
                   )}
@@ -431,12 +412,20 @@ export function BusinessDetailPage() {
                   </h1>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-slate-600">
                     <span className="inline-flex items-center gap-1">
-                      <User size={14} weight="fill" className="text-brand-600" aria-hidden="true" />
+                      <SolarIcon
+                        name="user-rounded-bold-duotone"
+                        size={15}
+                        className="text-brand-600"
+                      />
                       <span>{business.owner_name}</span>
                     </span>
                     {business.open_hours && (
                       <span className="inline-flex items-center gap-1">
-                        <Clock size={14} weight="bold" className="text-brand-600" aria-hidden="true" />
+                        <SolarIcon
+                          name="clock-circle-bold-duotone"
+                          size={15}
+                          className="text-brand-600"
+                        />
                         <span>{business.open_hours}</span>
                       </span>
                     )}
@@ -451,7 +440,7 @@ export function BusinessDetailPage() {
                     role="status"
                     className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900"
                   >
-                    <Clock size={16} weight="fill" className="shrink-0" aria-hidden="true" />
+                    <SolarIcon name="clock-circle-bold-duotone" size={17} />
                     <span>Toko sedang tutup — pesan via WA atau cek kembali nanti.</span>
                   </div>
                 )}
@@ -500,9 +489,9 @@ export function BusinessDetailPage() {
                       >
                         <span>{isDescExpanded ? 'Ringkas' : 'Selengkapnya'}</span>
                         {isDescExpanded ? (
-                          <CaretUp size={14} weight="bold" aria-hidden="true" />
+                          <SolarIcon name="alt-arrow-up-linear" size={15} />
                         ) : (
-                          <CaretDown size={14} weight="bold" aria-hidden="true" />
+                          <SolarIcon name="alt-arrow-down-linear" size={15} />
                         )}
                       </button>
                     )}
@@ -587,7 +576,7 @@ export function BusinessDetailPage() {
                                 aria-label={`Tambah ${item.name}`}
                                 className="inline-flex h-11 items-center gap-1 rounded-full bg-brand-600 px-4 text-xs font-extrabold text-white shadow-xs transition-transform hover:bg-brand-700 active:scale-95 cursor-pointer"
                               >
-                                <Plus size={16} weight="bold" aria-hidden="true" />
+                                <SolarIcon name="add-circle-bold-duotone" size={18} />
                                 <span>Tambah</span>
                               </button>
                             ) : (
@@ -598,7 +587,7 @@ export function BusinessDetailPage() {
                                   aria-label={`Kurangi ${item.name}`}
                                   className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-primary shadow-xs hover:bg-slate-100 cursor-pointer"
                                 >
-                                  <Minus size={16} weight="bold" aria-hidden="true" />
+                                  <SolarIcon name="minus-circle-bold-duotone" size={20} />
                                 </button>
                                 <span className="min-w-6 text-center text-sm font-extrabold text-brand-700 tabular-nums">
                                   {qty}
@@ -609,7 +598,7 @@ export function BusinessDetailPage() {
                                   aria-label={`Tambah ${item.name}`}
                                   className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-white hover:bg-brand-700 cursor-pointer"
                                 >
-                                  <Plus size={16} weight="bold" aria-hidden="true" />
+                                  <SolarIcon name="add-circle-bold-duotone" size={20} />
                                 </button>
                               </div>
                             )}
@@ -628,7 +617,7 @@ export function BusinessDetailPage() {
               >
                 <div className="flex min-w-0 items-start gap-2.5">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600">
-                    <MapPin size={20} weight="fill" aria-hidden="true" />
+                    <SolarIcon name="map-point-bold-duotone" size={21} />
                   </span>
                   <div className="min-w-0">
                     <h2 id="alamat-heading" className="text-xs font-extrabold text-brand-700">
@@ -652,7 +641,7 @@ export function BusinessDetailPage() {
                   className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-brand-50 px-3.5 text-xs font-extrabold text-brand-700 hover:bg-brand-100"
                 >
                   <span>Maps</span>
-                  <ArrowSquareOut size={15} weight="bold" aria-hidden="true" />
+                  <SolarIcon name="square-top-down-bold-duotone" size={16} />
                 </a>
               </section>
 
@@ -683,7 +672,7 @@ export function BusinessDetailPage() {
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-sm font-extrabold">
-                  <ShoppingBag size={18} weight="fill" aria-hidden="true" />
+                  <SolarIcon name="bag-4-bold-duotone" size={19} />
                   <span>Lanjut Pesan →</span>
                 </span>
               </button>

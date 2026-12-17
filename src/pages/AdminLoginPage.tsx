@@ -1,18 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import {
-  ArrowLeft,
-  Eye,
-  EyeSlash,
-  ShieldCheck,
-  SignIn,
-  WarningCircle,
-} from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { MobileShell } from '../components/layout/MobileShell';
 import { RoleArtwork } from '../components/ui/AppArtwork';
 import { Button } from '../components/ui/Button';
 import { Skeleton } from '../components/ui/Skeleton';
+import { SolarIcon } from '../components/ui/SolarIcon';
 import { useAuth } from '../hooks/useAuth';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { KELURAHAN_PROFILE } from '../lib/kelurahan';
@@ -89,11 +82,11 @@ export function AdminLoginPage() {
           to="/mitra"
           className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100"
         >
-          <ArrowLeft size={20} weight="bold" aria-hidden="true" />
+          <SolarIcon name="arrow-left-linear" size={20} />
           <span>Pusat Mitra</span>
         </Link>
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-3 py-1 text-xs font-extrabold text-white">
-          <ShieldCheck size={15} weight="fill" className="text-emerald-300" aria-hidden="true" />
+          <SolarIcon name="shield-check-bold-duotone" size={16} className="text-emerald-300" />
           <span>Pengurus RT / RW</span>
         </span>
       </header>
@@ -115,7 +108,7 @@ export function AdminLoginPage() {
               role="alert"
               className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-status-rejected-bg p-3.5 text-sm font-medium text-status-rejected-text"
             >
-              <WarningCircle size={20} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+              <SolarIcon name="danger-circle-bold-duotone" size={20} className="mt-0.5" />
               <p className="leading-relaxed">{errorMessage}</p>
             </div>
           )}
@@ -175,9 +168,9 @@ export function AdminLoginPage() {
                   className="absolute top-1/2 right-1.5 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-slate-100 hover:text-ink-primary cursor-pointer"
                 >
                   {showPassword ? (
-                    <EyeSlash size={20} weight="bold" aria-hidden="true" />
+                    <SolarIcon name="eye-closed-bold-duotone" size={21} />
                   ) : (
-                    <Eye size={20} weight="bold" aria-hidden="true" />
+                    <SolarIcon name="eye-bold-duotone" size={21} />
                   )}
                 </button>
               </div>
@@ -190,7 +183,7 @@ export function AdminLoginPage() {
                 fullWidth
                 disabled={isSubmitting}
                 isLoading={isSubmitting}
-                leftIcon={<SignIn size={20} weight="bold" aria-hidden="true" />}
+                leftIcon={<SolarIcon name="login-2-bold-duotone" size={20} />}
               >
                 {isSubmitting ? 'Memeriksa akun...' : 'Masuk Panel Pengurus RT/RW'}
               </Button>

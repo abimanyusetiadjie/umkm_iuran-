@@ -1,22 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-  ArrowCounterClockwise,
-  ArrowRight,
-  ArrowUp,
-  ArrowsClockwise,
-  CaretDown,
-  CheckCircle,
-  Fire,
-  MagnifyingGlass,
-  MapPin,
-  Plus,
-  SlidersHorizontal,
-  Sparkle,
-  Storefront,
-  WarningCircle,
-  X,
-} from '@phosphor-icons/react';
 import { FloatingAssistantButton } from '../components/assistant/FloatingAssistantButton';
 import { WargaAssistantDrawer } from '../components/assistant/WargaAssistantDrawer';
 import {
@@ -25,6 +8,7 @@ import {
 } from '../components/catalog/BusinessCard';
 import { CategoryPills } from '../components/catalog/CategoryPills';
 import { FilterRTRWDrawer } from '../components/catalog/FilterRTRWDrawer';
+import { HomePromoCarousel } from '../components/catalog/HomePromoCarousel';
 import { SearchBar } from '../components/catalog/SearchBar';
 import { BottomNavBar } from '../components/layout/BottomNavBar';
 import { MobileShell } from '../components/layout/MobileShell';
@@ -34,6 +18,7 @@ import { BottomSheet } from '../components/ui/BottomSheet';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
 import { BusinessListSkeleton } from '../components/ui/Skeleton';
+import { SolarIcon } from '../components/ui/SolarIcon';
 import { useBusinesses } from '../hooks/useBusinesses';
 import { useCategories } from '../hooks/useCategories';
 import { useDebounce } from '../hooks/useDebounce';
@@ -269,11 +254,11 @@ export function HomePage() {
               >
                 <span className="text-xs font-semibold text-emerald-50/90">{greeting}</span>
                 <span className="flex items-center gap-1 text-sm font-extrabold text-white">
-                  <MapPin size={15} weight="fill" className="shrink-0 text-amber-300" aria-hidden="true" />
+                  <SolarIcon name="map-point-bold-duotone" size={16} className="text-amber-300" />
                   <span className="truncate">
                     {compactWilayah ? `${compactWilayah} · Meruya Utara` : 'Meruya Utara · RW 01–11'}
                   </span>
-                  <CaretDown size={14} weight="bold" className="shrink-0 text-white/85" aria-hidden="true" />
+                  <SolarIcon name="alt-arrow-down-linear" size={15} className="text-white/85" />
                 </span>
               </button>
             </div>
@@ -334,74 +319,29 @@ export function HomePage() {
           )}
         </div>
 
-        {/* 2. ANATOMI ASLI GRAB: Ikon Bulat Kategori Langsung di Atas → Strip Layanan → Chip Filter */}
-        <section
-          aria-label="Kategori dan layanan UMKM warga"
-          className="bg-surface px-4 pt-2 pb-3.5"
-        >
-          {/* Baris Ikon Bulat Kategori Grab (Tanpa Border Kartu!) */}
-          <CategoryPills
-            categories={categories}
-            selectedCategoryId={selectedCategoryId}
-            onSelect={setSelectedCategoryId}
-            isLoading={isCategoriesLoading}
-          />
-
-          {/* Strip Layanan Ringkas Bergaya Grab Promo Pills (Ambil · Ojek · QRIS) */}
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => setIsTariffInfoOpen(true)}
-              className="flex items-center gap-2 rounded-2xl bg-brand-50 px-2.5 py-2 text-left transition-transform active:scale-95 cursor-pointer"
-            >
-              <ServiceTileArtwork type="pickup" className="h-8 w-8 shrink-0" />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-ink-primary">Ambil</p>
-                <p className="truncate text-xs font-extrabold text-brand-700">Rp 0</p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsTariffInfoOpen(true)}
-              className="flex items-center gap-2 rounded-2xl bg-orange-50 px-2.5 py-2 text-left transition-transform active:scale-95 cursor-pointer"
-            >
-              <ServiceTileArtwork type="local_delivery" className="h-8 w-8 shrink-0" />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-ink-primary">Ojek</p>
-                <p className="truncate text-xs font-extrabold text-orange-700">
-                  {lowestTariffFee >= 1000 ? `${Math.round(lowestTariffFee / 1000)}rb+` : 'Murah'}
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setOnlyQris((prev) => !prev)}
-              aria-pressed={onlyQris}
-              className={[
-                'flex items-center gap-2 rounded-2xl px-2.5 py-2 text-left transition-all active:scale-95 cursor-pointer',
-                onlyQris
-                  ? 'bg-blue-600 text-white ring-2 ring-blue-600/25'
-                  : 'bg-blue-50 text-ink-primary',
-              ].join(' ')}
-            >
-              <ServiceTileArtwork type="qris" className="h-8 w-8 shrink-0" />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold">QRIS</p>
-                <p
-                  className={`truncate text-xs font-extrabold ${
-                    onlyQris ? 'text-blue-100' : 'text-blue-700'
-                  }`}
-                >
-                  {onlyQris ? 'Aktif ✓' : 'Instan'}
-                </p>
-              </div>
-            </button>
+        {/* 2. ANATOMI ASLI GRAB: Ikon Bulat 3D Kategori → Banner Promo Geser → Chip Filter */}
+        <section aria-label="Kategori dan sorotan UMKM warga" className="bg-surface pt-2 pb-3.5">
+          <div className="px-4">
+            <CategoryPills
+              categories={categories}
+              selectedCategoryId={selectedCategoryId}
+              onSelect={setSelectedCategoryId}
+              isLoading={isCategoriesLoading}
+            />
           </div>
 
-          {/* Baris Filter Ringkas Tanpa Beban Visual */}
-          <div className="mt-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          {/* Banner Promo Visual Geser Khas Grab (Ojek 3rb · QRIS · Daftar Gratis) */}
+          {!hasActiveFilter && (
+            <HomePromoCarousel
+              lowestTariffFee={lowestTariffFee}
+              onlyQris={onlyQris}
+              onOpenTariffs={() => setIsTariffInfoOpen(true)}
+              onToggleQris={() => setOnlyQris((prev) => !prev)}
+            />
+          )}
+
+          {/* Baris Filter Ringkas Solar Bold-Duotone */}
+          <div className="mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 no-scrollbar">
             <button
               type="button"
               onClick={() => setOnlyOpen((prev) => !prev)}
@@ -413,7 +353,7 @@ export function HomePage() {
                   : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
               ].join(' ')}
             >
-              <CheckCircle size={15} weight={onlyOpen ? 'fill' : 'duotone'} aria-hidden="true" />
+              <SolarIcon name="check-circle-bold-duotone" size={16} />
               <span>Buka</span>
             </button>
 
@@ -427,8 +367,23 @@ export function HomePage() {
                   : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
               ].join(' ')}
             >
-              <SlidersHorizontal size={15} weight="bold" aria-hidden="true" />
+              <SolarIcon name="tuning-2-bold-duotone" size={16} />
               <span>{compactWilayah ?? 'RW / RT'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOnlyQris((prev) => !prev)}
+              aria-pressed={onlyQris}
+              className={[
+                'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+                onlyQris
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
+              ].join(' ')}
+            >
+              <SolarIcon name="qr-code-bold-duotone" size={16} />
+              <span>QRIS</span>
             </button>
 
             <button
@@ -443,9 +398,9 @@ export function HomePage() {
               ].join(' ')}
             >
               {sortMode === 'popular' ? (
-                <Fire size={15} weight="fill" aria-hidden="true" />
+                <SolarIcon name="fire-bold-duotone" size={16} />
               ) : (
-                <Sparkle size={15} weight="duotone" aria-hidden="true" />
+                <SolarIcon name="stars-minimalistic-bold-duotone" size={16} />
               )}
               <span>Ramai</span>
             </button>
@@ -457,7 +412,7 @@ export function HomePage() {
                 className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-brand-50 px-3.5 py-1.5 text-xs font-bold text-brand-700 cursor-pointer"
               >
                 <span>{selectedCategoryName}</span>
-                <X size={14} weight="bold" aria-hidden="true" />
+                <SolarIcon name="close-circle-bold-duotone" size={16} />
               </button>
             )}
 
@@ -467,13 +422,13 @@ export function HomePage() {
                 onClick={handleResetFilters}
                 className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
               >
-                <ArrowCounterClockwise size={15} weight="bold" aria-hidden="true" />
+                <SolarIcon name="restart-bold-duotone" size={16} />
                 <span>Reset</span>
               </button>
             )}
           </div>
 
-          <div className="mt-2.5">
+          <div className="mt-2.5 px-4">
             <InstallAppBanner />
           </div>
         </section>
@@ -494,7 +449,7 @@ export function HomePage() {
                 className="rounded-2xl border border-red-200 bg-surface p-6 text-center"
               >
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-status-rejected-bg text-status-rejected-text">
-                  <WarningCircle size={24} weight="fill" aria-hidden="true" />
+                  <SolarIcon name="danger-circle-bold-duotone" size={24} />
                 </div>
                 <h2 className="mt-3 text-lg font-bold text-ink-primary">
                   Gagal Memuat Daftar UMKM
@@ -507,7 +462,7 @@ export function HomePage() {
                     variant="primary"
                     fullWidth
                     onClick={handleRetry}
-                    leftIcon={<ArrowsClockwise size={18} weight="bold" aria-hidden="true" />}
+                    leftIcon={<SolarIcon name="refresh-bold-duotone" size={19} />}
                   >
                     Coba Lagi
                   </Button>
@@ -519,9 +474,9 @@ export function HomePage() {
               <section className="rounded-2xl border border-border-subtle bg-canvas p-6 text-center">
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-600">
                   {hasActiveFilter ? (
-                    <MagnifyingGlass size={28} weight="duotone" aria-hidden="true" />
+                    <SolarIcon name="magnifer-bold-duotone" size={28} />
                   ) : (
-                    <Storefront size={28} weight="duotone" aria-hidden="true" />
+                    <SolarIcon name="shop-2-bold-duotone" size={28} />
                   )}
                 </div>
 
@@ -563,7 +518,7 @@ export function HomePage() {
                       variant="primary"
                       fullWidth
                       onClick={handleResetFilters}
-                      leftIcon={<ArrowCounterClockwise size={18} weight="bold" aria-hidden="true" />}
+                      leftIcon={<SolarIcon name="restart-bold-duotone" size={19} />}
                     >
                       Reset Semua Filter
                     </Button>
@@ -579,7 +534,7 @@ export function HomePage() {
                         : 'bg-brand-600 text-white hover:bg-brand-700',
                     ].join(' ')}
                   >
-                    <Plus size={18} weight="bold" aria-hidden="true" />
+                    <SolarIcon name="add-circle-bold-duotone" size={20} />
                     <span>Daftarkan Usaha Gratis</span>
                   </Link>
                 </div>
@@ -596,7 +551,7 @@ export function HomePage() {
                         Populer &amp; Sedang Buka
                       </h2>
                       <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-ink-primary">
-                        <ArrowRight size={15} weight="bold" aria-hidden="true" />
+                        <SolarIcon name="arrow-right-linear" size={16} />
                       </span>
                     </div>
 
@@ -761,7 +716,7 @@ export function HomePage() {
                 : 'bottom-[max(1.25rem,env(safe-area-inset-bottom))]',
             ].join(' ')}
           >
-            <ArrowUp size={20} weight="bold" className="text-brand-700" aria-hidden="true" />
+            <SolarIcon name="arrow-up-linear" size={21} className="text-brand-700" />
           </button>
         </div>
       )}

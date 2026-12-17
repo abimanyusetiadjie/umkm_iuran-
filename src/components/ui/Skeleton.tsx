@@ -4,7 +4,7 @@ export function Skeleton({ className = '', ...props }: HTMLAttributes<HTMLDivEle
   return (
     <div
       aria-hidden="true"
-      className={['animate-pulse rounded-lg bg-slate-200', className].filter(Boolean).join(' ')}
+      className={['animate-shimmer rounded-lg', className].filter(Boolean).join(' ')}
       {...props}
     />
   );
@@ -12,16 +12,16 @@ export function Skeleton({ className = '', ...props }: HTMLAttributes<HTMLDivEle
 
 export function BusinessCardSkeleton() {
   return (
-    <article aria-hidden="true" className="flex gap-3 bg-surface py-4 min-[375px]:gap-3.5">
-      <Skeleton className="h-[96px] w-[96px] shrink-0 rounded-2xl min-[375px]:h-[112px] min-[375px]:w-[112px] sm:h-[116px] sm:w-[116px]" />
+    <article aria-hidden="true" className="flex gap-3.5 bg-surface py-4">
+      <Skeleton className="h-[98px] w-[98px] shrink-0 rounded-2xl min-[375px]:h-[108px] min-[375px]:w-[108px]" />
       <div className="flex flex-1 flex-col justify-between py-0.5">
         <div className="space-y-2">
-          <Skeleton className="h-4 w-4/5" />
-          <Skeleton className="h-3.5 w-3/4" />
-          <Skeleton className="h-3.5 w-1/2" />
+          <Skeleton className="h-4 w-4/5 rounded-full" />
+          <Skeleton className="h-3.5 w-3/4 rounded-full" />
+          <Skeleton className="h-3.5 w-1/2 rounded-full" />
         </div>
-        <div className="flex items-center justify-between pt-2">
-          <Skeleton className="h-4 w-16 rounded-full" />
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <Skeleton className="h-10 w-10 rounded-full" />
           <Skeleton className="h-10 w-24 rounded-full" />
         </div>
       </div>

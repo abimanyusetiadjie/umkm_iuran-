@@ -1,13 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowCounterClockwise,
-  CaretRight,
-  MapPin,
-  PaperPlaneTilt,
-  Storefront,
-  X,
-} from '@phosphor-icons/react';
 import { Drawer } from 'vaul';
 import {
   getAssistantReply,
@@ -19,6 +11,7 @@ import { supabase } from '../../lib/supabase';
 import { buildWhatsAppUrl } from '../../lib/whatsapp';
 import type { Business, Category } from '../../types/database';
 import { BrandLogo } from '../ui/BrandLogo';
+import { SolarIcon } from '../ui/SolarIcon';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
 
 interface ChatMessage {
@@ -160,7 +153,7 @@ export function WargaAssistantDrawer({
                   aria-label="Ulangi percakapan"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 cursor-pointer"
                 >
-                  <ArrowCounterClockwise size={20} weight="bold" aria-hidden="true" />
+                  <SolarIcon name="restart-bold-duotone" size={21} />
                 </button>
                 <button
                   type="button"
@@ -168,7 +161,7 @@ export function WargaAssistantDrawer({
                   aria-label="Tutup asisten warga"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 cursor-pointer"
                 >
-                  <X size={20} weight="bold" aria-hidden="true" />
+                  <SolarIcon name="close-circle-bold-duotone" size={22} />
                 </button>
               </div>
             </div>
@@ -217,7 +210,7 @@ export function WargaAssistantDrawer({
                               />
                             ) : (
                               <div className="flex h-full w-full items-center justify-center text-slate-400">
-                                <Storefront size={24} weight="duotone" aria-hidden="true" />
+                                <SolarIcon name="shop-2-bold-duotone" size={24} />
                               </div>
                             )}
                           </div>
@@ -227,7 +220,7 @@ export function WargaAssistantDrawer({
                               {business.name}
                             </p>
                             <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-brand-700">
-                              <MapPin size={13} weight="fill" aria-hidden="true" />
+                              <SolarIcon name="map-point-bold-duotone" size={14} />
                               <span>
                                 RT {business.rt}/RW {business.rw}
                               </span>
@@ -268,7 +261,7 @@ export function WargaAssistantDrawer({
                       className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-sm font-extrabold text-white transition-colors hover:bg-brand-700"
                     >
                       <span>{msg.actionLink.label}</span>
-                      <CaretRight size={16} weight="bold" aria-hidden="true" />
+                      <SolarIcon name="alt-arrow-right-linear" size={16} />
                     </Link>
                   )}
 
@@ -323,7 +316,7 @@ export function WargaAssistantDrawer({
               aria-label="Kirim pesan"
               className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white transition-all hover:bg-brand-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
             >
-              <PaperPlaneTilt size={20} weight="fill" aria-hidden="true" />
+              <SolarIcon name="plain-bold-duotone" size={21} />
             </button>
           </form>
         </Drawer.Content>

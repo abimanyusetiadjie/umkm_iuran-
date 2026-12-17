@@ -1,15 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Clock,
-  Fire,
-  Moped,
-  QrCode,
-  ShoppingBag,
-  Sparkle,
-  Storefront,
-} from '@phosphor-icons/react';
 import type { Business } from '../../types/database';
+import { SolarIcon } from '../ui/SolarIcon';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
 import { getCategoryTheme } from './CategoryPills';
 
@@ -19,9 +11,9 @@ export interface BusinessCardProps {
 }
 
 /**
- * Pure GrabFood Clean List Row dengan Phosphor Duotone/Fill Icons:
- * - Foto rounded-2xl di kiri dengan lencana BUKA/TUTUP, QRIS & RW.
- * - Kanan: Judul tegas, meta ringkas (Kategori · 🛵 15m · Patokan), harga & aksi Pesan + WA.
+ * Pure GrabFood Clean List Row dengan Solar Bold-Duotone Icons:
+ * - Foto rounded-2xl di kiri dengan badge BUKA/TUTUP, QRIS & RW.
+ * - Kanan: 3 baris lega & tombol pill Pesan + WA.
  */
 export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
@@ -70,7 +62,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-400">
-            <Storefront size={32} weight="duotone" aria-hidden="true" />
+            <SolarIcon name="shop-2-bold-duotone" size={32} />
           </div>
         )}
 
@@ -92,7 +84,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
             title="Terima QRIS"
             className="pointer-events-none absolute top-1.5 right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-md bg-blue-600 text-white shadow-xs"
           >
-            <QrCode size={13} weight="bold" aria-hidden="true" />
+            <SolarIcon name="qr-code-bold-duotone" size={14} />
           </span>
         )}
 
@@ -115,7 +107,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
                   ·
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-brand-700">
-                  <Moped size={14} weight="fill" aria-hidden="true" />
+                  <SolarIcon name="scooter-bold-duotone" size={15} />
                   <span>{prepMinutes}m</span>
                 </span>
               </>
@@ -134,9 +126,13 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
             )}
             <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-slate-500">
               {hasClicks ? (
-                <Fire size={14} weight="fill" className="text-amber-500" aria-hidden="true" />
+                <SolarIcon name="fire-bold-duotone" size={15} className="text-amber-500" />
               ) : (
-                <Sparkle size={14} weight="fill" className="text-brand-600" aria-hidden="true" />
+                <SolarIcon
+                  name="stars-minimalistic-bold-duotone"
+                  size={15}
+                  className="text-brand-600"
+                />
               )}
               <span>{hasClicks ? business.wa_clicks : 'Baru'}</span>
             </span>
@@ -166,12 +162,12 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
           >
             {isOpen ? (
               <>
-                <ShoppingBag size={15} weight="fill" aria-hidden="true" />
+                <SolarIcon name="bag-4-bold-duotone" size={16} />
                 <span>Pesan</span>
               </>
             ) : (
               <>
-                <Clock size={15} weight="bold" aria-hidden="true" />
+                <SolarIcon name="clock-circle-bold-duotone" size={16} />
                 <span>Menu</span>
               </>
             )}
@@ -183,7 +179,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
 }
 
 /**
- * Kartu Horizontal Carousel Clean ("Populer & Buka") bergaya GrabFood.
+ * Kartu Horizontal Carousel Clean ("Populer & Buka") bergaya GrabFood + Solar Bold-Duotone.
  */
 export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
@@ -226,7 +222,7 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-400">
-            <Storefront size={30} weight="duotone" aria-hidden="true" />
+            <SolarIcon name="shop-2-bold-duotone" size={30} />
           </div>
         )}
 
@@ -241,7 +237,7 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
 
         {hasQris && (
           <span className="pointer-events-none absolute top-2 right-2 inline-flex h-5 w-5 items-center justify-center rounded-md bg-blue-600 text-white">
-            <QrCode size={13} weight="bold" aria-hidden="true" />
+            <SolarIcon name="qr-code-bold-duotone" size={14} />
           </span>
         )}
 
@@ -263,9 +259,13 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
         <div className="mt-2 flex items-center justify-between gap-2">
           <span className="inline-flex min-w-0 items-center gap-0.5 text-xs font-bold text-slate-500">
             {hasClicks ? (
-              <Fire size={14} weight="fill" className="text-amber-500" aria-hidden="true" />
+              <SolarIcon name="fire-bold-duotone" size={15} className="text-amber-500" />
             ) : (
-              <Sparkle size={14} weight="fill" className="text-brand-600" aria-hidden="true" />
+              <SolarIcon
+                name="stars-minimalistic-bold-duotone"
+                size={15}
+                className="text-brand-600"
+              />
             )}
             <span>{hasClicks ? business.wa_clicks : 'Baru'}</span>
           </span>

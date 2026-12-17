@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BookOpen, GearSix, Receipt, Storefront } from '@phosphor-icons/react';
+import { SolarIcon } from '../ui/SolarIcon';
 
 export type MerchantSectionTab = 'orders' | 'menu' | 'settings';
 
@@ -11,8 +11,7 @@ export interface MerchantBottomBarProps {
 }
 
 /**
- * Pure GrabMerchant Bottom Navigation Bar khusus ROLE PENGUSAHA (/toko):
- * Putih bersih tanpa kapsul oval, ikon Phosphor `fill` Grab Green (#00B14F) saat aktif.
+ * Pure GrabMerchant Bottom Navigation Bar dengan Solar Bold-Duotone ↔ Linear.
  */
 export function MerchantBottomBar({
   activeTab,
@@ -22,7 +21,7 @@ export function MerchantBottomBar({
 }: MerchantBottomBarProps) {
   const getBtnClass = (active: boolean) =>
     [
-      'relative flex min-h-[54px] flex-col items-center justify-center gap-1 pt-1.5 pb-1 transition-transform active:scale-95 cursor-pointer',
+      'relative flex min-h-[54px] flex-col items-center justify-center gap-1 pt-1 pb-1 transition-transform active:scale-95 cursor-pointer',
       active ? 'text-brand-600' : 'text-slate-500 hover:text-ink-primary',
     ].join(' ');
 
@@ -35,7 +34,7 @@ export function MerchantBottomBar({
   return (
     <nav
       aria-label="Navigasi Dashboard Pemilik Toko"
-      className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-slate-100 bg-surface px-2 pt-1 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,0.06)]"
+      className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-slate-100 bg-surface px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-4px_18px_rgba(15,23,42,0.06)]"
     >
       <div className="grid grid-cols-4 items-stretch">
         <button
@@ -45,11 +44,10 @@ export function MerchantBottomBar({
           className={getBtnClass(activeTab === 'orders')}
         >
           <span className="relative">
-            <Receipt
+            <SolarIcon
+              name={activeTab === 'orders' ? 'bill-list-bold-duotone' : 'bill-list-linear'}
               size={24}
-              weight={activeTab === 'orders' ? 'fill' : 'regular'}
               className={activeTab === 'orders' ? 'animate-tab-pop' : ''}
-              aria-hidden="true"
             />
             {pendingOrdersCount > 0 && (
               <span className="absolute -top-1.5 -right-3 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-xs leading-none font-extrabold text-white">
@@ -67,11 +65,10 @@ export function MerchantBottomBar({
           className={getBtnClass(activeTab === 'menu')}
         >
           <span className="relative">
-            <BookOpen
+            <SolarIcon
+              name={activeTab === 'menu' ? 'book-2-bold-duotone' : 'book-2-linear'}
               size={24}
-              weight={activeTab === 'menu' ? 'fill' : 'regular'}
               className={activeTab === 'menu' ? 'animate-tab-pop' : ''}
-              aria-hidden="true"
             />
             {menuCount > 0 && (
               <span className="absolute -top-1.5 -right-3 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-slate-200 px-1 text-xs leading-none font-extrabold text-slate-700">
@@ -88,20 +85,19 @@ export function MerchantBottomBar({
           aria-current={activeTab === 'settings' ? 'page' : undefined}
           className={getBtnClass(activeTab === 'settings')}
         >
-          <GearSix
+          <SolarIcon
+            name={activeTab === 'settings' ? 'settings-bold-duotone' : 'settings-linear'}
             size={24}
-            weight={activeTab === 'settings' ? 'fill' : 'regular'}
             className={activeTab === 'settings' ? 'animate-tab-pop' : ''}
-            aria-hidden="true"
           />
           <span className={getLabelClass(activeTab === 'settings')}>QRIS &amp; Toko</span>
         </button>
 
         <Link
           to="/"
-          className="relative flex min-h-[54px] flex-col items-center justify-center gap-1 pt-1.5 pb-1 text-slate-500 transition-transform hover:text-ink-primary active:scale-95"
+          className="relative flex min-h-[54px] flex-col items-center justify-center gap-1 pt-1 pb-1 text-slate-500 transition-transform hover:text-ink-primary active:scale-95"
         >
-          <Storefront size={24} weight="regular" aria-hidden="true" />
+          <SolarIcon name="shop-2-linear" size={24} />
           <span className="max-w-full truncate text-xs leading-none font-semibold tracking-tight text-slate-500">
             Katalog
           </span>

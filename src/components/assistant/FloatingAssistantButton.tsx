@@ -1,4 +1,4 @@
-import { ChatCircleDots } from '@phosphor-icons/react';
+import { SolarIcon } from '../ui/SolarIcon';
 
 export interface FloatingAssistantButtonProps {
   onClick: () => void;
@@ -8,7 +8,7 @@ export interface FloatingAssistantButtonProps {
 }
 
 /**
- * Floating Assistant Button gaya Grab Green (#00B14F) dengan Phosphor `fill` ChatCircleDots.
+ * Floating Assistant Button Grab Green (#00B14F) dengan Solar Bold-Duotone Chat.
  */
 export function FloatingAssistantButton({
   onClick,
@@ -36,7 +36,7 @@ export function FloatingAssistantButton({
           bottomClass,
         ].join(' ')}
       >
-        <ChatCircleDots size={22} weight="fill" className="shrink-0" aria-hidden="true" />
+        <SolarIcon name="chat-round-dots-bold-duotone" size={23} />
         {isExtended && (
           <span className="text-sm font-extrabold tracking-tight whitespace-nowrap">Tanya</span>
         )}

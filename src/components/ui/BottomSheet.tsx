@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { X } from '@phosphor-icons/react';
 import { Drawer } from 'vaul';
+import { SolarIcon } from './SolarIcon';
 
 export interface BottomSheetProps {
   isOpen: boolean;
@@ -12,7 +12,7 @@ export interface BottomSheetProps {
 }
 
 /**
- * Swipeable Native Bottom Sheet ditenagai `vaul` + ikon Phosphor bergaya Grab.
+ * Swipeable Native Bottom Sheet ditenagai `vaul` + Solar Bold-Duotone Close icon.
  */
 export function BottomSheet({
   isOpen,
@@ -55,9 +55,9 @@ export function BottomSheet({
               type="button"
               onClick={onClose}
               aria-label="Tutup panel"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink-primary active:scale-95 cursor-pointer"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-ink-primary active:scale-95 cursor-pointer"
             >
-              <X size={18} weight="bold" aria-hidden="true" />
+              <SolarIcon name="close-circle-bold-duotone" size={24} />
             </button>
           </div>
 
