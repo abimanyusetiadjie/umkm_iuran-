@@ -1,16 +1,23 @@
 import { Link } from 'react-router-dom';
+import {
+  BookOpen,
+  CaretRight,
+  Moped,
+  Power,
+  QrCode,
+  SealCheck,
+} from '@phosphor-icons/react';
 import { BottomNavBar } from '../components/layout/BottomNavBar';
 import { MobileShell } from '../components/layout/MobileShell';
 import { RoleArtwork } from '../components/ui/AppArtwork';
 import { BrandLogo } from '../components/ui/BrandLogo';
-import { MaterialIcon } from '../components/ui/MaterialIcon';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { hasSavedMerchantSession } from '../lib/commerce';
 import { KELURAHAN_PROFILE } from '../lib/kelurahan';
 
 /**
- * Pusat Mitra & Pengurus (/mitra) bergaya Android Material 3 Native Hub:
- * Dominan kartu ilustrasi multi-warna + Google Material Symbols + transisi halus.
+ * Pusat Mitra & Pengurus (/mitra) bergaya Grab Account / Partner Hub:
+ * Header Grab Green #00B14F + kartu ilustrasi bersih tanpa garis berat + Phosphor Duotone.
  */
 export function PartnerHubPage() {
   usePageTitle('Mitra & Pengurus');
@@ -19,7 +26,6 @@ export function PartnerHubPage() {
   return (
     <MobileShell>
       <div className="animate-page-enter flex min-h-dvh flex-col bg-canvas">
-        {/* Header Hijau Ringkas Khas Grab */}
         <header className="bg-brand-600 px-4 pt-[max(0.85rem,env(safe-area-inset-top))] pb-7 text-white">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -28,14 +34,14 @@ export function PartnerHubPage() {
                 <h1 className="truncate text-base font-extrabold tracking-tight text-white">
                   Mitra &amp; Pengurus
                 </h1>
-                <p className="truncate text-xs font-medium text-emerald-100">
+                <p className="truncate text-xs font-medium text-emerald-50/90">
                   {KELURAHAN_PROFILE.name}
                 </p>
               </div>
             </div>
 
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold text-white">
-              <MaterialIcon name="verified" filled size={15} className="text-emerald-200" />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/20 px-3 py-1 text-xs font-extrabold text-white">
+              <SealCheck size={15} weight="fill" className="text-lime-200" aria-hidden="true" />
               <span>Belanja 0-Login</span>
             </span>
           </div>
@@ -46,7 +52,7 @@ export function PartnerHubPage() {
           <section aria-label="Akses Mitra UMKM" className="grid grid-cols-2 gap-3">
             <Link
               to="/toko"
-              className="group flex flex-col items-center rounded-3xl border border-emerald-200 bg-surface p-4 text-center shadow-sm transition-all hover:border-brand-600 active:scale-[0.97]"
+              className="group flex flex-col items-center rounded-3xl bg-surface p-4 text-center shadow-[0_2px_14px_rgba(15,23,42,0.06)] transition-transform active:scale-[0.97]"
             >
               <RoleArtwork
                 role="merchant"
@@ -66,7 +72,7 @@ export function PartnerHubPage() {
             <Link
               to="/daftar"
               state={{ fromInternal: true }}
-              className="group flex flex-col items-center rounded-3xl border border-orange-200/80 bg-surface p-4 text-center shadow-sm transition-all hover:border-orange-500 active:scale-[0.97]"
+              className="group flex flex-col items-center rounded-3xl bg-surface p-4 text-center shadow-[0_2px_14px_rgba(15,23,42,0.06)] transition-transform active:scale-[0.97]"
             >
               <RoleArtwork
                 role="register"
@@ -82,7 +88,7 @@ export function PartnerHubPage() {
           {/* 2. Kartu Role 3: Pengurus RT / RW */}
           <Link
             to="/admin"
-            className="group flex items-center justify-between gap-3 rounded-3xl border border-slate-200 bg-surface p-4 shadow-xs transition-all hover:border-slate-400 active:scale-[0.99]"
+            className="group flex items-center justify-between gap-3 rounded-3xl bg-surface p-4 shadow-[0_2px_14px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.99]"
           >
             <div className="flex min-w-0 items-center gap-3.5">
               <RoleArtwork role="admin" className="h-14 w-14 shrink-0" />
@@ -99,40 +105,40 @@ export function PartnerHubPage() {
               </div>
             </div>
 
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-transform group-hover:translate-x-0.5">
-              <MaterialIcon name="chevron_right" size={22} />
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-transform group-hover:translate-x-0.5">
+              <CaretRight size={18} weight="bold" aria-hidden="true" />
             </span>
           </Link>
 
-          {/* 3. Strip 4 Ikon Fitur Google Material (Visual Tanpa Paragraf!) */}
+          {/* 3. Strip 4 Ikon Fitur Grab Phosphor Duotone */}
           <section
             aria-label="Fitur utama ekosistem"
-            className="grid grid-cols-4 gap-2 rounded-3xl border border-slate-200 bg-surface p-3 shadow-xs"
+            className="grid grid-cols-4 gap-2 rounded-3xl bg-surface p-3.5 shadow-[0_2px_14px_rgba(15,23,42,0.04)]"
           >
             <div className="flex flex-col items-center gap-1.5 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 text-brand-600">
-                <MaterialIcon name="power_settings_new" weight={600} size={22} />
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+                <Power size={22} weight="duotone" aria-hidden="true" />
               </span>
               <span className="text-xs font-bold text-ink-primary">Buka/Tutup</span>
             </div>
 
             <div className="flex flex-col items-center gap-1.5 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">
-                <MaterialIcon name="menu_book" filled size={22} />
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-orange-50 text-orange-600">
+                <BookOpen size={22} weight="duotone" aria-hidden="true" />
               </span>
               <span className="text-xs font-bold text-ink-primary">Menu</span>
             </div>
 
             <div className="flex flex-col items-center gap-1.5 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                <MaterialIcon name="qr_code_scanner" weight={600} size={22} />
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+                <QrCode size={22} weight="duotone" aria-hidden="true" />
               </span>
               <span className="text-xs font-bold text-ink-primary">QRIS Asli</span>
             </div>
 
             <div className="flex flex-col items-center gap-1.5 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
-                <MaterialIcon name="delivery_dining" filled size={22} />
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+                <Moped size={22} weight="duotone" aria-hidden="true" />
               </span>
               <span className="text-xs font-bold text-ink-primary">Ojek RW</span>
             </div>

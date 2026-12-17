@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
+import { X } from '@phosphor-icons/react';
 import { Drawer } from 'vaul';
-import { MaterialIcon } from './MaterialIcon';
 
 export interface BottomSheetProps {
   isOpen: boolean;
@@ -12,9 +12,7 @@ export interface BottomSheetProps {
 }
 
 /**
- * Swipeable Native-Feel Bottom Sheet ditenagai oleh `vaul`:
- * - Warga dapat menarik/geser laci ke bawah dengan jari (swipe-to-dismiss) dengan fisika pegas Android/iOS.
- * - Area konten tetap dapat di-scroll dengan halus tanpa mengganggu gestur tarik.
+ * Swipeable Native Bottom Sheet ditenagai `vaul` + ikon Phosphor bergaya Grab.
  */
 export function BottomSheet({
   isOpen,
@@ -34,16 +32,12 @@ export function BottomSheet({
     >
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-50 bg-slate-900/50 transition-opacity" />
-        <Drawer.Content
-          aria-describedby={description ? undefined : undefined}
-          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-3xl border-t border-border-subtle bg-surface shadow-2xl focus:outline-none"
-        >
-          {/* Handle bar resmi yang bisa ditarik ke bawah */}
+        <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-3xl border-t border-slate-100 bg-surface shadow-2xl focus:outline-none">
           <div className="flex justify-center pt-3 pb-1">
-            <Drawer.Handle className="h-1.5 w-12 rounded-full bg-slate-300" />
+            <Drawer.Handle className="h-1.5 w-11 rounded-full bg-slate-300" />
           </div>
 
-          <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-5 pt-2 pb-3.5">
+          <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 pt-2 pb-3.5">
             <div className="min-w-0">
               <Drawer.Title className="text-lg font-extrabold tracking-tight text-ink-primary">
                 {title}
@@ -61,9 +55,9 @@ export function BottomSheet({
               type="button"
               onClick={onClose}
               aria-label="Tutup panel"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-slate-100 hover:text-ink-primary active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 cursor-pointer"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink-primary active:scale-95 cursor-pointer"
             >
-              <MaterialIcon name="close" size={22} />
+              <X size={18} weight="bold" aria-hidden="true" />
             </button>
           </div>
 
@@ -75,7 +69,7 @@ export function BottomSheet({
           </div>
 
           {footer && (
-            <div className="border-t border-border-subtle bg-surface px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] min-[375px]:px-5">
+            <div className="border-t border-slate-100 bg-surface px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] min-[375px]:px-5">
               {footer}
             </div>
           )}

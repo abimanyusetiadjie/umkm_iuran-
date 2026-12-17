@@ -1,15 +1,15 @@
 import { useState } from 'react';
+import { ArrowSquareOut, MagnifyingGlassPlus } from '@phosphor-icons/react';
 import type { Business } from '../../types/database';
 import { ServiceTileArtwork } from '../ui/AppArtwork';
 import { ImageLightbox } from '../ui/ImageLightbox';
-import { MaterialIcon } from '../ui/MaterialIcon';
 
 export interface RealQrisCardProps {
   business: Business;
 }
 
 /**
- * Kartu QRIS Pembayaran Asli UMKM bergaya Android Material 3 minimalis.
+ * Kartu QRIS Pembayaran Asli UMKM bergaya Grab minimalis (Phosphor icons).
  */
 export function RealQrisCard({ business }: RealQrisCardProps) {
   const [isZoomOpen, setIsZoomOpen] = useState(false);
@@ -21,7 +21,7 @@ export function RealQrisCard({ business }: RealQrisCardProps) {
     return (
       <section
         aria-label="Metode pembayaran"
-        className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-surface p-3.5 shadow-xs"
+        className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)]"
       >
         <div className="flex min-w-0 items-center gap-3">
           <ServiceTileArtwork type="cash" className="h-11 w-11 shrink-0" />
@@ -40,7 +40,7 @@ export function RealQrisCard({ business }: RealQrisCardProps) {
   return (
     <section
       aria-labelledby="qris-payment-heading"
-      className="rounded-2xl border border-blue-200/80 bg-surface p-4 shadow-xs"
+      className="rounded-3xl bg-surface p-4 shadow-[0_2px_12px_rgba(15,23,42,0.05)]"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -76,7 +76,7 @@ export function RealQrisCard({ business }: RealQrisCardProps) {
             className="mx-auto max-h-56 w-full rounded-xl bg-slate-50 object-contain"
           />
           <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-slate-900/85 px-2.5 py-1 text-xs font-bold text-white">
-            <MaterialIcon name="zoom_in" size={15} />
+            <MagnifyingGlassPlus size={14} weight="bold" aria-hidden="true" />
             <span>Zoom</span>
           </span>
         </button>
@@ -85,9 +85,9 @@ export function RealQrisCard({ business }: RealQrisCardProps) {
           <button
             type="button"
             onClick={() => setIsZoomOpen(true)}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-canvas px-3 py-2 text-xs font-extrabold text-ink-primary hover:bg-slate-100 cursor-pointer"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-slate-100 px-3 py-2 text-xs font-extrabold text-ink-primary hover:bg-slate-200/70 cursor-pointer"
           >
-            <MaterialIcon name="zoom_in" size={18} className="text-brand-600" />
+            <MagnifyingGlassPlus size={16} weight="bold" className="text-brand-600" aria-hidden="true" />
             <span>Perbesar</span>
           </button>
 
@@ -95,9 +95,9 @@ export function RealQrisCard({ business }: RealQrisCardProps) {
             href={business.qris_image_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-blue-700"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-blue-700"
           >
-            <MaterialIcon name="open_in_new" size={17} />
+            <ArrowSquareOut size={16} weight="bold" aria-hidden="true" />
             <span>Simpan QRIS</span>
           </a>
         </div>

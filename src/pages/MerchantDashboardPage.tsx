@@ -7,6 +7,27 @@ import {
   type FormEvent,
 } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowSquareOut,
+  ArrowsClockwise,
+  BookOpen,
+  CheckCircle,
+  Eye,
+  EyeSlash,
+  Key,
+  Moped,
+  PencilSimple,
+  Plus,
+  Power,
+  QrCode,
+  Receipt,
+  SignOut,
+  Storefront,
+  Trash,
+  WarningCircle,
+  XCircle,
+} from '@phosphor-icons/react';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { MobileShell } from '../components/layout/MobileShell';
@@ -18,7 +39,6 @@ import { RoleArtwork, ServiceTileArtwork } from '../components/ui/AppArtwork';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { Button } from '../components/ui/Button';
 import { ImageLightbox } from '../components/ui/ImageLightbox';
-import { MaterialIcon } from '../components/ui/MaterialIcon';
 import { Skeleton } from '../components/ui/Skeleton';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -479,7 +499,7 @@ export function MerchantDashboardPage() {
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
-                  <MaterialIcon name="storefront" filled size={22} />
+                  <Storefront size={22} weight="fill" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
@@ -511,10 +531,11 @@ export function MerchantDashboardPage() {
                   title="Muat ulang"
                   className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 cursor-pointer"
                 >
-                  <MaterialIcon
-                    name="refresh"
-                    size={21}
+                  <ArrowsClockwise
+                    size={19}
+                    weight="bold"
                     className={isLoadingData ? 'animate-spin' : ''}
+                    aria-hidden="true"
                   />
                 </button>
                 <button
@@ -524,7 +545,7 @@ export function MerchantDashboardPage() {
                   title="Keluar Toko"
                   className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-rose-500/90 text-white transition-colors hover:bg-rose-600 cursor-pointer"
                 >
-                  <MaterialIcon name="logout" size={20} />
+                  <SignOut size={19} weight="bold" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -536,7 +557,7 @@ export function MerchantDashboardPage() {
               to="/mitra"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100"
             >
-              <MaterialIcon name="arrow_back" size={22} />
+              <ArrowLeft size={20} weight="bold" aria-hidden="true" />
               <span>Pusat Mitra</span>
             </Link>
             <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-extrabold text-brand-700">
@@ -591,7 +612,7 @@ export function MerchantDashboardPage() {
                   role="alert"
                   className="flex items-start gap-2 rounded-xl border border-red-200 bg-status-rejected-bg p-3 text-sm font-semibold text-status-rejected-text"
                 >
-                  <MaterialIcon name="error" filled size={18} className="mt-0.5" />
+                  <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{authError}</span>
                 </div>
               )}
@@ -625,9 +646,9 @@ export function MerchantDashboardPage() {
                     className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
                   >
                     {showPin ? (
-                      <MaterialIcon name="visibility_off" size={18} />
+                      <EyeSlash size={17} weight="bold" aria-hidden="true" />
                     ) : (
-                      <MaterialIcon name="visibility" size={18} />
+                      <Eye size={17} weight="bold" aria-hidden="true" />
                     )}
                     <span>{showPin ? 'Tutup' : 'Lihat'}</span>
                   </button>
@@ -678,7 +699,7 @@ export function MerchantDashboardPage() {
                 fullWidth
                 isLoading={isLoggingIn}
                 disabled={isLoggingIn}
-                leftIcon={<MaterialIcon name="key" size={20} />}
+                leftIcon={<Key size={19} weight="bold" aria-hidden="true" />}
               >
                 {isLoggingIn ? 'Memeriksa...' : 'Buka Mode Penjual'}
               </Button>
@@ -750,7 +771,7 @@ export function MerchantDashboardPage() {
                       {isTogglingOpen ? (
                         <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                       ) : (
-                        <MaterialIcon name="power_settings_new" weight={600} size={22} />
+                        <Power size={21} weight="bold" aria-hidden="true" />
                       )}
                     </span>
                   </button>
@@ -767,7 +788,7 @@ export function MerchantDashboardPage() {
                     to={`/usaha/${merchant.slug}`}
                     className="mt-2.5 inline-flex items-center gap-1 text-xs font-extrabold text-brand-700 hover:underline"
                   >
-                    <MaterialIcon name="open_in_new" size={15} />
+                    <ArrowSquareOut size={14} weight="bold" aria-hidden="true" />
                     <span>Lihat Toko di Katalog</span>
                   </Link>
                 )}
@@ -785,8 +806,8 @@ export function MerchantDashboardPage() {
                       : 'border-slate-200 bg-surface hover:bg-slate-50',
                   ].join(' ')}
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-brand-700">
-                    <MaterialIcon name="receipt_long" filled size={20} />
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+                    <Receipt size={20} weight="duotone" aria-hidden="true" />
                   </span>
                   <p className="mt-1.5 text-lg leading-none font-extrabold text-ink-primary tabular-nums">
                     {pendingOrdersCount}
@@ -804,8 +825,8 @@ export function MerchantDashboardPage() {
                       : 'border-slate-200 bg-surface hover:bg-slate-50',
                   ].join(' ')}
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
-                    <MaterialIcon name="menu_book" filled size={20} />
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 text-orange-600">
+                    <BookOpen size={20} weight="duotone" aria-hidden="true" />
                   </span>
                   <p className="mt-1.5 text-lg leading-none font-extrabold text-ink-primary tabular-nums">
                     {availableItemsCount}/{items.length}
@@ -884,7 +905,7 @@ export function MerchantDashboardPage() {
 
                           <div className="space-y-1 text-xs text-slate-700">
                             <p className="flex items-center gap-1.5 font-bold text-ink-primary">
-                              <MaterialIcon name="delivery_dining" filled size={17} className="text-brand-600" />
+                              <Moped size={17} weight="fill" className="text-brand-600" aria-hidden="true" />
                               <span>{FULFILLMENT_LABELS[order.fulfillment_type].title}</span>
                               {order.delivery_fee > 0 && (
                                 <span className="text-brand-700">
@@ -920,7 +941,7 @@ export function MerchantDashboardPage() {
                               onClick={() => setZoomProofUrl(order.payment_proof_url)}
                               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-800 cursor-pointer"
                             >
-                              <MaterialIcon name="qr_code_scanner" size={17} />
+                              <QrCode size={16} weight="bold" aria-hidden="true" />
                               <span>Lihat Bukti Bayar QRIS</span>
                             </button>
                           )}
@@ -939,7 +960,7 @@ export function MerchantDashboardPage() {
                                     order.payment_proof_url ? 'paid' : undefined
                                   )
                                 }
-                                leftIcon={<MaterialIcon name="check_circle" filled size={18} />}
+                                leftIcon={<CheckCircle size={17} weight="fill" aria-hidden="true" />}
                                 className="flex-1"
                               >
                                 Terima &amp; Proses
@@ -954,7 +975,7 @@ export function MerchantDashboardPage() {
                                 onClick={() =>
                                   void handleUpdateOrderStatus(order.id, 'ready_or_delivering')
                                 }
-                                leftIcon={<MaterialIcon name="delivery_dining" filled size={18} />}
+                                leftIcon={<Moped size={17} weight="fill" aria-hidden="true" />}
                                 className="flex-1"
                               >
                                 {order.fulfillment_type === 'local_delivery'
@@ -971,7 +992,7 @@ export function MerchantDashboardPage() {
                                 onClick={() =>
                                   void handleUpdateOrderStatus(order.id, 'completed', 'paid')
                                 }
-                                leftIcon={<MaterialIcon name="check_circle" filled size={18} />}
+                                leftIcon={<CheckCircle size={17} weight="fill" aria-hidden="true" />}
                                 className="flex-1"
                               >
                                 Tandai Selesai &amp; Lunas
@@ -1002,7 +1023,7 @@ export function MerchantDashboardPage() {
                                 aria-label={`Batalkan pesanan ${order.order_code}`}
                                 className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
                               >
-                                <MaterialIcon name="cancel" size={19} />
+                                <XCircle size={19} weight="bold" aria-hidden="true" />
                               </button>
                             )}
                           </div>
@@ -1020,7 +1041,7 @@ export function MerchantDashboardPage() {
                     variant="primary"
                     fullWidth
                     onClick={() => openItemModal()}
-                    leftIcon={<MaterialIcon name="add" weight={600} size={20} />}
+                    leftIcon={<Plus size={19} weight="bold" aria-hidden="true" />}
                   >
                     Tambah Produk / Jasa Baru
                   </Button>
@@ -1068,7 +1089,7 @@ export function MerchantDashboardPage() {
                               onClick={() => openItemModal(item)}
                               className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 text-xs font-bold text-ink-primary hover:bg-slate-50 cursor-pointer"
                             >
-                              <MaterialIcon name="edit" size={16} />
+                              <PencilSimple size={15} weight="bold" aria-hidden="true" />
                               <span>Edit</span>
                             </button>
                             <button
@@ -1076,7 +1097,7 @@ export function MerchantDashboardPage() {
                               onClick={() => void handleDeleteItem(item)}
                               className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 text-xs font-bold text-red-700 hover:bg-red-100 cursor-pointer"
                             >
-                              <MaterialIcon name="delete" size={16} />
+                              <Trash size={15} weight="bold" aria-hidden="true" />
                               <span>Hapus</span>
                             </button>
                           </div>
@@ -1093,7 +1114,7 @@ export function MerchantDashboardPage() {
                   {/* Unggah QRIS Pembayaran Asli */}
                   <section className="space-y-3 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs">
                     <div className="flex items-center gap-2">
-                      <MaterialIcon name="qr_code_scanner" size={22} className="text-blue-700" />
+                      <QrCode size={22} weight="duotone" className="text-blue-700" aria-hidden="true" />
                       <h2 className="text-base font-extrabold text-ink-primary">
                         QRIS Pembayaran Asli Toko
                       </h2>
@@ -1129,7 +1150,7 @@ export function MerchantDashboardPage() {
                         isUploadingQris ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                          <MaterialIcon name="qr_code_2" size={18} className="text-blue-700" />
+                          <QrCode size={17} weight="bold" className="text-blue-700" aria-hidden="true" />
                         )
                       }
                     >

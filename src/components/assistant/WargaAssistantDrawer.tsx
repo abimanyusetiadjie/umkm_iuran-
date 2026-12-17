@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  ArrowCounterClockwise,
+  CaretRight,
+  MapPin,
+  PaperPlaneTilt,
+  Storefront,
+  X,
+} from '@phosphor-icons/react';
 import { Drawer } from 'vaul';
 import {
   getAssistantReply,
@@ -11,7 +19,6 @@ import { supabase } from '../../lib/supabase';
 import { buildWhatsAppUrl } from '../../lib/whatsapp';
 import type { Business, Category } from '../../types/database';
 import { BrandLogo } from '../ui/BrandLogo';
-import { MaterialIcon } from '../ui/MaterialIcon';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
 
 interface ChatMessage {
@@ -39,7 +46,7 @@ function createWelcomeMessage(): ChatMessage {
 }
 
 /**
- * Asisten Chat Warga menggunakan `vaul` Swipeable Drawer + Google Material Symbols Rounded.
+ * Asisten Chat Warga menggunakan `vaul` Swipeable Drawer + ikon Phosphor bergaya Grab.
  */
 export function WargaAssistantDrawer({
   isOpen,
@@ -126,11 +133,10 @@ export function WargaAssistantDrawer({
     >
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-50 bg-slate-900/50 transition-opacity" />
-        <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[85dvh] max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border-t border-border-subtle bg-canvas shadow-2xl focus:outline-none">
-          {/* Header Chat Emerald yang bisa ditarik ke bawah untuk tutup */}
+        <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[85dvh] max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border-t border-slate-100 bg-canvas shadow-2xl focus:outline-none">
           <div className="bg-brand-600 px-4 pt-2.5 pb-3.5 text-white">
             <div className="mb-2 flex justify-center">
-              <Drawer.Handle className="h-1.5 w-12 rounded-full bg-white/35" />
+              <Drawer.Handle className="h-1.5 w-11 rounded-full bg-white/40" />
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -140,8 +146,8 @@ export function WargaAssistantDrawer({
                   <Drawer.Title className="truncate text-base font-extrabold leading-tight text-white">
                     Asisten {KELURAHAN_PROFILE.appName}
                   </Drawer.Title>
-                  <Drawer.Description className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-emerald-100">
-                    <span className="h-2 w-2 rounded-full bg-emerald-300" aria-hidden="true" />
+                  <Drawer.Description className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-emerald-50">
+                    <span className="h-2 w-2 rounded-full bg-lime-300" aria-hidden="true" />
                     <span>Online · {KELURAHAN_PROFILE.name}</span>
                   </Drawer.Description>
                 </div>
@@ -152,23 +158,22 @@ export function WargaAssistantDrawer({
                   type="button"
                   onClick={handleResetChat}
                   aria-label="Ulangi percakapan"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-emerald-100 transition-colors hover:bg-white/15 hover:text-white cursor-pointer"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 cursor-pointer"
                 >
-                  <MaterialIcon name="restart_alt" size={21} />
+                  <ArrowCounterClockwise size={20} weight="bold" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Tutup asisten warga"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-emerald-100 transition-colors hover:bg-white/15 hover:text-white cursor-pointer"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 cursor-pointer"
                 >
-                  <MaterialIcon name="close" size={22} />
+                  <X size={20} weight="bold" aria-hidden="true" />
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Daftar Pesan */}
           <div
             data-vaul-no-drag=""
             className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-4 py-4"
@@ -189,19 +194,18 @@ export function WargaAssistantDrawer({
                       'max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-line break-words shadow-xs',
                       msg.sender === 'user'
                         ? 'rounded-br-md bg-brand-600 text-white font-medium'
-                        : 'rounded-bl-md border border-border-subtle bg-surface text-ink-primary',
+                        : 'rounded-bl-md border border-slate-100 bg-surface text-ink-primary',
                     ].join(' ')}
                   >
                     {msg.text}
                   </div>
 
-                  {/* Kartu Hasil UMKM Langsung di Dalam Chat */}
                   {msg.businesses && msg.businesses.length > 0 && (
                     <div className="w-full space-y-2">
                       {msg.businesses.map((business) => (
                         <div
                           key={business.id}
-                          className="flex items-center gap-3 rounded-2xl border border-border-subtle bg-surface p-2.5 shadow-xs"
+                          className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-surface p-2.5 shadow-xs"
                         >
                           <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">
                             {business.image_url ? (
@@ -213,7 +217,7 @@ export function WargaAssistantDrawer({
                               />
                             ) : (
                               <div className="flex h-full w-full items-center justify-center text-slate-400">
-                                <MaterialIcon name="storefront" size={24} />
+                                <Storefront size={24} weight="duotone" aria-hidden="true" />
                               </div>
                             )}
                           </div>
@@ -222,13 +226,8 @@ export function WargaAssistantDrawer({
                             <p className="truncate text-sm font-extrabold text-ink-primary">
                               {business.name}
                             </p>
-                            <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-emerald-800">
-                              <MaterialIcon
-                                name="location_on"
-                                filled
-                                size={14}
-                                className="text-brand-600"
-                              />
+                            <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-brand-700">
+                              <MapPin size={13} weight="fill" aria-hidden="true" />
                               <span>
                                 RT {business.rt}/RW {business.rw}
                               </span>
@@ -243,7 +242,7 @@ export function WargaAssistantDrawer({
                                 to={`/usaha/${business.slug}`}
                                 state={{ fromCatalog: true }}
                                 onClick={onClose}
-                                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full border border-slate-300 bg-surface px-2.5 text-xs font-extrabold text-ink-primary hover:bg-slate-50"
+                                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full border border-slate-200 bg-surface px-2.5 text-xs font-extrabold text-ink-primary hover:bg-slate-50"
                               >
                                 Pesan
                               </Link>
@@ -262,7 +261,6 @@ export function WargaAssistantDrawer({
                     </div>
                   )}
 
-                  {/* Tautan Aksi Cepat */}
                   {msg.actionLink && (
                     <Link
                       to={msg.actionLink.to}
@@ -270,11 +268,10 @@ export function WargaAssistantDrawer({
                       className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-sm font-extrabold text-white transition-colors hover:bg-brand-700"
                     >
                       <span>{msg.actionLink.label}</span>
-                      <MaterialIcon name="chevron_right" size={18} />
+                      <CaretRight size={16} weight="bold" aria-hidden="true" />
                     </Link>
                   )}
 
-                  {/* Tombol Saran Cepat hanya pada pesan terbaru */}
                   {isLatest && msg.quickReplies && msg.quickReplies.length > 0 && !isThinking && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       {msg.quickReplies.map((suggestion) => (
@@ -282,7 +279,7 @@ export function WargaAssistantDrawer({
                           key={suggestion}
                           type="button"
                           onClick={() => void sendMessage(suggestion)}
-                          className="inline-flex min-h-11 items-center rounded-full border border-emerald-200 bg-brand-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
+                          className="inline-flex min-h-11 items-center rounded-full bg-brand-50 px-3.5 py-2 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
                         >
                           {suggestion}
                         </button>
@@ -295,7 +292,7 @@ export function WargaAssistantDrawer({
 
             {isThinking && (
               <div className="flex items-start">
-                <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-border-subtle bg-surface px-4 py-3 text-xs font-medium text-ink-secondary shadow-xs">
+                <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-slate-100 bg-surface px-4 py-3 text-xs font-medium text-ink-secondary shadow-xs">
                   <span className="h-2 w-2 animate-bounce rounded-full bg-brand-600 [animation-delay:-0.2s]" />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-brand-600 [animation-delay:-0.1s]" />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-brand-600" />
@@ -307,10 +304,9 @@ export function WargaAssistantDrawer({
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input Chat Bawah (text-base >= 16px cegah auto-zoom iOS) */}
           <form
             onSubmit={handleSubmit}
-            className="flex items-center gap-2 border-t border-border-subtle bg-surface px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            className="flex items-center gap-2 border-t border-slate-100 bg-surface px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           >
             <input
               type="text"
@@ -319,7 +315,7 @@ export function WargaAssistantDrawer({
               onChange={(event) => setInput(event.target.value)}
               placeholder="Tanya kuliner, tarif ojek, QRIS..."
               aria-label="Ketik pertanyaan untuk Asisten UMKM Warga"
-              className="h-12 min-w-0 flex-1 rounded-full border border-slate-300 bg-canvas px-4 text-base text-ink-primary placeholder:text-slate-500 transition-colors focus:border-brand-600 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:opacity-60"
+              className="h-12 min-w-0 flex-1 rounded-full border border-slate-200 bg-canvas px-4 text-base text-ink-primary placeholder:text-slate-400 transition-colors focus:border-brand-600 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:opacity-60"
             />
             <button
               type="submit"
@@ -327,7 +323,7 @@ export function WargaAssistantDrawer({
               aria-label="Kirim pesan"
               className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white transition-all hover:bg-brand-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
             >
-              <MaterialIcon name="send" filled size={21} />
+              <PaperPlaneTilt size={20} weight="fill" aria-hidden="true" />
             </button>
           </form>
         </Drawer.Content>

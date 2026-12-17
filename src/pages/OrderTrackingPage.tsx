@@ -1,17 +1,31 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  ImagePlus,
-  Loader2,
-  Navigation,
-} from 'lucide-react';
+  ArrowLeft,
+  ArrowsClockwise,
+  CheckCircle,
+  Clock,
+  Copy,
+  Fire,
+  MagnifyingGlass,
+  MagnifyingGlassPlus,
+  MapPin,
+  Moped,
+  NavigationArrow,
+  QrCode,
+  Receipt,
+  Storefront,
+  WarningCircle,
+  XCircle,
+  type Icon as PhosphorIcon,
+} from '@phosphor-icons/react';
+import { ImagePlus, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { BottomNavBar } from '../components/layout/BottomNavBar';
 import { MobileShell } from '../components/layout/MobileShell';
 import { OrderEmptyArtwork } from '../components/ui/AppArtwork';
 import { Button } from '../components/ui/Button';
 import { ImageLightbox } from '../components/ui/ImageLightbox';
-import { MaterialIcon, type MaterialIconName } from '../components/ui/MaterialIcon';
 import { Skeleton } from '../components/ui/Skeleton';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -32,11 +46,11 @@ import { supabase, UMKM_IMAGES_BUCKET } from '../lib/supabase';
 import { buildOrderWhatsAppUrl } from '../lib/whatsapp';
 import type { OrderRecord } from '../types/database';
 
-const TIMELINE_STEPS: Array<{ label: string; icon: MaterialIconName }> = [
-  { label: 'Masuk', icon: 'storefront' },
-  { label: 'Proses', icon: 'local_fire_department' },
-  { label: 'Antar', icon: 'delivery_dining' },
-  { label: 'Selesai', icon: 'check_circle' },
+const TIMELINE_STEPS: Array<{ label: string; icon: PhosphorIcon }> = [
+  { label: 'Masuk', icon: Storefront },
+  { label: 'Proses', icon: Fire },
+  { label: 'Antar', icon: Moped },
+  { label: 'Selesai', icon: CheckCircle },
 ];
 
 export function OrderTrackingPage() {
@@ -176,12 +190,12 @@ export function OrderTrackingPage() {
               onClick={() => navigate('/pesanan')}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 py-2 text-sm font-bold text-ink-primary hover:bg-slate-100 cursor-pointer"
             >
-              <MaterialIcon name="arrow_back" size={22} />
+              <ArrowLeft size={20} weight="bold" aria-hidden="true" />
               <span>Pesanan</span>
             </button>
           ) : (
             <div className="flex items-center gap-2">
-              <MaterialIcon name="receipt_long" filled size={22} className="text-brand-600" />
+              <Receipt size={22} weight="fill" className="text-brand-600" aria-hidden="true" />
               <h1 className="text-base font-extrabold text-ink-primary">Pesanan Saya</h1>
             </div>
           )}
@@ -194,10 +208,11 @@ export function OrderTrackingPage() {
               aria-label="Perbarui status pesanan"
               className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-surface px-3 py-1.5 text-xs font-bold text-ink-primary hover:bg-slate-50 cursor-pointer"
             >
-              <MaterialIcon
-                name="refresh"
-                size={18}
+              <ArrowsClockwise
+                size={16}
+                weight="bold"
                 className={`text-brand-600 ${isLoading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
               />
               <span>Segarkan</span>
             </button>
@@ -214,7 +229,7 @@ export function OrderTrackingPage() {
               >
                 <div className="relative min-w-0 flex-1">
                   <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
-                    <MaterialIcon name="search" size={19} />
+                    <MagnifyingGlass size={18} weight="bold" aria-hidden="true" />
                   </span>
                   <input
                     type="text"
@@ -308,7 +323,7 @@ export function OrderTrackingPage() {
               className="rounded-2xl border border-red-200 bg-surface p-6 text-center shadow-xs"
             >
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-status-rejected-bg text-status-rejected-text">
-                <MaterialIcon name="error" filled size={24} />
+                <WarningCircle size={24} weight="fill" aria-hidden="true" />
               </div>
               <h2 className="mt-3 text-lg font-bold text-ink-primary">Pesanan Tidak Ditemukan</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
@@ -366,7 +381,7 @@ export function OrderTrackingPage() {
                             aria-label="Salin kode pesanan"
                             className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
                           >
-                            <MaterialIcon name="content_copy" size={18} />
+                            <Copy size={17} weight="bold" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -381,15 +396,16 @@ export function OrderTrackingPage() {
                       {statusMeta.customerDesc}
                     </p>
 
-                    {/* Visual 4-Icon Connected Stepper ala GrabFood + Google Material */}
+                    {/* Visual 4-Icon Connected Stepper ala GrabFood + Phosphor */}
                     {isCancelled ? (
                       <div className="flex items-center gap-2.5 rounded-2xl bg-red-50 p-3.5 text-sm font-bold text-red-800">
-                        <MaterialIcon name="cancel" filled size={22} />
+                        <XCircle size={20} weight="fill" className="shrink-0" aria-hidden="true" />
                         <span>Pesanan dibatalkan</span>
                       </div>
                     ) : (
                       <div className="grid grid-cols-4 gap-1 pt-2">
                         {TIMELINE_STEPS.map((step, idx) => {
+                          const StepIcon = step.icon;
                           const reached = statusMeta.stepIndex >= idx;
                           const isCurrent = statusMeta.stepIndex === idx;
                           return (
@@ -415,11 +431,10 @@ export function OrderTrackingPage() {
                                       : 'border-slate-200 bg-surface text-slate-400',
                                 ].join(' ')}
                               >
-                                <MaterialIcon
-                                  name={step.icon}
-                                  filled={reached}
-                                  weight={isCurrent ? 600 : 500}
-                                  size={20}
+                                <StepIcon
+                                  size={19}
+                                  weight={reached ? 'fill' : 'regular'}
+                                  aria-hidden="true"
                                 />
                               </span>
                               <span
@@ -463,7 +478,7 @@ export function OrderTrackingPage() {
                             {biz.name}
                           </Link>
                           <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-slate-600">
-                            <MaterialIcon name="location_on" filled size={15} className="text-brand-600" />
+                            <MapPin size={14} weight="fill" className="shrink-0 text-brand-600" aria-hidden="true" />
                             <span>
                               RT {biz.rt} / RW {biz.rw} · {biz.address_landmark}
                             </span>
@@ -475,11 +490,11 @@ export function OrderTrackingPage() {
                     <div className="flex items-start gap-2.5 text-sm">
                       <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
                         {order.fulfillment_type === 'pickup' ? (
-                          <MaterialIcon name="storefront" filled size={21} />
+                          <Storefront size={20} weight="fill" aria-hidden="true" />
                         ) : order.fulfillment_type === 'local_delivery' ? (
-                          <MaterialIcon name="delivery_dining" filled size={21} />
+                          <Moped size={20} weight="fill" aria-hidden="true" />
                         ) : (
-                          <Navigation className="h-5 w-5" aria-hidden="true" />
+                          <NavigationArrow size={20} weight="fill" aria-hidden="true" />
                         )}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -568,7 +583,7 @@ export function OrderTrackingPage() {
                         {biz?.qris_image_url && order.payment_status !== 'paid' && (
                           <div className="space-y-2 rounded-2xl border border-blue-200 bg-blue-50/40 p-3 text-center">
                             <p className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-blue-900">
-                              <MaterialIcon name="qr_code_scanner" size={17} />
+                              <QrCode size={16} weight="bold" aria-hidden="true" />
                               <span>Scan QRIS Asli {biz.name}</span>
                             </p>
                             <button
@@ -587,7 +602,7 @@ export function OrderTrackingPage() {
                                 className="mx-auto max-h-48 w-full object-contain"
                               />
                               <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-slate-900/80 px-2 py-0.5 text-[11px] font-bold text-white">
-                                <MaterialIcon name="zoom_in" size={14} />
+                                <MagnifyingGlassPlus size={13} weight="bold" aria-hidden="true" />
                                 <span>Perbesar</span>
                               </span>
                             </button>
@@ -597,7 +612,7 @@ export function OrderTrackingPage() {
                         {order.payment_proof_url ? (
                           <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
                             <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
-                              <MaterialIcon name="check_circle" filled size={18} />
+                              <CheckCircle size={17} weight="fill" className="shrink-0" aria-hidden="true" />
                               <span>Bukti pembayaran QRIS sudah terlampir</span>
                             </div>
                             <button
@@ -648,7 +663,7 @@ export function OrderTrackingPage() {
                     )}
 
                     <p className="flex items-center gap-1.5 text-xs text-slate-600">
-                      <MaterialIcon name="schedule" size={16} />
+                      <Clock size={15} weight="bold" aria-hidden="true" />
                       <span>Dipesan pada {formatDateTimeShort(order.created_at)}</span>
                     </p>
                   </section>

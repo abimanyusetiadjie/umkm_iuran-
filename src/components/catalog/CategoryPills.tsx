@@ -63,8 +63,7 @@ export interface CategoryPillsProps {
 }
 
 /**
- * Grid/bar kategori horizontal bergaya Grab / Gojek Android:
- * Memakai ikon squircle ilustrasi multi-warna 52×52px dengan ring aktif interaktif & label 1 kata.
+ * Baris Ikon Bulat Ikonik Khas Grab Superapp (54×54px rounded-full di atas latar putih murni).
  */
 export function CategoryPills({
   categories,
@@ -74,10 +73,10 @@ export function CategoryPills({
 }: CategoryPillsProps) {
   if (isLoading && categories.length === 0) {
     return (
-      <div className="flex items-center gap-3 overflow-x-auto no-scrollbar py-1" aria-hidden="true">
+      <div className="flex items-center gap-3.5 overflow-x-auto no-scrollbar py-1" aria-hidden="true">
         {Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="flex w-[62px] shrink-0 flex-col items-center gap-1.5">
-            <Skeleton className="h-[52px] w-[52px] rounded-2xl" />
+          <div key={index} className="flex w-[64px] shrink-0 flex-col items-center gap-1.5">
+            <Skeleton className="h-[54px] w-[54px] rounded-full" />
             <Skeleton className="h-3 w-11" />
           </div>
         ))}
@@ -87,7 +86,7 @@ export function CategoryPills({
 
   return (
     <div
-      className="flex items-start gap-2.5 overflow-x-auto scroll-smooth no-scrollbar py-1"
+      className="flex items-start gap-3 overflow-x-auto scroll-smooth no-scrollbar py-1"
       role="tablist"
       aria-label="Pilih kategori UMKM warga"
     >
@@ -96,24 +95,24 @@ export function CategoryPills({
         role="tab"
         aria-selected={selectedCategoryId === null}
         onClick={() => onSelect(null)}
-        className="group flex w-[62px] shrink-0 flex-col items-center gap-1.5 rounded-2xl py-0.5 text-center transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+        className="group flex w-[62px] shrink-0 flex-col items-center gap-1.5 py-0.5 text-center transition-transform active:scale-95 cursor-pointer"
       >
         <span
           className={[
-            'relative flex h-[52px] w-[52px] items-center justify-center rounded-2xl transition-all',
+            'relative flex h-[54px] w-[54px] items-center justify-center overflow-hidden rounded-full transition-all',
             selectedCategoryId === null
-              ? 'ring-2 ring-brand-600 ring-offset-2 shadow-sm'
-              : 'opacity-90 group-hover:opacity-100',
+              ? 'ring-[2.5px] ring-brand-600 ring-offset-2'
+              : 'opacity-95 group-hover:opacity-100',
           ].join(' ')}
         >
-          <CategoryAppIcon iconName="all" className="h-[52px] w-[52px]" />
+          <CategoryAppIcon iconName="all" className="h-[54px] w-[54px]" />
         </span>
         <span
           className={[
             'line-clamp-1 text-xs leading-tight',
             selectedCategoryId === null
               ? 'font-extrabold text-brand-700'
-              : 'font-semibold text-slate-600',
+              : 'font-semibold text-ink-primary',
           ].join(' ')}
         >
           Semua
@@ -133,22 +132,22 @@ export function CategoryPills({
             aria-selected={isActive}
             aria-label={category.name}
             onClick={() => onSelect(isActive ? null : category.id)}
-            className="group flex w-[62px] shrink-0 flex-col items-center gap-1.5 rounded-2xl py-0.5 text-center transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+            className="group flex w-[62px] shrink-0 flex-col items-center gap-1.5 py-0.5 text-center transition-transform active:scale-95 cursor-pointer"
           >
             <span
               className={[
-                'relative flex h-[52px] w-[52px] items-center justify-center rounded-2xl transition-all',
+                'relative flex h-[54px] w-[54px] items-center justify-center overflow-hidden rounded-full transition-all',
                 isActive
-                  ? 'ring-2 ring-brand-600 ring-offset-2 shadow-sm'
-                  : 'opacity-90 group-hover:opacity-100',
+                  ? 'ring-[2.5px] ring-brand-600 ring-offset-2'
+                  : 'opacity-95 group-hover:opacity-100',
               ].join(' ')}
             >
-              <CategoryAppIcon iconName={category.icon} className="h-[52px] w-[52px]" />
+              <CategoryAppIcon iconName={category.icon} className="h-[54px] w-[54px]" />
             </span>
             <span
               className={[
                 'line-clamp-1 max-w-full text-xs leading-tight',
-                isActive ? 'font-extrabold text-brand-700' : 'font-semibold text-slate-600',
+                isActive ? 'font-extrabold text-brand-700' : 'font-semibold text-ink-primary',
               ].join(' ')}
             >
               {displayLabel}

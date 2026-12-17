@@ -1,5 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import {
+  ArrowCounterClockwise,
+  ArrowRight,
+  ArrowUp,
+  ArrowsClockwise,
+  CaretDown,
+  CheckCircle,
+  Fire,
+  MagnifyingGlass,
+  MapPin,
+  Plus,
+  SlidersHorizontal,
+  Sparkle,
+  Storefront,
+  WarningCircle,
+  X,
+} from '@phosphor-icons/react';
 import { FloatingAssistantButton } from '../components/assistant/FloatingAssistantButton';
 import { WargaAssistantDrawer } from '../components/assistant/WargaAssistantDrawer';
 import {
@@ -16,7 +33,6 @@ import { ServiceTileArtwork } from '../components/ui/AppArtwork';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
-import { MaterialIcon } from '../components/ui/MaterialIcon';
 import { BusinessListSkeleton } from '../components/ui/Skeleton';
 import { useBusinesses } from '../hooks/useBusinesses';
 import { useCategories } from '../hooks/useCategories';
@@ -239,7 +255,7 @@ export function HomePage() {
           {KELURAHAN_PROFILE.district}, {KELURAHAN_PROFILE.city}
         </h1>
 
-        {/* 1. Header Hijau Lengkung Khas Grab + Floating Search Bar */}
+        {/* 1. Header Grab Green (#00B14F) + Floating White Pill Search */}
         <header className="bg-brand-600 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-9 text-white">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -251,13 +267,13 @@ export function HomePage() {
                 aria-label="Ubah filter wilayah RW dan RT"
                 className="flex min-w-0 flex-1 flex-col text-left cursor-pointer"
               >
-                <span className="text-xs font-semibold text-emerald-100">{greeting}</span>
+                <span className="text-xs font-semibold text-emerald-50/90">{greeting}</span>
                 <span className="flex items-center gap-1 text-sm font-extrabold text-white">
-                  <MaterialIcon name="location_on" filled size={16} className="text-amber-300" />
+                  <MapPin size={15} weight="fill" className="shrink-0 text-amber-300" aria-hidden="true" />
                   <span className="truncate">
                     {compactWilayah ? `${compactWilayah} · Meruya Utara` : 'Meruya Utara · RW 01–11'}
                   </span>
-                  <MaterialIcon name="expand_more" size={18} className="text-emerald-100" />
+                  <CaretDown size={14} weight="bold" className="shrink-0 text-white/85" aria-hidden="true" />
                 </span>
               </button>
             </div>
@@ -267,14 +283,14 @@ export function HomePage() {
               onClick={() => setOnlyOpen((prev) => !prev)}
               aria-pressed={onlyOpen}
               className={[
-                'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition-transform active:scale-95 cursor-pointer',
+                'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold transition-transform active:scale-95 cursor-pointer',
                 onlyOpen
                   ? 'bg-amber-300 text-slate-900 shadow-xs'
-                  : 'bg-white/15 text-white hover:bg-white/25',
+                  : 'bg-white/20 text-white hover:bg-white/30',
               ].join(' ')}
             >
               <span
-                className={`h-2 w-2 rounded-full ${onlyOpen ? 'bg-brand-700' : 'bg-emerald-300'}`}
+                className={`h-2 w-2 rounded-full ${onlyOpen ? 'bg-brand-700' : 'bg-lime-300'}`}
                 aria-hidden="true"
               />
               <span>{openStoreCount} Buka</span>
@@ -282,18 +298,18 @@ export function HomePage() {
           </div>
         </header>
 
-        {/* Search Bar Mengambang di Atas Kurva Header (Sticky saat Scroll) */}
+        {/* Floating Grab Search Pill (Sticky + Pintasan Filter QRIS di sisi kanan) */}
         <div className="sticky top-0 z-20 -mt-6 px-4 pb-2">
-          <div className="rounded-2xl bg-surface shadow-md shadow-slate-900/10">
-            <SearchBar
-              elevated
-              value={searchInput}
-              onChange={setSearchInput}
-              onFocus={() => setIsSearchFocused(true)}
-              onBlur={() => setIsSearchFocused(false)}
-              placeholder="Mau pesan atau cari apa?"
-            />
-          </div>
+          <SearchBar
+            variant="grab"
+            value={searchInput}
+            onChange={setSearchInput}
+            onFocus={() => setIsSearchFocused(true)}
+            onBlur={() => setIsSearchFocused(false)}
+            onQrisToggle={() => setOnlyQris((prev) => !prev)}
+            isQrisActive={onlyQris}
+            placeholder="Mau pesan atau cari apa?"
+          />
 
           {isSearchFocused && searchInput.trim() === '' && (
             <div
@@ -309,7 +325,7 @@ export function HomePage() {
                     setSearchInput(keyword);
                     setIsSearchFocused(false);
                   }}
-                  className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-emerald-200 bg-brand-50 px-3.5 py-1.5 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
+                  className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-brand-50 px-3.5 py-1.5 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 active:scale-95 cursor-pointer"
                 >
                   {keyword}
                 </button>
@@ -318,61 +334,12 @@ export function HomePage() {
           )}
         </div>
 
-        {/* 2. 3 Kartu Layanan Interaktif Grab + Kategori Ilustrasi + Chip Minimal */}
+        {/* 2. ANATOMI ASLI GRAB: Ikon Bulat Kategori Langsung di Atas → Strip Layanan → Chip Filter */}
         <section
-          aria-label="Layanan dan kategori UMKM warga"
+          aria-label="Kategori dan layanan UMKM warga"
           className="bg-surface px-4 pt-2 pb-3.5"
         >
-          {/* 3 Tile Layanan Visual (Ambil · Ojek · QRIS) — Nol Paragraf! */}
-          <div className="mb-3.5 grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => setIsTariffInfoOpen(true)}
-              className="flex flex-col items-center gap-1 rounded-2xl border border-slate-200 bg-canvas px-2 py-2.5 text-center transition-all hover:border-brand-600/40 active:scale-95 cursor-pointer"
-            >
-              <ServiceTileArtwork type="pickup" className="h-10 w-10" />
-              <span className="text-xs font-extrabold text-ink-primary">Ambil</span>
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs leading-none font-extrabold text-brand-700">
-                Rp 0
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsTariffInfoOpen(true)}
-              className="flex flex-col items-center gap-1 rounded-2xl border border-slate-200 bg-canvas px-2 py-2.5 text-center transition-all hover:border-orange-400 active:scale-95 cursor-pointer"
-            >
-              <ServiceTileArtwork type="local_delivery" className="h-10 w-10" />
-              <span className="text-xs font-extrabold text-ink-primary">Ojek</span>
-              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs leading-none font-extrabold text-orange-800">
-                {lowestTariffFee >= 1000 ? `${Math.round(lowestTariffFee / 1000)}rb+` : 'Murah'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setOnlyQris((prev) => !prev)}
-              aria-pressed={onlyQris}
-              className={[
-                'flex flex-col items-center gap-1 rounded-2xl border px-2 py-2.5 text-center transition-all active:scale-95 cursor-pointer',
-                onlyQris
-                  ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-600/20'
-                  : 'border-slate-200 bg-canvas hover:border-blue-400',
-              ].join(' ')}
-            >
-              <ServiceTileArtwork type="qris" className="h-10 w-10" />
-              <span className="text-xs font-extrabold text-ink-primary">QRIS</span>
-              <span
-                className={[
-                  'rounded-full px-2 py-0.5 text-xs leading-none font-extrabold',
-                  onlyQris ? 'bg-blue-600 text-white' : 'bg-blue-100 text-blue-800',
-                ].join(' ')}
-              >
-                {onlyQris ? 'Aktif ✓' : 'Instan'}
-              </span>
-            </button>
-          </div>
-
+          {/* Baris Ikon Bulat Kategori Grab (Tanpa Border Kartu!) */}
           <CategoryPills
             categories={categories}
             selectedCategoryId={selectedCategoryId}
@@ -380,20 +347,73 @@ export function HomePage() {
             isLoading={isCategoriesLoading}
           />
 
-          {/* Chip Filter Ultra-Ringkas (Google Material Symbols) */}
-          <div className="mt-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          {/* Strip Layanan Ringkas Bergaya Grab Promo Pills (Ambil · Ojek · QRIS) */}
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => setIsTariffInfoOpen(true)}
+              className="flex items-center gap-2 rounded-2xl bg-brand-50 px-2.5 py-2 text-left transition-transform active:scale-95 cursor-pointer"
+            >
+              <ServiceTileArtwork type="pickup" className="h-8 w-8 shrink-0" />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-extrabold text-ink-primary">Ambil</p>
+                <p className="truncate text-xs font-extrabold text-brand-700">Rp 0</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsTariffInfoOpen(true)}
+              className="flex items-center gap-2 rounded-2xl bg-orange-50 px-2.5 py-2 text-left transition-transform active:scale-95 cursor-pointer"
+            >
+              <ServiceTileArtwork type="local_delivery" className="h-8 w-8 shrink-0" />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-extrabold text-ink-primary">Ojek</p>
+                <p className="truncate text-xs font-extrabold text-orange-700">
+                  {lowestTariffFee >= 1000 ? `${Math.round(lowestTariffFee / 1000)}rb+` : 'Murah'}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOnlyQris((prev) => !prev)}
+              aria-pressed={onlyQris}
+              className={[
+                'flex items-center gap-2 rounded-2xl px-2.5 py-2 text-left transition-all active:scale-95 cursor-pointer',
+                onlyQris
+                  ? 'bg-blue-600 text-white ring-2 ring-blue-600/25'
+                  : 'bg-blue-50 text-ink-primary',
+              ].join(' ')}
+            >
+              <ServiceTileArtwork type="qris" className="h-8 w-8 shrink-0" />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-extrabold">QRIS</p>
+                <p
+                  className={`truncate text-xs font-extrabold ${
+                    onlyQris ? 'text-blue-100' : 'text-blue-700'
+                  }`}
+                >
+                  {onlyQris ? 'Aktif ✓' : 'Instan'}
+                </p>
+              </div>
+            </button>
+          </div>
+
+          {/* Baris Filter Ringkas Tanpa Beban Visual */}
+          <div className="mt-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             <button
               type="button"
               onClick={() => setOnlyOpen((prev) => !prev)}
               aria-pressed={onlyOpen}
               className={[
-                'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
+                'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
                 onlyOpen
-                  ? 'border-brand-600 bg-brand-600 text-white'
-                  : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
               ].join(' ')}
             >
-              <MaterialIcon name="check_circle" filled={onlyOpen} size={17} />
+              <CheckCircle size={15} weight={onlyOpen ? 'fill' : 'duotone'} aria-hidden="true" />
               <span>Buka</span>
             </button>
 
@@ -401,13 +421,13 @@ export function HomePage() {
               type="button"
               onClick={() => setIsWilayahOpen(true)}
               className={[
-                'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
+                'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
                 compactWilayah
-                  ? 'border-brand-600 bg-brand-50 text-brand-700'
-                  : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
+                  ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-600/40'
+                  : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
               ].join(' ')}
             >
-              <MaterialIcon name="tune" size={17} />
+              <SlidersHorizontal size={15} weight="bold" aria-hidden="true" />
               <span>{compactWilayah ?? 'RW / RT'}</span>
             </button>
 
@@ -416,16 +436,16 @@ export function HomePage() {
               onClick={() => setSortMode(sortMode === 'popular' ? 'newest' : 'popular')}
               aria-pressed={sortMode === 'popular'}
               className={[
-                'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
+                'inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
                 sortMode === 'popular'
-                  ? 'border-brand-600 bg-brand-600 text-white'
-                  : 'border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
               ].join(' ')}
             >
               {sortMode === 'popular' ? (
-                <MaterialIcon name="local_fire_department" filled size={17} />
+                <Fire size={15} weight="fill" aria-hidden="true" />
               ) : (
-                <MaterialIcon name="auto_awesome" size={17} />
+                <Sparkle size={15} weight="duotone" aria-hidden="true" />
               )}
               <span>Ramai</span>
             </button>
@@ -434,10 +454,10 @@ export function HomePage() {
               <button
                 type="button"
                 onClick={() => setSelectedCategoryId(null)}
-                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-brand-50 px-3.5 py-2 text-xs font-bold text-brand-700 cursor-pointer"
+                className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-brand-50 px-3.5 py-1.5 text-xs font-bold text-brand-700 cursor-pointer"
               >
                 <span>{selectedCategoryName}</span>
-                <MaterialIcon name="close" size={16} />
+                <X size={14} weight="bold" aria-hidden="true" />
               </button>
             )}
 
@@ -445,9 +465,9 @@ export function HomePage() {
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
+                className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
               >
-                <MaterialIcon name="restart_alt" size={17} />
+                <ArrowCounterClockwise size={15} weight="bold" aria-hidden="true" />
                 <span>Reset</span>
               </button>
             )}
@@ -474,7 +494,7 @@ export function HomePage() {
                 className="rounded-2xl border border-red-200 bg-surface p-6 text-center"
               >
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-status-rejected-bg text-status-rejected-text">
-                  <MaterialIcon name="error" filled size={24} />
+                  <WarningCircle size={24} weight="fill" aria-hidden="true" />
                 </div>
                 <h2 className="mt-3 text-lg font-bold text-ink-primary">
                   Gagal Memuat Daftar UMKM
@@ -487,7 +507,7 @@ export function HomePage() {
                     variant="primary"
                     fullWidth
                     onClick={handleRetry}
-                    leftIcon={<MaterialIcon name="refresh" size={20} />}
+                    leftIcon={<ArrowsClockwise size={18} weight="bold" aria-hidden="true" />}
                   >
                     Coba Lagi
                   </Button>
@@ -499,9 +519,9 @@ export function HomePage() {
               <section className="rounded-2xl border border-border-subtle bg-canvas p-6 text-center">
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-600">
                   {hasActiveFilter ? (
-                    <MaterialIcon name="search_off" size={28} />
+                    <MagnifyingGlass size={28} weight="duotone" aria-hidden="true" />
                   ) : (
-                    <MaterialIcon name="storefront" filled size={28} />
+                    <Storefront size={28} weight="duotone" aria-hidden="true" />
                   )}
                 </div>
 
@@ -543,7 +563,7 @@ export function HomePage() {
                       variant="primary"
                       fullWidth
                       onClick={handleResetFilters}
-                      leftIcon={<MaterialIcon name="restart_alt" size={20} />}
+                      leftIcon={<ArrowCounterClockwise size={18} weight="bold" aria-hidden="true" />}
                     >
                       Reset Semua Filter
                     </Button>
@@ -559,7 +579,7 @@ export function HomePage() {
                         : 'bg-brand-600 text-white hover:bg-brand-700',
                     ].join(' ')}
                   >
-                    <MaterialIcon name="add" size={20} />
+                    <Plus size={18} weight="bold" aria-hidden="true" />
                     <span>Daftarkan Usaha Gratis</span>
                   </Link>
                 </div>
@@ -571,11 +591,13 @@ export function HomePage() {
               {popularCarousel.length > 0 && (
                 <>
                   <section aria-label="UMKM populer di Meruya Utara" className="py-4">
-                    <div className="mb-3 flex items-baseline justify-between gap-2 px-4">
+                    <div className="mb-3 flex items-center justify-between gap-2 px-4">
                       <h2 className="text-base font-extrabold tracking-tight text-ink-primary">
                         Populer &amp; Sedang Buka
                       </h2>
-                      <span className="text-xs font-semibold text-brand-700">Geser →</span>
+                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-ink-primary">
+                        <ArrowRight size={15} weight="bold" aria-hidden="true" />
+                      </span>
                     </div>
 
                     <div className="flex scroll-pl-4 snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-1 no-scrollbar">
@@ -739,7 +761,7 @@ export function HomePage() {
                 : 'bottom-[max(1.25rem,env(safe-area-inset-bottom))]',
             ].join(' ')}
           >
-            <MaterialIcon name="arrow_upward" weight={600} size={22} className="text-brand-700" />
+            <ArrowUp size={20} weight="bold" className="text-brand-700" aria-hidden="true" />
           </button>
         </div>
       )}

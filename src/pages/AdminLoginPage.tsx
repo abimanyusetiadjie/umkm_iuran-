@@ -1,10 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Eye,
+  EyeSlash,
+  ShieldCheck,
+  SignIn,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { MobileShell } from '../components/layout/MobileShell';
 import { RoleArtwork } from '../components/ui/AppArtwork';
 import { Button } from '../components/ui/Button';
-import { MaterialIcon } from '../components/ui/MaterialIcon';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../hooks/useAuth';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -77,16 +84,16 @@ export function AdminLoginPage() {
 
   return (
     <MobileShell>
-      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-slate-100 bg-surface px-3 pt-[env(safe-area-inset-top)]">
         <Link
           to="/mitra"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100"
         >
-          <MaterialIcon name="arrow_back" size={22} />
+          <ArrowLeft size={20} weight="bold" aria-hidden="true" />
           <span>Pusat Mitra</span>
         </Link>
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-3 py-1 text-xs font-extrabold text-white">
-          <MaterialIcon name="admin_panel_settings" filled size={16} className="text-emerald-300" />
+          <ShieldCheck size={15} weight="fill" className="text-emerald-300" aria-hidden="true" />
           <span>Pengurus RT / RW</span>
         </span>
       </header>
@@ -108,7 +115,7 @@ export function AdminLoginPage() {
               role="alert"
               className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-status-rejected-bg p-3.5 text-sm font-medium text-status-rejected-text"
             >
-              <MaterialIcon name="error" filled size={20} className="mt-0.5" />
+              <WarningCircle size={20} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
               <p className="leading-relaxed">{errorMessage}</p>
             </div>
           )}
@@ -168,9 +175,9 @@ export function AdminLoginPage() {
                   className="absolute top-1/2 right-1.5 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-slate-100 hover:text-ink-primary cursor-pointer"
                 >
                   {showPassword ? (
-                    <MaterialIcon name="visibility_off" size={21} />
+                    <EyeSlash size={20} weight="bold" aria-hidden="true" />
                   ) : (
-                    <MaterialIcon name="visibility" size={21} />
+                    <Eye size={20} weight="bold" aria-hidden="true" />
                   )}
                 </button>
               </div>
@@ -183,7 +190,7 @@ export function AdminLoginPage() {
                 fullWidth
                 disabled={isSubmitting}
                 isLoading={isSubmitting}
-                leftIcon={<MaterialIcon name="login" size={20} />}
+                leftIcon={<SignIn size={20} weight="bold" aria-hidden="true" />}
               >
                 {isSubmitting ? 'Memeriksa akun...' : 'Masuk Panel Pengurus RT/RW'}
               </Button>
