@@ -365,15 +365,15 @@ export function OrderCheckoutSheet({
                   type="button"
                   onClick={() => setFulfillmentType('pickup')}
                   className={[
-                    'flex flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition-all active:scale-95 cursor-pointer',
+                    'flex min-w-0 flex-col items-center gap-1 rounded-2xl border p-2 text-center transition-all active:scale-95 cursor-pointer',
                     fulfillmentType === 'pickup'
                       ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600/20'
                       : 'border-slate-200 bg-surface hover:bg-slate-50',
                   ].join(' ')}
                 >
                   <ServiceTileArtwork type="pickup" className="h-10 w-10" />
-                  <span className="text-xs font-extrabold text-ink-primary">Ambil</span>
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs leading-none font-extrabold text-brand-700">
+                  <span className="truncate text-xs font-extrabold text-ink-primary">Ambil</span>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs leading-none font-extrabold whitespace-nowrap text-brand-700">
                     Rp 0
                   </span>
                 </button>
@@ -384,15 +384,15 @@ export function OrderCheckoutSheet({
                   type="button"
                   onClick={() => setFulfillmentType('local_delivery')}
                   className={[
-                    'flex flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition-all active:scale-95 cursor-pointer',
+                    'flex min-w-0 flex-col items-center gap-1 rounded-2xl border p-2 text-center transition-all active:scale-95 cursor-pointer',
                     fulfillmentType === 'local_delivery'
                       ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600/20'
                       : 'border-slate-200 bg-surface hover:bg-slate-50',
                   ].join(' ')}
                 >
                   <ServiceTileArtwork type="local_delivery" className="h-10 w-10" />
-                  <span className="text-xs font-extrabold text-ink-primary">Ojek Warga</span>
-                  <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs leading-none font-extrabold text-orange-800 tabular-nums">
+                  <span className="truncate text-xs font-extrabold text-ink-primary">Ojek</span>
+                  <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-xs leading-none font-extrabold whitespace-nowrap text-orange-800 tabular-nums">
                     {formatRupiah(activeTariff.fee)}
                   </span>
                 </button>
@@ -403,16 +403,16 @@ export function OrderCheckoutSheet({
                   type="button"
                   onClick={() => setFulfillmentType('customer_courier')}
                   className={[
-                    'flex flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition-all active:scale-95 cursor-pointer',
+                    'flex min-w-0 flex-col items-center gap-1 rounded-2xl border p-2 text-center transition-all active:scale-95 cursor-pointer',
                     fulfillmentType === 'customer_courier'
                       ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600/20'
                       : 'border-slate-200 bg-surface hover:bg-slate-50',
                   ].join(' ')}
                 >
                   <ServiceTileArtwork type="customer_courier" className="h-10 w-10" />
-                  <span className="text-xs font-extrabold text-ink-primary">Kirim Ojek</span>
-                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs leading-none font-bold text-indigo-700">
-                    Driver Anda
+                  <span className="truncate text-xs font-extrabold text-ink-primary">Kurir</span>
+                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs leading-none font-bold whitespace-nowrap text-indigo-700">
+                    Driver
                   </span>
                 </button>
               )}
@@ -491,7 +491,7 @@ export function OrderCheckoutSheet({
                     type="text"
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
-                    placeholder="Contoh: Jl. Mawar Putih No. 12, pagar hijau"
+                    placeholder="Jl. Mawar Putih No. 12, pagar hijau"
                     className="h-12 w-full rounded-xl border border-slate-300 bg-surface px-3.5 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
                   />
                 </div>
@@ -524,7 +524,7 @@ export function OrderCheckoutSheet({
                     type="text"
                     value={courierNote}
                     onChange={(e) => setCourierNote(e.target.value)}
-                    placeholder="Contoh: GoSend a.n. Pak Agus / Ojek pangkalan"
+                    placeholder="GoSend / Ojek pangkalan"
                     className="h-12 w-full rounded-xl border border-slate-300 bg-surface px-3.5 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
                   />
                 </div>

@@ -567,6 +567,9 @@ export function RegisterBusinessPage() {
   const inputBaseClass =
     'h-12 w-full rounded-xl border bg-surface px-3.5 text-base text-ink-primary placeholder:text-slate-500 transition-colors focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:bg-slate-100';
 
+  const selectBaseClass =
+    'h-12 w-full appearance-none rounded-xl border bg-surface pl-3.5 pr-10 text-base text-ink-primary transition-colors focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none disabled:bg-slate-100';
+
   return (
     <MobileShell>
       <header className="sticky top-0 z-30 flex min-h-14 items-center border-b border-border-subtle bg-surface px-3 pt-[env(safe-area-inset-top)]">
@@ -755,7 +758,7 @@ export function RegisterBusinessPage() {
                     disabled={isBusy || isCategoriesLoading}
                     value={values.categoryId}
                     onChange={(e) => updateField('categoryId', e.target.value)}
-                    className={`${inputBaseClass} appearance-none pr-10 ${errors.categoryId ? 'border-red-500' : 'border-slate-300'}`}
+                    className={`${selectBaseClass} ${errors.categoryId ? 'border-red-500' : 'border-slate-300'}`}
                   >
                     <option value="">
                       {isCategoriesLoading ? 'Memuat kategori...' : 'Pilih kategori usaha'}
@@ -793,7 +796,7 @@ export function RegisterBusinessPage() {
                         disabled={isBusy}
                         value={values.rw}
                         onChange={(e) => updateField('rw', e.target.value)}
-                        className={`${inputBaseClass} appearance-none pr-10 ${errors.rw ? 'border-red-500' : 'border-slate-300'}`}
+                        className={`${selectBaseClass} ${errors.rw ? 'border-red-500' : 'border-slate-300'}`}
                       >
                         <option value="">Pilih RW</option>
                         {RW_OPTIONS.map((num) => (
@@ -817,7 +820,7 @@ export function RegisterBusinessPage() {
                         disabled={isBusy}
                         value={values.rt}
                         onChange={(e) => updateField('rt', e.target.value)}
-                        className={`${inputBaseClass} appearance-none pr-10 ${errors.rt ? 'border-red-500' : 'border-slate-300'}`}
+                        className={`${selectBaseClass} ${errors.rt ? 'border-red-500' : 'border-slate-300'}`}
                       >
                         <option value="">Pilih RT</option>
                         {rtOptions.map((num) => (
@@ -850,7 +853,7 @@ export function RegisterBusinessPage() {
                   disabled={isBusy}
                   value={values.addressLandmark}
                   onChange={(e) => updateField('addressLandmark', e.target.value)}
-                  placeholder="Contoh: Dekat RPTRA Meruya Utara, Jl. Mawar Putih"
+                  placeholder="Dekat RPTRA / Masjid, pagar hijau"
                   className={`${inputBaseClass} ${errors.addressLandmark ? 'border-red-500' : 'border-slate-300'}`}
                 />
                 {errors.addressLandmark && (
@@ -916,8 +919,8 @@ export function RegisterBusinessPage() {
                   onChange={(e) =>
                     updateField('merchantPin', e.target.value.replace(/\D/g, '').slice(0, 6))
                   }
-                  placeholder="Buat 6 angka (misal: 123456)"
-                  className={`${inputBaseClass} tracking-[0.2em] font-bold ${
+                  placeholder="6 angka (misal: 123456)"
+                  className={`${inputBaseClass} tracking-[0.2em] font-bold placeholder:font-normal placeholder:tracking-normal ${
                     errors.merchantPin ? 'border-red-500' : 'border-slate-300'
                   }`}
                 />
@@ -1062,7 +1065,7 @@ export function RegisterBusinessPage() {
                           prev.map((m, i) => (i === idx ? { ...m, name: e.target.value } : m))
                         )
                       }
-                      placeholder="Nama menu/jasa (misal: Nasi Uduk Komplit)"
+                      placeholder="Nama menu (misal: Nasi Uduk)"
                       className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
                     />
                     <div className="grid grid-cols-2 gap-2">
@@ -1079,7 +1082,7 @@ export function RegisterBusinessPage() {
                             )
                           )
                         }
-                        placeholder="Harga (Rp, misal 15000)"
+                        placeholder="Harga (15000)"
                         className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
                       />
                       <input
@@ -1092,7 +1095,7 @@ export function RegisterBusinessPage() {
                             )
                           )
                         }
-                        placeholder="Satuan (porsi / pcs)"
+                        placeholder="Satuan (porsi)"
                         className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
                       />
                     </div>
@@ -1187,8 +1190,8 @@ export function RegisterBusinessPage() {
 
               {/* 13. Upload QRIS Pembayaran Asli Toko (Opsional) */}
               <div className="space-y-2">
-                <label className="flex items-center gap-1.5 text-base font-semibold text-ink-primary">
-                  <QrCode className="h-4 w-4 text-blue-700" aria-hidden="true" />
+                <label className="flex items-start gap-1.5 text-base font-semibold text-ink-primary">
+                  <QrCode className="mt-1 h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
                   <span>
                     Gambar QRIS Pembayaran Asli{' '}
                     <span className="text-xs font-normal text-slate-600">(Opsional)</span>

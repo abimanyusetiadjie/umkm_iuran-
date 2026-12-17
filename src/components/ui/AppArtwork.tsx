@@ -28,7 +28,9 @@ export function CategoryAppIcon({ iconName, className = 'h-12 w-12' }: CategoryA
       src={asset.src}
       alt=""
       aria-hidden="true"
-      decoding="async"
+      width={256}
+      height={256}
+      loading="eager"
       draggable={false}
       className={`object-cover select-none ${asset.bg} ${className}`.trim()}
     />
@@ -59,7 +61,9 @@ export function ServiceTileArtwork({
       src={asset.src}
       alt=""
       aria-hidden="true"
-      decoding="async"
+      width={256}
+      height={256}
+      loading="eager"
       draggable={false}
       className={`rounded-2xl object-cover select-none ${asset.bg} ${className}`.trim()}
     />
@@ -88,7 +92,9 @@ export function RoleArtwork({
       src={asset.src}
       alt=""
       aria-hidden="true"
-      decoding="async"
+      width={256}
+      height={256}
+      loading="eager"
       draggable={false}
       className={`rounded-2xl object-cover shadow-xs select-none ${asset.bg} ${className}`.trim()}
     />
@@ -101,7 +107,9 @@ export function OrderEmptyArtwork({ className = 'h-24 w-24' }: { className?: str
       src="/icons-3d/empty-bag.webp"
       alt=""
       aria-hidden="true"
-      decoding="async"
+      width={256}
+      height={256}
+      loading="eager"
       draggable={false}
       className={`rounded-3xl bg-[#EBFBF1] object-cover shadow-xs select-none ${className}`.trim()}
     />

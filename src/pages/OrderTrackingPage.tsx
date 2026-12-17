@@ -216,7 +216,7 @@ export function OrderTrackingPage() {
                     type="text"
                     value={searchCode}
                     onChange={(e) => setSearchCode(e.target.value.toUpperCase())}
-                    placeholder="Kode pesanan (MU-4821)"
+                    placeholder="Kode MU-4821"
                     aria-label="Masukkan kode pesanan"
                     className="h-11 w-full rounded-xl bg-canvas pr-3 pl-9 text-base font-bold tracking-wider text-ink-primary uppercase placeholder:font-medium placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-500 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none"
                   />

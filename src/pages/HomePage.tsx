@@ -256,7 +256,7 @@ export function HomePage() {
                 <span className="flex items-center gap-1 text-sm font-extrabold text-white">
                   <SolarIcon name="map-point-bold-duotone" size={16} className="text-amber-300" />
                   <span className="truncate">
-                    {compactWilayah ? `${compactWilayah} · Meruya Utara` : 'Meruya Utara · RW 01–11'}
+                    {compactWilayah ? `${compactWilayah} · Meruya Utara` : 'Meruya Utara · 11 RW'}
                   </span>
                   <SolarIcon name="alt-arrow-down-linear" size={15} className="text-white/85" />
                 </span>
@@ -437,7 +437,7 @@ export function HomePage() {
         <div className="h-2 bg-slate-100" aria-hidden="true" />
 
         {/* 3. Konten Katalog Pure Grab Clean List */}
-        <main className="flex-1 bg-surface pb-[calc(6.25rem+env(safe-area-inset-bottom))]">
+        <main className="flex-1 bg-surface pb-[calc(9rem+env(safe-area-inset-bottom))]">
           {isBusinessesLoading ? (
             <div className="px-4">
               <BusinessListSkeleton count={4} />
@@ -721,9 +721,10 @@ export function HomePage() {
         </div>
       )}
 
-      {/* Tombol Asisten Chat Mengambang */}
+      {/* Tombol Asisten Chat Mengambang Bulat Ringkas (Tidak Menutup Kartu/Footer) */}
       <FloatingAssistantButton
         position="above-nav"
+        extended={false}
         isNavVisible={isFooterVisible}
         onClick={() => {
           setIsWilayahOpen(false);

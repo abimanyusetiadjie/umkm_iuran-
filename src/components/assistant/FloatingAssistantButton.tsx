@@ -31,8 +31,8 @@ export function FloatingAssistantButton({
         aria-label="Buka Asisten Chat Warga"
         title="Tanya Asisten Warga"
         className={[
-          'pointer-events-auto absolute right-4 inline-flex h-13 items-center justify-center rounded-full bg-brand-600 text-white shadow-[0_8px_24px_rgba(0,177,79,0.36)] ring-4 ring-white transition-all duration-200 ease-out hover:bg-brand-700 active:scale-95 cursor-pointer',
-          isExtended ? 'gap-2 px-4' : 'w-13 px-0',
+          'pointer-events-auto absolute right-4 inline-flex h-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-[0_8px_22px_rgba(0,177,79,0.34)] ring-4 ring-white transition-all duration-200 ease-out hover:bg-brand-700 active:scale-95 cursor-pointer',
+          isExtended ? 'gap-2 px-4' : 'w-12 px-0',
           bottomClass,
         ].join(' ')}
       >

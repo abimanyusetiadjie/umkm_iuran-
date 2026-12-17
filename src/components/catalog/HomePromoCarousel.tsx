@@ -23,8 +23,12 @@ export function HomePromoCarousel({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const feeLabel =
-    lowestTariffFee >= 1000 ? `Rp ${lowestTariffFee.toLocaleString('id-ID')}` : 'Mulai 3rb';
+  const compactFeeLabel =
+    lowestTariffFee >= 1000
+      ? lowestTariffFee % 1000 === 0
+        ? `${lowestTariffFee / 1000}rb+`
+        : `Rp ${lowestTariffFee.toLocaleString('id-ID')}`
+      : '3rb+';
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -49,10 +53,10 @@ export function HomePromoCarousel({
           className="relative flex w-[86%] shrink-0 snap-start items-center justify-between gap-3 overflow-hidden rounded-3xl bg-gradient-to-r from-[#00B14F] to-[#008F40] p-4 text-left text-white shadow-[0_6px_18px_rgba(0,177,79,0.22)] transition-transform active:scale-[0.98] cursor-pointer"
         >
           <div className="min-w-0 flex-1 space-y-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-extrabold text-white">
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap text-white">
               <span>Ambil Rp 0</span>
               <span>·</span>
-              <span>Ojek {feeLabel}</span>
+              <span>Ojek {compactFeeLabel}</span>
             </span>
             <p className="text-base font-extrabold leading-tight tracking-tight">
               Pesan &amp; Antar Cepat Antar RW
@@ -75,7 +79,7 @@ export function HomePromoCarousel({
           className="relative flex w-[86%] shrink-0 snap-start items-center justify-between gap-3 overflow-hidden rounded-3xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] p-4 text-left text-white shadow-[0_6px_18px_rgba(37,99,235,0.22)] transition-transform active:scale-[0.98] cursor-pointer"
         >
           <div className="min-w-0 flex-1 space-y-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-extrabold text-white">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap text-white">
               <span>{onlyQris ? 'Filter QRIS Aktif ✓' : 'Scan Instan'}</span>
             </span>
             <p className="text-base font-extrabold leading-tight tracking-tight">
@@ -98,7 +102,7 @@ export function HomePromoCarousel({
           className="relative flex w-[86%] shrink-0 snap-start items-center justify-between gap-3 overflow-hidden rounded-3xl bg-gradient-to-r from-[#F97316] to-[#EA580C] p-4 text-left text-white shadow-[0_6px_18px_rgba(234,88,12,0.22)] transition-transform active:scale-[0.98]"
         >
           <div className="min-w-0 flex-1 space-y-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-extrabold text-white">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap text-white">
               <span>Gratis · Tanpa Email</span>
             </span>
             <p className="text-base font-extrabold leading-tight tracking-tight">

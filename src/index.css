@@ -64,6 +64,29 @@
     max-width: 100%;
     -webkit-appearance: none;
   }
+
+  /* Hilangkan panah dropdown ganda bawaan browser & ratakan teks vertikal di semua perangkat */
+  select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: none;
+    align-items: center;
+  }
+
+  select::-ms-expand {
+    display: none;
+  }
+
+  select::picker-icon {
+    display: none;
+  }
+}
+
+/* Transisi vaul Bottom Sheet cepat dan responsif ala aplikasi Android modern */
+[data-vaul-drawer] {
+  transition-duration: 0.28s !important;
+  animation-duration: 0.28s !important;
 }
 
 @utility no-scrollbar {

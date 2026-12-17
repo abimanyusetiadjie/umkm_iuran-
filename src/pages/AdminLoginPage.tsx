@@ -185,7 +185,7 @@ export function AdminLoginPage() {
                 isLoading={isSubmitting}
                 leftIcon={<SolarIcon name="login-2-bold-duotone" size={20} />}
               >
-                {isSubmitting ? 'Memeriksa akun...' : 'Masuk Panel Pengurus RT/RW'}
+                {isSubmitting ? 'Memeriksa akun...' : 'Masuk Panel RT/RW'}
               </Button>
             </div>
           </form>

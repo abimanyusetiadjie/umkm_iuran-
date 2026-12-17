@@ -50,12 +50,16 @@ export function WargaAssistantDrawer({
   const [input, setInput] = useState('');
   const [isThinking, setIsThinking] = useState(false);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
+    if (!isOpen) return;
+    const container = chatScrollRef.current;
+    if (!container) return;
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: messages.length > 1 ? 'smooth' : 'auto',
+    });
   }, [isOpen, messages, isThinking]);
 
   const handleOpenWhatsApp = useCallback((business: Business) => {
@@ -126,7 +130,7 @@ export function WargaAssistantDrawer({
     >
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-50 bg-slate-900/50 transition-opacity" />
-        <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[85dvh] max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border-t border-slate-100 bg-canvas shadow-2xl focus:outline-none">
+        <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[min(600px,82dvh)] max-h-[84dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border-t border-slate-100 bg-canvas shadow-2xl focus:outline-none">
           <div className="bg-brand-600 px-4 pt-2.5 pb-3.5 text-white">
             <div className="mb-2 flex justify-center">
               <Drawer.Handle className="h-1.5 w-11 rounded-full bg-white/40" />
@@ -168,6 +172,7 @@ export function WargaAssistantDrawer({
           </div>
 
           <div
+            ref={chatScrollRef}
             data-vaul-no-drag=""
             className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-4 py-4"
           >
@@ -293,8 +298,6 @@ export function WargaAssistantDrawer({
                 </div>
               </div>
             )}
-
-            <div ref={messagesEndRef} />
           </div>
 
           <form
