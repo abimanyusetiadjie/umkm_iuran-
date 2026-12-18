@@ -47,7 +47,12 @@ export function ImageLightbox({
       role="dialog"
       aria-modal="true"
       aria-label={`Tampilan penuh foto ${alt}`}
-      onClick={onClose}
+      data-lightbox-portal="true"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClose();
+      }}
       className="pointer-events-auto fixed inset-0 z-[70] flex flex-col items-center justify-center bg-slate-950/95 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]"
     >
       <div className="flex w-full max-w-lg items-center justify-between gap-3 pb-3">

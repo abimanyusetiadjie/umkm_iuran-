@@ -32,7 +32,21 @@ export function BottomSheet({
     >
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-50 bg-slate-900/50 transition-opacity" />
-        <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-3xl border-t border-slate-100 bg-surface shadow-2xl focus:outline-none">
+        <Drawer.Content
+          onPointerDownOutside={(event) => {
+            const target = event.target as HTMLElement | null;
+            if (target?.closest('[data-lightbox-portal="true"]')) {
+              event.preventDefault();
+            }
+          }}
+          onInteractOutside={(event) => {
+            const target = event.target as HTMLElement | null;
+            if (target?.closest('[data-lightbox-portal="true"]')) {
+              event.preventDefault();
+            }
+          }}
+          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-3xl border-t border-slate-100 bg-surface shadow-2xl focus:outline-none"
+        >
           <div className="flex justify-center pt-3 pb-1">
             <Drawer.Handle className="h-1.5 w-11 rounded-full bg-slate-300" />
           </div>

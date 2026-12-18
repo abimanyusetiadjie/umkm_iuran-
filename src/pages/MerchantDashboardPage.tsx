@@ -27,6 +27,7 @@ import {
   formatDateTimeShort,
   formatRupiah,
   FULFILLMENT_LABELS,
+  getPaymentStatusLabel,
   getStoredMerchantCredentials,
   isMerchantSessionPersistent,
   ORDER_STATUS_META,
@@ -1353,7 +1354,7 @@ export function MerchantDashboardPage() {
                               <span
                                 className={`rounded-full px-2 py-0.5 text-xs font-bold ${payMeta.badgeClass}`}
                               >
-                                {payMeta.label}
+                                {getPaymentStatusLabel(order.payment_status, order.payment_method)}
                               </span>
                             </div>
                           </div>

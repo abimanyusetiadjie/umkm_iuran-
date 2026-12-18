@@ -251,9 +251,9 @@ export function OrderCheckoutSheet({
       });
 
       toast.success(`Pesanan ${createdOrder.order_code} berhasil dibuat!`);
-      onOrderSuccess(createdOrder);
       onClose();
       navigate(`/pesanan/${createdOrder.order_code}`);
+      window.setTimeout(() => onOrderSuccess(createdOrder), 250);
     } catch (err) {
       if (uploadedProofPath) {
         await supabase.storage.from(UMKM_IMAGES_BUCKET).remove([uploadedProofPath]);

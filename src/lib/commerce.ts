@@ -112,7 +112,7 @@ export const PAYMENT_STATUS_META: Record<
   { label: string; badgeClass: string }
 > = {
   unpaid: {
-    label: 'Belum Bayar / COD',
+    label: 'Bayar Tunai (COD)',
     badgeClass: 'bg-slate-100 text-slate-700',
   },
   pending_verification: {
@@ -124,6 +124,16 @@ export const PAYMENT_STATUS_META: Record<
     badgeClass: 'bg-emerald-100 text-emerald-800',
   },
 };
+
+export function getPaymentStatusLabel(
+  status: OrderPaymentStatus,
+  method: OrderPaymentMethod
+): string {
+  if (status === 'unpaid') {
+    return method === 'qris' ? 'Menunggu Bayar QRIS' : 'Bayar Tunai (COD)';
+  }
+  return PAYMENT_STATUS_META[status].label;
+}
 
 export const ORDER_STATUS_META: Record<
   OrderStatus,

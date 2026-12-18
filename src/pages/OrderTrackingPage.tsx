@@ -15,6 +15,7 @@ import {
   formatDateTimeShort,
   formatRupiah,
   FULFILLMENT_LABELS,
+  getPaymentStatusLabel,
   getSavedOrderHistory,
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
@@ -585,7 +586,7 @@ export function OrderTrackingPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${payStatusMeta.badgeClass}`}
                       >
-                        {payStatusMeta.label}
+                        {getPaymentStatusLabel(order.payment_status, order.payment_method)}
                       </span>
                     </div>
 
