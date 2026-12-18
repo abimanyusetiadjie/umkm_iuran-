@@ -164,7 +164,10 @@ export interface MerchantSessionProfile {
   address_landmark: string;
   whatsapp_number: string;
   open_hours: string | null;
+  price_range?: string | null;
+  description?: string | null;
   image_url: string;
+  image_path?: string | null;
   status: BusinessStatus;
   is_open: boolean;
   qris_image_url: string | null;

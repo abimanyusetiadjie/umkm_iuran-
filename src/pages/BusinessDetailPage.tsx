@@ -79,7 +79,11 @@ export function BusinessDetailPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [imageError, setImageError] = useState<boolean>(false);
-  const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
+  const [lightboxImage, setLightboxImage] = useState<{
+    url: string;
+    alt: string;
+    caption?: string;
+  } | null>(null);
 
   // State Keranjang Belanja & Checkout Sheet
   const [cartQuantities, setCartQuantities] = useState<Record<string, number>>({});
@@ -304,7 +308,13 @@ export function BusinessDetailPage() {
               {!imageError && business.image_url ? (
                 <button
                   type="button"
-                  onClick={() => setIsLightboxOpen(true)}
+                  onClick={() =>
+                    setLightboxImage({
+                      url: business.image_url,
+                      alt: business.name,
+                      caption: `RT ${business.rt} / RW ${business.rw} · ${business.address_landmark}`,
+                    })
+                  }
                   aria-label={`Perbesar foto ${business.name}`}
                   className="group relative block h-full w-full cursor-zoom-in"
                 >
@@ -538,6 +548,28 @@ export function BusinessDetailPage() {
                             !item.is_available ? 'opacity-60' : '',
                           ].join(' ')}
                         >
+                          {item.image_url && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLightboxImage({
+                                  url: item.image_url ?? '',
+                                  alt: item.name,
+                                  caption: `${formatRupiah(item.price)} / ${item.unit_label} · ${business.name}`,
+                                })
+                              }
+                              aria-label={`Perbesar foto ${item.name}`}
+                              className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl bg-slate-100 cursor-zoom-in"
+                            >
+                              <img
+                                src={item.image_url}
+                                alt={item.name}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                            </button>
+                          )}
+
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <h3 className="break-words text-[15px] font-extrabold text-ink-primary">
@@ -692,13 +724,13 @@ export function BusinessDetailPage() {
             onOrderSuccess={() => setCartQuantities({})}
           />
 
-          {!imageError && business.image_url && (
+          {lightboxImage && (
             <ImageLightbox
-              isOpen={isLightboxOpen}
-              imageUrl={business.image_url}
-              alt={business.name}
-              caption={`RT ${business.rt} / RW ${business.rw} · ${business.address_landmark}`}
-              onClose={() => setIsLightboxOpen(false)}
+              isOpen
+              imageUrl={lightboxImage.url}
+              alt={lightboxImage.alt}
+              caption={lightboxImage.caption}
+              onClose={() => setLightboxImage(null)}
             />
           )}
         </>

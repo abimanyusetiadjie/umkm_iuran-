@@ -34,7 +34,16 @@ import {
   PAYMENT_STATUS_META,
   saveMerchantCredentials,
 } from '../lib/commerce';
-import { compressBusinessImage, generateUploadImagePath } from '../lib/imageCompressor';
+import {
+  compressBusinessImage,
+  generateUploadImagePath,
+  type CompressedImageResult,
+} from '../lib/imageCompressor';
+import {
+  isOrderSoundEnabled,
+  playNewOrderChime,
+  setOrderSoundEnabled,
+} from '../lib/notificationSound';
 import { supabase, UMKM_IMAGES_BUCKET } from '../lib/supabase';
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '../lib/whatsapp';
 import type {
@@ -67,7 +76,14 @@ export function MerchantDashboardPage() {
   const [isTogglingOpen, setIsTogglingOpen] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
 
-  // State modal tambah/edit menu
+  // State Live Auto-Sync & Notifikasi Suara Pesanan Baru
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isOrderSoundEnabled());
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [freshOrderIds, setFreshOrderIds] = useState<string[]>([]);
+  const knownOrderIdsRef = useRef<Set<string> | null>(null);
+  const isFetchingRef = useRef<boolean>(false);
+
+  // State modal tambah/edit menu (+ foto per item menu)
   const [isItemSheetOpen, setIsItemSheetOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<BusinessItem | null>(null);
   const [itemName, setItemName] = useState('');
@@ -75,9 +91,13 @@ export function MerchantDashboardPage() {
   const [itemPrice, setItemPrice] = useState('');
   const [itemUnit, setItemUnit] = useState('porsi');
   const [itemAvailable, setItemAvailable] = useState(true);
+  const [itemPhotoCompressed, setItemPhotoCompressed] = useState<CompressedImageResult | null>(null);
+  const [itemPhotoPreview, setItemPhotoPreview] = useState<string | null>(null);
+  const [itemClearPhoto, setItemClearPhoto] = useState(false);
+  const [isCompressingItemPhoto, setIsCompressingItemPhoto] = useState(false);
   const [isSavingItem, setIsSavingItem] = useState(false);
 
-  // State pengaturan QRIS & layanan
+  // State pengaturan QRIS, layanan & profil toko
   const [supportsPickup, setSupportsPickup] = useState(true);
   const [supportsLocalDelivery, setSupportsLocalDelivery] = useState(true);
   const [supportsCustomerCourier, setSupportsCustomerCourier] = useState(true);
@@ -86,12 +106,45 @@ export function MerchantDashboardPage() {
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isUploadingQris, setIsUploadingQris] = useState(false);
 
+  // State edit profil & foto sampul toko oleh penjual
+  const [profileName, setProfileName] = useState('');
+  const [profileOwner, setProfileOwner] = useState('');
+  const [profileLandmark, setProfileLandmark] = useState('');
+  const [profilePriceRange, setProfilePriceRange] = useState('');
+  const [profileDescription, setProfileDescription] = useState('');
+  const [coverPhotoCompressed, setCoverPhotoCompressed] = useState<CompressedImageResult | null>(null);
+  const [coverPhotoPreview, setCoverPhotoPreview] = useState<string | null>(null);
+  const [isCompressingCover, setIsCompressingCover] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  // State ganti PIN 6 angka
+  const [newPinValue, setNewPinValue] = useState('');
+  const [confirmPinValue, setConfirmPinValue] = useState('');
+  const [isChangingPin, setIsChangingPin] = useState(false);
+
   const [zoomProofUrl, setZoomProofUrl] = useState<string | null>(null);
   const qrisInputRef = useRef<HTMLInputElement>(null);
+  const itemPhotoInputRef = useRef<HTMLInputElement>(null);
+  const coverPhotoInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (itemPhotoPreview && itemPhotoPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(itemPhotoPreview);
+      }
+      if (coverPhotoPreview && coverPhotoPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(coverPhotoPreview);
+      }
+    };
+  }, [itemPhotoPreview, coverPhotoPreview]);
 
   const loadMerchantWorkspace = useCallback(
-    async (profile: MerchantSessionProfile, pin: string) => {
-      setIsLoadingData(true);
+    async (profile: MerchantSessionProfile, pin: string, silent = false) => {
+      if (isFetchingRef.current) return;
+      isFetchingRef.current = true;
+      if (!silent) {
+        setIsLoadingData(true);
+      }
       try {
         const [ordersRes, itemsRes] = await Promise.all([
           supabase.rpc('merchant_get_orders', {
@@ -107,13 +160,58 @@ export function MerchantDashboardPage() {
         ]);
 
         if (!ordersRes.error && Array.isArray(ordersRes.data)) {
-          setOrders(ordersRes.data as OrderRecord[]);
+          const nextOrders = ordersRes.data as OrderRecord[];
+
+          if (knownOrderIdsRef.current === null) {
+            knownOrderIdsRef.current = new Set(nextOrders.map((o) => o.id));
+          } else {
+            const newlyArrived = nextOrders.filter(
+              (o) => !knownOrderIdsRef.current?.has(o.id)
+            );
+            if (newlyArrived.length > 0) {
+              for (const arrived of newlyArrived) {
+                knownOrderIdsRef.current.add(arrived.id);
+              }
+              const arrivedIds = newlyArrived.map((o) => o.id);
+              setFreshOrderIds((prev) => [...new Set([...arrivedIds, ...prev])]);
+              window.setTimeout(() => {
+                setFreshOrderIds((prev) => prev.filter((id) => !arrivedIds.includes(id)));
+              }, 25000);
+
+              playNewOrderChime();
+              const latest = newlyArrived[0];
+              toast.success(
+                newlyArrived.length === 1
+                  ? `Pesanan baru ${latest.order_code} dari ${latest.customer_name} (${formatRupiah(latest.total_amount)})`
+                  : `${newlyArrived.length} pesanan baru masuk!`,
+                {
+                  duration: 6000,
+                  action: {
+                    label: 'Lihat',
+                    onClick: () => setActiveTab('orders'),
+                  },
+                }
+              );
+            }
+          }
+
+          setOrders(nextOrders);
+          setLastSyncedAt(
+            new Intl.DateTimeFormat('id-ID', {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            }).format(new Date())
+          );
         }
         if (!itemsRes.error && Array.isArray(itemsRes.data)) {
           setItems(itemsRes.data as BusinessItem[]);
         }
       } finally {
-        setIsLoadingData(false);
+        isFetchingRef.current = false;
+        if (!silent) {
+          setIsLoadingData(false);
+        }
       }
     },
     []
@@ -127,6 +225,13 @@ export function MerchantDashboardPage() {
     setSupportsCustomerCourier(profile.supports_customer_courier);
     setPrepMinutes(String(profile.estimated_prep_minutes || 15));
     setOpenHours(profile.open_hours ?? '');
+    setProfileName(profile.name);
+    setProfileOwner(profile.owner_name);
+    setProfileLandmark(profile.address_landmark);
+    setProfilePriceRange(profile.price_range ?? '');
+    setProfileDescription(profile.description ?? '');
+    setCoverPhotoCompressed(null);
+    setCoverPhotoPreview(profile.image_url || null);
   }, []);
 
   const authenticate = useCallback(
@@ -154,9 +259,17 @@ export function MerchantDashboardPage() {
         });
 
         if (error) {
-          throw new Error(
-            'Fitur Kelola Toko belum aktif di database. Jalankan docs/schema_umkm_commerce.sql di Supabase terlebih dahulu.'
-          );
+          const msgLower = error.message.toLowerCase();
+          if (
+            error.code === 'PGRST202' ||
+            error.code === '42883' ||
+            msgLower.includes('could not find the function')
+          ) {
+            throw new Error(
+              'Fitur Kelola Toko belum aktif di database. Jalankan docs/schema_umkm_commerce.sql di Supabase terlebih dahulu.'
+            );
+          }
+          throw new Error(error.message || 'Gagal masuk ke dashboard toko.');
         }
 
         if (!data) {
@@ -168,9 +281,11 @@ export function MerchantDashboardPage() {
         }
 
         const profile = data as MerchantSessionProfile;
+        knownOrderIdsRef.current = null;
+        setFreshOrderIds([]);
         saveMerchantCredentials({ whatsapp: normalizedWa, pin: cleanPin }, shouldRemember);
         hydrateMerchantState(profile, cleanPin);
-        await loadMerchantWorkspace(profile, cleanPin);
+        await loadMerchantWorkspace(profile, cleanPin, false);
         if (!silent) {
           toast.success(`Selamat datang di Mode Penjual, ${profile.name}!`);
         }
@@ -199,6 +314,44 @@ export function MerchantDashboardPage() {
     }
   }, [authenticate]);
 
+  // Live Auto-Sync pesanan masuk tiap 8 detik & saat kembali ke tab
+  useEffect(() => {
+    if (!merchant || !activePin) return;
+
+    const tick = () => {
+      if (document.visibilityState === 'visible') {
+        void loadMerchantWorkspace(merchant, activePin, true);
+      }
+    };
+
+    const intervalId = window.setInterval(tick, 8000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void loadMerchantWorkspace(merchant, activePin, true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleVisibility);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleVisibility);
+    };
+  }, [merchant, activePin, loadMerchantWorkspace]);
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setOrderSoundEnabled(next);
+    if (next) {
+      playNewOrderChime(true);
+      toast.success('Suara notifikasi pesanan masuk diaktifkan!');
+    } else {
+      toast.info('Suara notifikasi disenyapkan.');
+    }
+  };
+
   const handleLoginSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     void authenticate(waInput, pinInput, false, rememberDevice);
@@ -206,6 +359,9 @@ export function MerchantDashboardPage() {
 
   const handleLogout = () => {
     clearMerchantCredentials();
+    knownOrderIdsRef.current = null;
+    setFreshOrderIds([]);
+    setLastSyncedAt(null);
     setMerchant(null);
     setActivePin('');
     setPinInput('');
@@ -275,6 +431,8 @@ export function MerchantDashboardPage() {
   };
 
   const openItemModal = (item?: BusinessItem) => {
+    setItemPhotoCompressed(null);
+    setItemClearPhoto(false);
     if (item) {
       setEditingItem(item);
       setItemName(item.name);
@@ -282,6 +440,7 @@ export function MerchantDashboardPage() {
       setItemPrice(String(item.price));
       setItemUnit(item.unit_label);
       setItemAvailable(item.is_available);
+      setItemPhotoPreview(item.image_url ?? null);
     } else {
       setEditingItem(null);
       setItemName('');
@@ -289,13 +448,37 @@ export function MerchantDashboardPage() {
       setItemPrice('');
       setItemUnit('porsi');
       setItemAvailable(true);
+      setItemPhotoPreview(null);
     }
     setIsItemSheetOpen(true);
   };
 
+  const handleItemPhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setIsCompressingItemPhoto(true);
+    try {
+      const compressed = await compressBusinessImage(file);
+      const nextPreview = URL.createObjectURL(compressed.file);
+      setItemPhotoPreview((prev) => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return nextPreview;
+      });
+      setItemPhotoCompressed(compressed);
+      setItemClearPhoto(false);
+      toast.success(`Foto menu siap (${compressed.compressedSizeKB} KB)`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal memproses foto menu.');
+    } finally {
+      setIsCompressingItemPhoto(false);
+    }
+  };
+
   const handleSaveItem = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!merchant || isSavingItem) return;
+    if (!merchant || isSavingItem || isCompressingItemPhoto) return;
 
     const cleanName = itemName.trim();
     const numericPrice = Number.parseInt(itemPrice.replace(/\D/g, ''), 10);
@@ -309,8 +492,27 @@ export function MerchantDashboardPage() {
     }
 
     setIsSavingItem(true);
+    let uploadedItemPath: string | null = null;
     try {
-      const { error } = await supabase.rpc('merchant_upsert_item', {
+      let nextImageUrl: string | null = null;
+      let nextImagePath: string | null = null;
+
+      if (itemPhotoCompressed) {
+        const path = generateUploadImagePath(itemPhotoCompressed.file.type, 'item');
+        const { error: uploadError } = await supabase.storage
+          .from(UMKM_IMAGES_BUCKET)
+          .upload(path, itemPhotoCompressed.file, {
+            cacheControl: '3600',
+            contentType: itemPhotoCompressed.file.type,
+          });
+        if (uploadError) throw new Error('Gagal mengunggah foto menu.');
+        uploadedItemPath = path;
+        const { data: urlData } = supabase.storage.from(UMKM_IMAGES_BUCKET).getPublicUrl(path);
+        nextImageUrl = urlData.publicUrl;
+        nextImagePath = path;
+      }
+
+      const baseParams = {
         p_business_id: merchant.id,
         p_pin: activePin,
         p_item_id: editingItem?.id ?? null,
@@ -319,14 +521,48 @@ export function MerchantDashboardPage() {
         p_price: numericPrice,
         p_unit_label: itemUnit.trim() || 'porsi',
         p_is_available: itemAvailable,
-      });
+      };
+
+      const wantPhotoParam = Boolean(nextImageUrl || itemClearPhoto);
+      let { error } = await supabase.rpc(
+        'merchant_upsert_item',
+        wantPhotoParam
+          ? {
+              ...baseParams,
+              p_image_url: nextImageUrl,
+              p_image_path: nextImagePath,
+              p_clear_image: itemClearPhoto,
+            }
+          : baseParams
+      );
+
+      let usedLegacyFallback = false;
+      if (
+        error &&
+        wantPhotoParam &&
+        (error.code === 'PGRST202' || error.message.toLowerCase().includes('could not find'))
+      ) {
+        const fallback = await supabase.rpc('merchant_upsert_item', baseParams);
+        error = fallback.error;
+        usedLegacyFallback = !fallback.error;
+      }
 
       if (error) throw new Error(error.message);
-      toast.success(editingItem ? 'Menu berhasil diperbarui!' : 'Menu baru berhasil ditambahkan!');
+
+      if (usedLegacyFallback) {
+        toast.success(
+          'Menu tersimpan! Jalankan docs/schema_umkm_upgrade_v2.sql di Supabase agar foto menu ikut tersimpan.'
+        );
+      } else {
+        toast.success(editingItem ? 'Menu berhasil diperbarui!' : 'Menu baru berhasil ditambahkan!');
+      }
       setIsItemSheetOpen(false);
-      await loadMerchantWorkspace(merchant, activePin);
-    } catch {
-      toast.error('Gagal menyimpan menu.');
+      await loadMerchantWorkspace(merchant, activePin, false);
+    } catch (err) {
+      if (uploadedItemPath) {
+        await supabase.storage.from(UMKM_IMAGES_BUCKET).remove([uploadedItemPath]);
+      }
+      toast.error(err instanceof Error ? err.message : 'Gagal menyimpan menu.');
     } finally {
       setIsSavingItem(false);
     }
@@ -465,6 +701,164 @@ export function MerchantDashboardPage() {
     }
   };
 
+  const handleCoverPhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setIsCompressingCover(true);
+    try {
+      const compressed = await compressBusinessImage(file);
+      const nextPreview = URL.createObjectURL(compressed.file);
+      setCoverPhotoPreview((prev) => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return nextPreview;
+      });
+      setCoverPhotoCompressed(compressed);
+      toast.success(`Foto sampul siap (${compressed.compressedSizeKB} KB)`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal memproses foto sampul.');
+    } finally {
+      setIsCompressingCover(false);
+    }
+  };
+
+  const handleSaveProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!merchant || isSavingProfile || isCompressingCover) return;
+
+    const cleanName = profileName.trim();
+    const cleanOwner = profileOwner.trim();
+    const cleanLandmark = profileLandmark.trim();
+
+    if (cleanName.length < 2 || cleanOwner.length < 2 || cleanLandmark.length < 3) {
+      toast.error('Nama usaha, nama pemilik, dan patokan alamat wajib diisi lengkap.');
+      return;
+    }
+
+    setIsSavingProfile(true);
+    let uploadedCoverPath: string | null = null;
+    try {
+      let nextImageUrl: string | null = null;
+      let nextImagePath: string | null = null;
+
+      if (coverPhotoCompressed) {
+        const path = generateUploadImagePath(coverPhotoCompressed.file.type, 'biz');
+        const { error: uploadErr } = await supabase.storage
+          .from(UMKM_IMAGES_BUCKET)
+          .upload(path, coverPhotoCompressed.file, {
+            cacheControl: '3600',
+            contentType: coverPhotoCompressed.file.type,
+          });
+        if (uploadErr) throw new Error('Gagal mengunggah foto sampul toko.');
+        uploadedCoverPath = path;
+        const { data: urlData } = supabase.storage.from(UMKM_IMAGES_BUCKET).getPublicUrl(path);
+        nextImageUrl = urlData.publicUrl;
+        nextImagePath = path;
+      }
+
+      const { error: rpcError } = await supabase.rpc('merchant_update_store_profile', {
+        p_business_id: merchant.id,
+        p_pin: activePin,
+        p_name: cleanName,
+        p_owner_name: cleanOwner,
+        p_address_landmark: cleanLandmark,
+        p_price_range: profilePriceRange.trim() || null,
+        p_description: profileDescription.trim() || null,
+        p_image_url: nextImageUrl,
+        p_image_path: nextImagePath,
+      });
+
+      if (rpcError) {
+        if (
+          rpcError.code === 'PGRST202' ||
+          rpcError.message.toLowerCase().includes('could not find')
+        ) {
+          throw new Error(
+            'Jalankan docs/schema_umkm_upgrade_v2.sql di Supabase untuk mengaktifkan edit profil & foto sampul mandiri.'
+          );
+        }
+        throw new Error(rpcError.message);
+      }
+
+      setMerchant((prev) =>
+        prev
+          ? {
+              ...prev,
+              name: cleanName,
+              owner_name: cleanOwner,
+              address_landmark: cleanLandmark,
+              price_range: profilePriceRange.trim() || null,
+              description: profileDescription.trim() || prev.description,
+              image_url: nextImageUrl ?? prev.image_url,
+              image_path: nextImagePath ?? prev.image_path,
+            }
+          : prev
+      );
+      setCoverPhotoCompressed(null);
+      toast.success('Profil & foto sampul toko berhasil diperbarui!');
+    } catch (err) {
+      if (uploadedCoverPath) {
+        await supabase.storage.from(UMKM_IMAGES_BUCKET).remove([uploadedCoverPath]);
+      }
+      toast.error(err instanceof Error ? err.message : 'Gagal memperbarui profil toko.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handleChangePin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!merchant || isChangingPin) return;
+
+    if (!/^\d{6}$/.test(newPinValue)) {
+      toast.error('PIN baru wajib tepat 6 angka.');
+      return;
+    }
+    if (newPinValue !== confirmPinValue) {
+      toast.error('Konfirmasi PIN baru tidak cocok.');
+      return;
+    }
+    if (newPinValue === activePin) {
+      toast.error('PIN baru harus berbeda dari PIN saat ini.');
+      return;
+    }
+
+    setIsChangingPin(true);
+    try {
+      const { error: rpcError } = await supabase.rpc('merchant_change_pin', {
+        p_business_id: merchant.id,
+        p_current_pin: activePin,
+        p_new_pin: newPinValue,
+      });
+
+      if (rpcError) {
+        if (
+          rpcError.code === 'PGRST202' ||
+          rpcError.message.toLowerCase().includes('could not find')
+        ) {
+          throw new Error(
+            'Jalankan docs/schema_umkm_upgrade_v2.sql di Supabase untuk mengaktifkan fitur ganti PIN terenkripsi.'
+          );
+        }
+        throw new Error(rpcError.message);
+      }
+
+      setActivePin(newPinValue);
+      saveMerchantCredentials(
+        { whatsapp: merchant.whatsapp_number, pin: newPinValue },
+        rememberDevice
+      );
+      setNewPinValue('');
+      setConfirmPinValue('');
+      toast.success('PIN Kelola Toko berhasil diganti & diperbarui di HP ini!');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal mengganti PIN toko.');
+    } finally {
+      setIsChangingPin(false);
+    }
+  };
+
   const pendingOrdersCount = orders.filter(
     (o) => o.status === 'pending' || o.status === 'confirmed' || o.status === 'preparing'
   ).length;
@@ -505,8 +899,25 @@ export function MerchantDashboardPage() {
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
+                  onClick={handleToggleSound}
+                  aria-label={soundEnabled ? 'Senyapkan suara notifikasi' : 'Aktifkan suara notifikasi'}
+                  title={soundEnabled ? 'Suara Notifikasi Aktif' : 'Suara Disenyapkan'}
+                  className={[
+                    'inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors cursor-pointer',
+                    soundEnabled
+                      ? 'bg-emerald-300 text-emerald-950 hover:bg-emerald-200'
+                      : 'bg-white/15 text-white/75 hover:bg-white/25',
+                  ].join(' ')}
+                >
+                  <SolarIcon
+                    name={soundEnabled ? 'volume-loud-bold-duotone' : 'volume-cross-bold-duotone'}
+                    size={20}
+                  />
+                </button>
+                <button
+                  type="button"
                   disabled={isLoadingData}
-                  onClick={() => void loadMerchantWorkspace(merchant, activePin)}
+                  onClick={() => void loadMerchantWorkspace(merchant, activePin, false)}
                   aria-label="Muat ulang pesanan dan menu"
                   title="Muat ulang"
                   className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 cursor-pointer"
@@ -838,26 +1249,59 @@ export function MerchantDashboardPage() {
               {/* TAB 1: PESANAN MASUK */}
               {activeTab === 'orders' && (
                 <div className="space-y-3">
+                  {/* Indikator Pantauan Pesanan Live + Status Suara */}
+                  <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200/80 bg-brand-50/70 px-3.5 py-2.5 text-xs">
+                    <span className="inline-flex min-w-0 items-center gap-2 font-extrabold text-brand-700">
+                      <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-brand-600" />
+                      <span className="truncate">
+                        Pantau Live{lastSyncedAt ? ` · ${lastSyncedAt}` : ''}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleToggleSound}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs font-extrabold text-ink-primary shadow-xs cursor-pointer"
+                    >
+                      <SolarIcon
+                        name={soundEnabled ? 'bell-bing-bold-duotone' : 'volume-cross-bold-duotone'}
+                        size={14}
+                        className={soundEnabled ? 'text-brand-600' : 'text-slate-400'}
+                      />
+                      <span>{soundEnabled ? 'Suara On' : 'Senyap'}</span>
+                    </button>
+                  </div>
+
                   {orders.length === 0 ? (
                     <div className="rounded-2xl border border-slate-200 bg-surface p-6 text-center text-sm text-slate-600">
-                      Belum ada pesanan masuk. Bagikan tautan toko Anda ke grup WA warga!
+                      Belum ada pesanan masuk. Halaman ini otomatis berbunyi saat pesanan baru datang.
                     </div>
                   ) : (
                     orders.map((order) => {
                       const stMeta = ORDER_STATUS_META[order.status];
                       const payMeta = PAYMENT_STATUS_META[order.payment_status];
                       const isBusy = busyOrderId === order.id;
+                      const isFresh = freshOrderIds.includes(order.id);
 
                       return (
                         <article
                           key={order.id}
-                          className="space-y-3 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs"
+                          className={[
+                            'space-y-3 rounded-2xl border bg-surface p-4 shadow-xs transition-colors',
+                            isFresh ? 'border-brand-600 ring-2 ring-brand-600/20' : 'border-slate-200',
+                          ].join(' ')}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <span className="text-xs font-extrabold text-brand-700">
-                                {order.order_code} · {formatDateTimeShort(order.created_at)}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {isFresh && (
+                                  <span className="rounded-md bg-brand-600 px-1.5 py-0.5 text-[11px] leading-none font-extrabold text-white">
+                                    BARU
+                                  </span>
+                                )}
+                                <span className="text-xs font-extrabold text-brand-700">
+                                  {order.order_code} · {formatDateTimeShort(order.created_at)}
+                                </span>
+                              </div>
                               <h3 className="mt-0.5 text-base font-extrabold text-ink-primary">
                                 {order.customer_name}
                               </h3>
@@ -1037,17 +1481,33 @@ export function MerchantDashboardPage() {
                           key={item.id}
                           className="rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs"
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="text-base font-extrabold text-ink-primary">
-                                {item.name}
-                              </p>
-                              {item.description && (
-                                <p className="mt-0.5 text-xs text-slate-600">{item.description}</p>
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex min-w-0 flex-1 items-start gap-3">
+                              {item.image_url ? (
+                                <img
+                                  src={item.image_url}
+                                  alt={item.name}
+                                  loading="lazy"
+                                  className="h-14 w-14 shrink-0 rounded-xl bg-slate-100 object-cover"
+                                />
+                              ) : (
+                                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
+                                  <SolarIcon name="gallery-bold-duotone" size={22} />
+                                </span>
                               )}
-                              <p className="mt-1 text-sm font-extrabold text-brand-700 tabular-nums">
-                                {formatRupiah(item.price)} / {item.unit_label}
-                              </p>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-base font-extrabold text-ink-primary">
+                                  {item.name}
+                                </p>
+                                {item.description && (
+                                  <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
+                                    {item.description}
+                                  </p>
+                                )}
+                                <p className="mt-1 text-sm font-extrabold text-brand-700 tabular-nums">
+                                  {formatRupiah(item.price)} / {item.unit_label}
+                                </p>
+                              </div>
                             </div>
                             <button
                               type="button"
@@ -1214,6 +1674,206 @@ export function MerchantDashboardPage() {
                       Simpan Pengaturan Toko
                     </Button>
                   </form>
+
+                  {/* Edit Profil & Foto Sampul Toko Mandiri */}
+                  <form
+                    onSubmit={(e) => void handleSaveProfile(e)}
+                    className="space-y-3.5 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <SolarIcon name="camera-bold-duotone" size={22} className="text-brand-600" />
+                      <h2 className="text-base font-extrabold text-ink-primary">
+                        Profil &amp; Foto Sampul Toko
+                      </h2>
+                    </div>
+
+                    <input
+                      ref={coverPhotoInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => void handleCoverPhotoChange(e)}
+                      className="sr-only"
+                    />
+
+                    <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-canvas p-2.5">
+                      {coverPhotoPreview ? (
+                        <img
+                          src={coverPhotoPreview}
+                          alt={merchant.name}
+                          className="h-16 w-20 shrink-0 rounded-xl bg-slate-100 object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-16 w-20 shrink-0 items-center justify-center rounded-xl bg-slate-200 text-slate-500">
+                          <SolarIcon name="shop-2-bold-duotone" size={24} />
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="truncate text-xs font-bold text-ink-primary">
+                          {coverPhotoCompressed
+                            ? `Foto baru siap (${coverPhotoCompressed.compressedSizeKB} KB)`
+                            : 'Foto sampul warung/produk utama'}
+                        </p>
+                        <button
+                          type="button"
+                          disabled={isCompressingCover || isSavingProfile}
+                          onClick={() => coverPhotoInputRef.current?.click()}
+                          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-3 text-xs font-extrabold text-ink-primary hover:bg-slate-50 cursor-pointer"
+                        >
+                          {isCompressingCover ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <SolarIcon name="camera-bold-duotone" size={16} className="text-brand-600" />
+                          )}
+                          <span>{isCompressingCover ? 'Mengompres...' : 'Ganti Foto'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label htmlFor="prof-name" className="block text-xs font-bold text-ink-primary">
+                        Nama Usaha
+                      </label>
+                      <input
+                        id="prof-name"
+                        type="text"
+                        maxLength={80}
+                        value={profileName}
+                        onChange={(e) => setProfileName(e.target.value)}
+                        className="h-12 w-full rounded-xl border border-slate-300 px-3 text-base text-ink-primary focus:border-brand-600 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <label htmlFor="prof-owner" className="block text-xs font-bold text-ink-primary">
+                          Nama Pemilik
+                        </label>
+                        <input
+                          id="prof-owner"
+                          type="text"
+                          maxLength={60}
+                          value={profileOwner}
+                          onChange={(e) => setProfileOwner(e.target.value)}
+                          className="h-12 w-full rounded-xl border border-slate-300 px-3 text-base text-ink-primary focus:border-brand-600 focus:outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="prof-price" className="block text-xs font-bold text-ink-primary">
+                          Kisaran Harga
+                        </label>
+                        <input
+                          id="prof-price"
+                          type="text"
+                          maxLength={60}
+                          value={profilePriceRange}
+                          onChange={(e) => setProfilePriceRange(e.target.value)}
+                          placeholder="Mulai Rp 10.000"
+                          className="h-12 w-full rounded-xl border border-slate-300 px-3 text-base text-ink-primary focus:border-brand-600 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label htmlFor="prof-landmark" className="block text-xs font-bold text-ink-primary">
+                        Patokan Alamat (RT {merchant.rt} / RW {merchant.rw})
+                      </label>
+                      <input
+                        id="prof-landmark"
+                        type="text"
+                        maxLength={160}
+                        value={profileLandmark}
+                        onChange={(e) => setProfileLandmark(e.target.value)}
+                        className="h-12 w-full rounded-xl border border-slate-300 px-3 text-base text-ink-primary focus:border-brand-600 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label htmlFor="prof-desc" className="block text-xs font-bold text-ink-primary">
+                        Deskripsi Singkat
+                      </label>
+                      <textarea
+                        id="prof-desc"
+                        rows={2}
+                        maxLength={350}
+                        value={profileDescription}
+                        onChange={(e) => setProfileDescription(e.target.value)}
+                        placeholder="Menu andalan atau info tambahan..."
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base text-ink-primary focus:border-brand-600 focus:outline-none"
+                      />
+                    </div>
+
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      fullWidth
+                      isLoading={isSavingProfile}
+                      disabled={isSavingProfile || isCompressingCover}
+                    >
+                      Simpan Profil &amp; Foto Toko
+                    </Button>
+                  </form>
+
+                  {/* Keamanan: Ganti PIN 6 Angka Pemilik Toko */}
+                  <form
+                    onSubmit={(e) => void handleChangePin(e)}
+                    className="space-y-3 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <SolarIcon
+                        name="lock-password-bold-duotone"
+                        size={22}
+                        className="text-amber-600"
+                      />
+                      <h2 className="text-base font-extrabold text-ink-primary">
+                        Ganti PIN Kelola Toko
+                      </h2>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <label htmlFor="new-pin" className="block text-xs font-bold text-ink-primary">
+                          PIN Baru (6 Angka)
+                        </label>
+                        <input
+                          id="new-pin"
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={newPinValue}
+                          onChange={(e) =>
+                            setNewPinValue(e.target.value.replace(/\D/g, '').slice(0, 6))
+                          }
+                          placeholder="••••••"
+                          className="h-12 w-full rounded-xl border border-slate-300 px-3 text-center text-base font-bold tracking-[0.25em] text-ink-primary placeholder:tracking-normal focus:border-brand-600 focus:outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="confirm-pin" className="block text-xs font-bold text-ink-primary">
+                          Ulangi PIN Baru
+                        </label>
+                        <input
+                          id="confirm-pin"
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={confirmPinValue}
+                          onChange={(e) =>
+                            setConfirmPinValue(e.target.value.replace(/\D/g, '').slice(0, 6))
+                          }
+                          placeholder="••••••"
+                          className="h-12 w-full rounded-xl border border-slate-300 px-3 text-center text-base font-bold tracking-[0.25em] text-ink-primary placeholder:tracking-normal focus:border-brand-600 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      fullWidth
+                      isLoading={isChangingPin}
+                      disabled={isChangingPin || newPinValue.length !== 6}
+                    >
+                      Perbarui PIN Toko
+                    </Button>
+                  </form>
                 </div>
               )}
             </>
@@ -1233,7 +1893,7 @@ export function MerchantDashboardPage() {
             variant="primary"
             fullWidth
             isLoading={isSavingItem}
-            disabled={isSavingItem}
+            disabled={isSavingItem || isCompressingItemPhoto}
           >
             Simpan Menu
           </Button>
@@ -1244,6 +1904,67 @@ export function MerchantDashboardPage() {
           onSubmit={(e) => void handleSaveItem(e)}
           className="space-y-3.5"
         >
+          {/* Foto per Item Menu (Opsional, Otomatis Kompresi WebP) */}
+          <div className="space-y-1.5">
+            <label className="block text-sm font-bold text-ink-primary">
+              Foto Menu <span className="text-xs font-normal text-slate-500">(Opsional)</span>
+            </label>
+            <input
+              ref={itemPhotoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => void handleItemPhotoChange(e)}
+              className="sr-only"
+            />
+            <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-canvas p-2.5">
+              {itemPhotoPreview && !itemClearPhoto ? (
+                <img
+                  src={itemPhotoPreview}
+                  alt="Pratinjau foto menu"
+                  className="h-16 w-16 shrink-0 rounded-xl bg-slate-100 object-cover"
+                />
+              ) : (
+                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-slate-200/80 text-slate-400">
+                  <SolarIcon name="gallery-bold-duotone" size={24} />
+                </span>
+              )}
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isCompressingItemPhoto || isSavingItem}
+                  onClick={() => itemPhotoInputRef.current?.click()}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-3 text-xs font-extrabold text-ink-primary hover:bg-slate-50 cursor-pointer"
+                >
+                  {isCompressingItemPhoto ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <SolarIcon name="camera-bold-duotone" size={16} className="text-brand-600" />
+                  )}
+                  <span>
+                    {isCompressingItemPhoto
+                      ? 'Mengompres...'
+                      : itemPhotoPreview && !itemClearPhoto
+                        ? 'Ganti Foto'
+                        : 'Pilih Foto'}
+                  </span>
+                </button>
+                {itemPhotoPreview && !itemClearPhoto && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setItemPhotoCompressed(null);
+                      setItemPhotoPreview(null);
+                      setItemClearPhoto(true);
+                    }}
+                    className="inline-flex min-h-10 items-center rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-bold text-red-700 hover:bg-red-100 cursor-pointer"
+                  >
+                    Hapus
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
           <div className="space-y-1">
             <label className="block text-sm font-bold text-ink-primary">Nama Menu / Jasa *</label>
             <input

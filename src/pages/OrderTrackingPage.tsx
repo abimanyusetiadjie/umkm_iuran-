@@ -24,6 +24,7 @@ import {
 } from '../lib/commerce';
 import { compressBusinessImage, generateUploadImagePath } from '../lib/imageCompressor';
 import { KELURAHAN_PROFILE } from '../lib/kelurahan';
+import { playStatusUpdatePing } from '../lib/notificationSound';
 import { supabase, UMKM_IMAGES_BUCKET } from '../lib/supabase';
 import { buildOrderWhatsAppUrl } from '../lib/whatsapp';
 import type { OrderRecord } from '../types/database';
@@ -46,17 +47,21 @@ export function OrderTrackingPage() {
   const [error, setError] = useState<string | null>(null);
   const [isUploadingProof, setIsUploadingProof] = useState<boolean>(false);
   const [zoomImage, setZoomImage] = useState<{ url: string; alt: string } | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
   const proofInputRef = useRef<HTMLInputElement>(null);
+  const prevStatusRef = useRef<{ status: string; paymentStatus: string } | null>(null);
 
   usePageTitle(code ? `Pesanan ${code.toUpperCase()}` : 'Pesanan Saya');
 
-  const fetchOrder = useCallback(async (orderCode: string) => {
+  const fetchOrder = useCallback(async (orderCode: string, silent = false) => {
     const clean = orderCode.trim().toUpperCase();
     if (!clean) return;
 
-    setIsLoading(true);
-    setError(null);
+    if (!silent) {
+      setIsLoading(true);
+      setError(null);
+    }
     try {
       const { data, error: rpcError } = await supabase.rpc('get_order_by_code', {
         p_order_code: clean,
@@ -67,13 +72,41 @@ export function OrderTrackingPage() {
       }
 
       if (!data) {
-        setOrder(null);
-        setError(`Kode pesanan "${clean}" tidak ditemukan. Periksa kembali kode pesanan Anda.`);
+        if (!silent) {
+          setOrder(null);
+          setError(`Kode pesanan "${clean}" tidak ditemukan. Periksa kembali kode pesanan Anda.`);
+        }
         return;
       }
 
       const loaded = data as OrderRecord;
+
+      // Deteksi perubahan status secara live agar pembeli mendapat notifikasi instan
+      if (silent && prevStatusRef.current) {
+        if (prevStatusRef.current.status !== loaded.status) {
+          playStatusUpdatePing();
+          toast.success(`Status pesanan diperbarui: ${ORDER_STATUS_META[loaded.status].label}`);
+        } else if (
+          prevStatusRef.current.paymentStatus !== loaded.payment_status &&
+          loaded.payment_status === 'paid'
+        ) {
+          playStatusUpdatePing();
+          toast.success('Pembayaran QRIS Anda sudah dikonfirmasi Lunas!');
+        }
+      }
+      prevStatusRef.current = {
+        status: loaded.status,
+        paymentStatus: loaded.payment_status,
+      };
+
       setOrder(loaded);
+      setLastSyncedAt(
+        new Intl.DateTimeFormat('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }).format(new Date())
+      );
       saveOrderToHistory({
         order_code: loaded.order_code,
         business_name: loaded.business?.name ?? 'UMKM Warga',
@@ -83,17 +116,23 @@ export function OrderTrackingPage() {
       });
       setHistory(getSavedOrderHistory());
     } catch {
-      setOrder(null);
-      setError('Gagal memuat status pesanan. Periksa koneksi internet Anda lalu coba lagi.');
+      if (!silent) {
+        setOrder(null);
+        setError('Gagal memuat status pesanan. Periksa koneksi internet Anda lalu coba lagi.');
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    prevStatusRef.current = null;
+    setLastSyncedAt(null);
     if (code) {
       setSearchCode(code.toUpperCase());
-      void fetchOrder(code);
+      void fetchOrder(code, false);
     } else {
       setOrder(null);
       setError(null);
@@ -101,6 +140,36 @@ export function OrderTrackingPage() {
       setHistory(getSavedOrderHistory());
     }
   }, [code, fetchOrder]);
+
+  // Live Auto-Sync setiap 6 detik & saat kembali ke tab selama pesanan masih aktif
+  const isOrderActive = Boolean(
+    order && order.status !== 'completed' && order.status !== 'cancelled'
+  );
+
+  useEffect(() => {
+    if (!code || !isOrderActive) return;
+
+    const tick = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchOrder(code, true);
+      }
+    };
+
+    const intervalId = window.setInterval(tick, 6000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchOrder(code, true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleVisibility);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleVisibility);
+    };
+  }, [code, isOrderActive, fetchOrder]);
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -373,9 +442,20 @@ export function OrderTrackingPage() {
                       </span>
                     </div>
 
-                    <p className="text-sm leading-relaxed font-medium text-slate-700">
-                      {statusMeta.customerDesc}
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm leading-relaxed font-medium text-slate-700">
+                        {statusMeta.customerDesc}
+                      </p>
+                      {isOrderActive && (
+                        <span
+                          role="status"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-extrabold text-brand-700"
+                        >
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-brand-600" />
+                          <span>Live{lastSyncedAt ? ` · ${lastSyncedAt}` : ''}</span>
+                        </span>
+                      )}
+                    </div>
 
                     {/* Visual 4-Icon Connected Stepper ala GrabFood + Solar Bold-Duotone */}
                     {isCancelled ? (
