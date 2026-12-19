@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -8,6 +9,7 @@ import {
 } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
+import { QRCodeCanvas } from 'qrcode.react';
 import { toast } from 'sonner';
 import { MobileShell } from '../components/layout/MobileShell';
 import {
@@ -45,6 +47,7 @@ import {
   playNewOrderChime,
   setOrderSoundEnabled,
 } from '../lib/notificationSound';
+import { downloadStorePosterPng } from '../lib/receiptGenerator';
 import { supabase, UMKM_IMAGES_BUCKET } from '../lib/supabase';
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '../lib/whatsapp';
 import type {
@@ -53,6 +56,15 @@ import type {
   OrderRecord,
   OrderStatus,
 } from '../types/database';
+
+type MerchantOrderFilter = 'all' | 'process' | 'delivering' | 'completed' | 'cancelled';
+
+const QUICK_CANCEL_REASONS = [
+  'Stok menu sedang habis',
+  'Toko tutup mendadak',
+  'Lokasi antar di luar jangkauan',
+  'Permintaan pembeli',
+] as const;
 
 export function MerchantDashboardPage() {
   usePageTitle('Dashboard Pemilik Toko');
@@ -72,6 +84,9 @@ export function MerchantDashboardPage() {
   const [activeTab, setActiveTab] = useState<MerchantSectionTab>('orders');
 
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [orderFilter, setOrderFilter] = useState<MerchantOrderFilter>('all');
+  const [cancelTargetOrder, setCancelTargetOrder] = useState<OrderRecord | null>(null);
+  const [cancelReasonText, setCancelReasonText] = useState('');
   const [items, setItems] = useState<BusinessItem[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [isTogglingOpen, setIsTogglingOpen] = useState(false);
@@ -127,6 +142,7 @@ export function MerchantDashboardPage() {
   const qrisInputRef = useRef<HTMLInputElement>(null);
   const itemPhotoInputRef = useRef<HTMLInputElement>(null);
   const coverPhotoInputRef = useRef<HTMLInputElement>(null);
+  const storeQrContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
@@ -408,22 +424,42 @@ export function MerchantDashboardPage() {
   const handleUpdateOrderStatus = async (
     orderId: string,
     nextStatus: OrderStatus,
-    nextPayStatus?: 'paid' | 'unpaid'
+    nextPayStatus?: 'paid' | 'unpaid',
+    cancelReason?: string
   ) => {
     if (!merchant || busyOrderId) return;
     setBusyOrderId(orderId);
     try {
-      const { error } = await supabase.rpc('merchant_update_order_status', {
+      const baseParams = {
         p_business_id: merchant.id,
         p_pin: activePin,
         p_order_id: orderId,
         p_status: nextStatus,
         p_payment_status: nextPayStatus ?? null,
-      });
+      };
+      const cleanReason = cancelReason?.trim() || null;
+
+      let { error } = await supabase.rpc(
+        'merchant_update_order_status',
+        cleanReason ? { ...baseParams, p_cancel_reason: cleanReason } : baseParams
+      );
+
+      // Fallback otomatis untuk skema v1 jika kolom `cancel_reason` belum diaktifkan
+      if (
+        error &&
+        cleanReason &&
+        (error.code === 'PGRST202' || error.message.toLowerCase().includes('could not find'))
+      ) {
+        const retry = await supabase.rpc('merchant_update_order_status', baseParams);
+        error = retry.error;
+      }
+
       if (error) throw new Error(error.message);
 
       toast.success(`Status pesanan diperbarui: ${ORDER_STATUS_META[nextStatus].label}`);
-      await loadMerchantWorkspace(merchant, activePin);
+      setCancelTargetOrder(null);
+      setCancelReasonText('');
+      await loadMerchantWorkspace(merchant, activePin, false);
     } catch {
       toast.error('Gagal memperbarui status pesanan.');
     } finally {
@@ -860,9 +896,90 @@ export function MerchantDashboardPage() {
     }
   };
 
-  const pendingOrdersCount = orders.filter(
-    (o) => o.status === 'pending' || o.status === 'confirmed' || o.status === 'preparing'
-  ).length;
+  const orderStats = useMemo(() => {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    let processCount = 0;
+    let deliveringCount = 0;
+    let completedCount = 0;
+    let cancelledCount = 0;
+    let todayRevenue = 0;
+    let todayOrders = 0;
+    let totalRevenue = 0;
+
+    for (const o of orders) {
+      const isToday = o.created_at.slice(0, 10) === todayKey;
+      if (o.status === 'pending' || o.status === 'confirmed' || o.status === 'preparing') {
+        processCount += 1;
+      } else if (o.status === 'ready_or_delivering') {
+        deliveringCount += 1;
+      } else if (o.status === 'completed') {
+        completedCount += 1;
+        totalRevenue += o.total_amount;
+      } else if (o.status === 'cancelled') {
+        cancelledCount += 1;
+      }
+
+      if (isToday && o.status !== 'cancelled') {
+        todayOrders += 1;
+        todayRevenue += o.total_amount;
+      }
+    }
+
+    return {
+      processCount,
+      deliveringCount,
+      completedCount,
+      cancelledCount,
+      todayRevenue,
+      todayOrders,
+      totalRevenue,
+    };
+  }, [orders]);
+
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      if (orderFilter === 'process') {
+        return o.status === 'pending' || o.status === 'confirmed' || o.status === 'preparing';
+      }
+      if (orderFilter === 'delivering') return o.status === 'ready_or_delivering';
+      if (orderFilter === 'completed') return o.status === 'completed';
+      if (orderFilter === 'cancelled') return o.status === 'cancelled';
+      return true;
+    });
+  }, [orders, orderFilter]);
+
+  const storePublicUrl = merchant
+    ? `${window.location.origin}/usaha/${merchant.slug}`
+    : '';
+
+  const handleDownloadStorePoster = () => {
+    if (!merchant) return;
+    const qrCanvas = storeQrContainerRef.current?.querySelector('canvas');
+    if (!qrCanvas) {
+      toast.error('QR toko belum siap, coba beberapa detik lagi.');
+      return;
+    }
+    try {
+      downloadStorePosterPng(
+        {
+          name: merchant.name,
+          ownerName: merchant.owner_name,
+          rt: merchant.rt,
+          rw: merchant.rw,
+          addressLandmark: merchant.address_landmark,
+          openHours: merchant.open_hours,
+          slug: merchant.slug,
+          storeUrl: storePublicUrl,
+        },
+        qrCanvas
+      );
+      toast.success('Poster QR Warung siap cetak (.png) berhasil diunduh!');
+    } catch {
+      toast.error('Gagal membuat gambar poster warung.');
+    }
+  };
+
+  const pendingOrdersCount = orderStats.processCount;
   const availableItemsCount = items.filter((it) => it.is_available).length;
 
   return (
@@ -961,7 +1078,7 @@ export function MerchantDashboardPage() {
           className={[
             'flex-1 space-y-4 px-4 pt-4',
             merchant
-              ? 'pb-[calc(6.25rem+env(safe-area-inset-bottom))]'
+              ? 'pb-[calc(7.5rem+env(safe-area-inset-bottom))]'
               : 'pb-[max(2rem,env(safe-area-inset-bottom))]',
           ].join(' ')}
         >
@@ -1247,6 +1364,46 @@ export function MerchantDashboardPage() {
                 </button>
               </div>
 
+              {/* 2B. Ringkasan Omzet Hari Ini & Total Selesai (Seller Finance Strip) */}
+              <section
+                aria-label="Ringkasan omzet toko"
+                className="grid grid-cols-2 gap-2.5"
+              >
+                <div className="rounded-2xl border border-emerald-200/80 bg-surface p-3.5 shadow-xs">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                    <SolarIcon
+                      name="wallet-money-bold-duotone"
+                      size={16}
+                      className="text-brand-600"
+                    />
+                    <span>Omzet Hari Ini</span>
+                  </div>
+                  <p className="mt-1.5 truncate text-lg font-extrabold text-brand-700 tabular-nums">
+                    {formatRupiah(orderStats.todayRevenue)}
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                    {orderStats.todayOrders} pesanan hari ini
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-surface p-3.5 shadow-xs">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                    <SolarIcon
+                      name="chart-2-bold-duotone"
+                      size={16}
+                      className="text-blue-600"
+                    />
+                    <span>Total Selesai</span>
+                  </div>
+                  <p className="mt-1.5 truncate text-lg font-extrabold text-ink-primary tabular-nums">
+                    {formatRupiah(orderStats.totalRevenue)}
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                    {orderStats.completedCount} pesanan tuntas
+                  </p>
+                </div>
+              </section>
+
               {/* TAB 1: PESANAN MASUK */}
               {activeTab === 'orders' && (
                 <div className="space-y-3">
@@ -1272,12 +1429,52 @@ export function MerchantDashboardPage() {
                     </button>
                   </div>
 
-                  {orders.length === 0 ? (
+                  {/* Filter Status Pesanan (Horizontal Pills) */}
+                  {orders.length > 0 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                      {(
+                        [
+                          { key: 'all', label: 'Semua', count: orders.length },
+                          { key: 'process', label: 'Perlu Proses', count: orderStats.processCount },
+                          { key: 'delivering', label: 'Diantar/Siap', count: orderStats.deliveringCount },
+                          { key: 'completed', label: 'Selesai', count: orderStats.completedCount },
+                          { key: 'cancelled', label: 'Batal', count: orderStats.cancelledCount },
+                        ] as const
+                      ).map((tab) => (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => setOrderFilter(tab.key)}
+                          className={[
+                            'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-extrabold transition-colors cursor-pointer',
+                            orderFilter === tab.key
+                              ? 'bg-brand-600 text-white'
+                              : 'border border-slate-200 bg-surface text-ink-primary hover:bg-slate-50',
+                          ].join(' ')}
+                        >
+                          <span>{tab.label}</span>
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none ${
+                              orderFilter === tab.key
+                                ? 'bg-white/20 text-white'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {tab.count}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {filteredOrders.length === 0 ? (
                     <div className="rounded-2xl border border-slate-200 bg-surface p-6 text-center text-sm text-slate-600">
-                      Belum ada pesanan masuk. Halaman ini otomatis berbunyi saat pesanan baru datang.
+                      {orders.length === 0
+                        ? 'Belum ada pesanan masuk. Halaman ini otomatis berbunyi saat pesanan baru datang.'
+                        : 'Tidak ada pesanan pada filter status ini.'}
                     </div>
                   ) : (
-                    orders.map((order) => {
+                    filteredOrders.map((order) => {
                       const stMeta = ORDER_STATUS_META[order.status];
                       const payMeta = PAYMENT_STATUS_META[order.payment_status];
                       const isBusy = busyOrderId === order.id;
@@ -1346,6 +1543,11 @@ export function MerchantDashboardPage() {
                             )}
                             {order.courier_note && <p>Info Ojek: {order.courier_note}</p>}
                             {order.customer_note && <p>Catatan: {order.customer_note}</p>}
+                            {order.status === 'cancelled' && order.cancel_reason && (
+                              <p className="font-bold text-red-700">
+                                Alasan Batal: {order.cancel_reason}
+                              </p>
+                            )}
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                               <span className="text-sm font-extrabold text-brand-700 tabular-nums">
                                 Total: {formatRupiah(order.total_amount)} (
@@ -1440,9 +1642,8 @@ export function MerchantDashboardPage() {
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => {
-                                  if (window.confirm(`Batalkan pesanan ${order.order_code}?`)) {
-                                    void handleUpdateOrderStatus(order.id, 'cancelled');
-                                  }
+                                  setCancelTargetOrder(order);
+                                  setCancelReasonText('');
                                 }}
                                 aria-label={`Batalkan pesanan ${order.order_code}`}
                                 className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
@@ -1875,6 +2076,66 @@ export function MerchantDashboardPage() {
                       Perbarui PIN Toko
                     </Button>
                   </form>
+
+                  {/* Cetak Poster QR Warung Siap Pajang (PNG A5) */}
+                  <section className="space-y-3 rounded-2xl border border-emerald-200 bg-surface p-4 shadow-xs">
+                    <div className="flex items-center gap-2">
+                      <SolarIcon name="printer-bold-duotone" size={22} className="text-brand-600" />
+                      <h2 className="text-base font-extrabold text-ink-primary">
+                        Poster QR Warung Siap Cetak
+                      </h2>
+                    </div>
+                    <p className="text-xs leading-relaxed text-slate-600">
+                      Cetak &amp; pajang di gerobak/meja kasir agar tetangga tinggal scan untuk melihat
+                      menu dan langsung pesan online.
+                    </p>
+
+                    <div
+                      ref={storeQrContainerRef}
+                      className="flex flex-col items-center rounded-2xl border border-slate-200 bg-canvas p-4"
+                    >
+                      <div className="rounded-xl bg-white p-2 shadow-xs">
+                        <QRCodeCanvas
+                          value={storePublicUrl}
+                          size={156}
+                          marginSize={4}
+                          level="M"
+                        />
+                      </div>
+                      <p className="mt-2.5 text-center text-xs font-extrabold text-ink-primary">
+                        {merchant.name}
+                      </p>
+                      <p className="text-[11px] font-semibold text-brand-700">
+                        RT {merchant.rt} / RW {merchant.rw} · Meruya Utara
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={handleDownloadStorePoster}
+                        leftIcon={<SolarIcon name="download-minimalistic-bold-duotone" size={18} />}
+                      >
+                        Unduh Poster
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          void navigator.clipboard
+                            .writeText(storePublicUrl)
+                            .then(() => toast.success('Tautan toko berhasil disalin!'))
+                            .catch(() => toast.error('Gagal menyalin tautan toko.'));
+                        }}
+                        leftIcon={<SolarIcon name="copy-bold-duotone" size={18} />}
+                      >
+                        Salin Link
+                      </Button>
+                    </div>
+                  </section>
                 </div>
               )}
             </>
@@ -2029,6 +2290,89 @@ export function MerchantDashboardPage() {
             <span>Produk sedang tersedia (bisa dipesan)</span>
           </label>
         </form>
+      </BottomSheet>
+
+      {/* Bottom Sheet Alasan Pembatalan Pesanan */}
+      <BottomSheet
+        isOpen={Boolean(cancelTargetOrder)}
+        onClose={() => {
+          if (!busyOrderId) {
+            setCancelTargetOrder(null);
+            setCancelReasonText('');
+          }
+        }}
+        title={`Batalkan ${cancelTargetOrder?.order_code ?? 'Pesanan'}?`}
+        description="Pilih alasan pembatalan agar pembeli mendapat kejelasan di halaman lacak pesanan."
+        footer={
+          <div className="grid grid-cols-2 gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              fullWidth
+              disabled={Boolean(busyOrderId)}
+              onClick={() => {
+                setCancelTargetOrder(null);
+                setCancelReasonText('');
+              }}
+            >
+              Kembali
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              fullWidth
+              isLoading={Boolean(cancelTargetOrder && busyOrderId === cancelTargetOrder.id)}
+              disabled={Boolean(busyOrderId)}
+              onClick={() => {
+                if (cancelTargetOrder) {
+                  void handleUpdateOrderStatus(
+                    cancelTargetOrder.id,
+                    'cancelled',
+                    undefined,
+                    cancelReasonText || 'Dibatalkan oleh pemilik toko'
+                  );
+                }
+              }}
+            >
+              Ya, Batalkan
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3.5">
+          <div className="flex flex-wrap gap-2">
+            {QUICK_CANCEL_REASONS.map((reason) => (
+              <button
+                key={reason}
+                type="button"
+                onClick={() => setCancelReasonText(reason)}
+                className={[
+                  'inline-flex min-h-10 items-center rounded-full px-3.5 text-xs font-bold transition-colors cursor-pointer',
+                  cancelReasonText === reason
+                    ? 'bg-red-600 text-white'
+                    : 'border border-slate-200 bg-canvas text-ink-primary hover:bg-slate-100',
+                ].join(' ')}
+              >
+                {reason}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="cancel-reason-input" className="block text-xs font-bold text-ink-primary">
+              Keterangan Tambahan (Opsional)
+            </label>
+            <input
+              id="cancel-reason-input"
+              type="text"
+              maxLength={140}
+              value={cancelReasonText}
+              onChange={(e) => setCancelReasonText(e.target.value)}
+              placeholder="Misal: Nasi uduk baru matang jam 09.00"
+              className="h-12 w-full rounded-xl border border-slate-300 bg-surface px-3.5 text-base text-ink-primary focus:border-brand-600 focus:outline-none"
+            />
+          </div>
+        </div>
       </BottomSheet>
 
       {zoomProofUrl && (

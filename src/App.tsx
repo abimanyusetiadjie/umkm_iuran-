@@ -86,7 +86,7 @@ export function App() {
     <ErrorBoundary>
       <BrowserRouter>
         <OfflineBanner />
-        <Toaster position="top-center" richColors />
+        <Toaster position="top-center" richColors offset={14} />
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/umkm" element={<Navigate to="/" replace />} />

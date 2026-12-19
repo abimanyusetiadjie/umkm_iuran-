@@ -30,7 +30,12 @@ import {
   KELURAHAN_PROFILE,
   RW_OPTIONS,
 } from '../../lib/kelurahan';
-import { getSavedRtRw, saveRtRw } from '../../lib/preferences';
+import {
+  clearSavedBuyerProfile,
+  getSavedBuyerProfile,
+  getSavedRtRw,
+  saveBuyerProfile,
+} from '../../lib/preferences';
 import { supabase, UMKM_IMAGES_BUCKET } from '../../lib/supabase';
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '../../lib/whatsapp';
 import type {
@@ -71,6 +76,7 @@ export function OrderCheckoutSheet({
 }: OrderCheckoutSheetProps) {
   const navigate = useNavigate();
   const savedRtRw = useMemo(() => getSavedRtRw(), []);
+  const savedProfile = useMemo(() => getSavedBuyerProfile(), []);
 
   const supportsPickup = business.supports_pickup !== false;
   const supportsLocalDelivery = business.supports_local_delivery !== false;
@@ -84,11 +90,12 @@ export function OrderCheckoutSheet({
       : 'customer_courier';
 
   const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>(defaultFulfillment);
-  const [customerName, setCustomerName] = useState('');
-  const [customerWa, setCustomerWa] = useState('');
-  const [deliveryRw, setDeliveryRw] = useState(savedRtRw?.rw ?? business.rw);
-  const [deliveryRt, setDeliveryRt] = useState(savedRtRw?.rt ?? business.rt);
-  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [customerName, setCustomerName] = useState(savedProfile?.name ?? '');
+  const [customerWa, setCustomerWa] = useState(savedProfile?.whatsapp ?? '');
+  const [deliveryRw, setDeliveryRw] = useState(savedProfile?.rw || savedRtRw?.rw || business.rw);
+  const [deliveryRt, setDeliveryRt] = useState(savedProfile?.rt || savedRtRw?.rt || business.rt);
+  const [deliveryAddress, setDeliveryAddress] = useState(savedProfile?.address ?? '');
+  const [isProfileRemembered, setIsProfileRemembered] = useState(Boolean(savedProfile));
   const [courierNote, setCourierNote] = useState('');
   const [customerNote, setCustomerNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod>('cash');
@@ -208,9 +215,14 @@ export function OrderCheckoutSheet({
         uploadedProofPath = path;
       }
 
-      if (fulfillmentType === 'local_delivery') {
-        saveRtRw(deliveryRw, deliveryRt);
-      }
+      // Simpan profil pembeli 0-login di HP agar pesanan berikutnya cukup 2 ketukan
+      saveBuyerProfile({
+        name: customerName.trim(),
+        whatsapp: customerWa.trim(),
+        rw: fulfillmentType === 'local_delivery' ? deliveryRw : undefined,
+        rt: fulfillmentType === 'local_delivery' ? deliveryRt : undefined,
+        address: fulfillmentType === 'local_delivery' ? deliveryAddress.trim() : undefined,
+      });
 
       const itemsPayload = cartEntries.map((entry) => ({
         item_id: entry.item.id,
@@ -534,7 +546,29 @@ export function OrderCheckoutSheet({
 
           {/* 3. Data Pemesan */}
           <section className="space-y-3">
-            <h3 className="text-sm font-extrabold text-ink-primary">3. Data Pemesan</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-ink-primary">3. Data Pemesan</h3>
+              {isProfileRemembered && (
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="rounded-full bg-brand-50 px-2 py-0.5 font-bold text-brand-700">
+                    Diisi otomatis ✓
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearSavedBuyerProfile();
+                      setCustomerName('');
+                      setCustomerWa('');
+                      setDeliveryAddress('');
+                      setIsProfileRemembered(false);
+                    }}
+                    className="font-bold text-slate-500 underline hover:text-ink-primary cursor-pointer"
+                  >
+                    Ganti
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="space-y-1">
               <label htmlFor="checkout-name" className="block text-xs font-bold text-ink-primary">
                 Nama Lengkap / Panggilan <span className="text-red-600">*</span>

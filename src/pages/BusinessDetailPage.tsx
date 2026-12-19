@@ -19,14 +19,21 @@ import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { useBusinessItems } from '../hooks/useBusinessItems';
 import { useDeliveryTariffs } from '../hooks/useDeliveryTariffs';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { formatRupiah } from '../lib/commerce';
+import { formatDateTimeShort, formatRupiah } from '../lib/commerce';
 import {
   buildGoogleMapsSearchUrl,
   getRwAreaHint,
   KELURAHAN_PROFILE,
 } from '../lib/kelurahan';
+import {
+  clearStoredCart,
+  getFavoriteBusinessIds,
+  getStoredCart,
+  saveStoredCart,
+  toggleFavoriteBusinessId,
+} from '../lib/preferences';
 import { supabase } from '../lib/supabase';
-import type { Business, Category } from '../types/database';
+import type { Business, Category, OrderReview } from '../types/database';
 
 type CategorySummary = Pick<Category, 'id' | 'name' | 'slug' | 'icon'>;
 
@@ -85,9 +92,11 @@ export function BusinessDetailPage() {
     caption?: string;
   } | null>(null);
 
-  // State Keranjang Belanja & Checkout Sheet
+  // State Keranjang Belanja Persisten, Favorit & Ulasan Warga
   const [cartQuantities, setCartQuantities] = useState<Record<string, number>>({});
   const [isCheckoutOpen, setIsCheckoutOpen] = useState<boolean>(false);
+  const [isFavorite, setIsFavorite] = useState<boolean>(false);
+  const [reviews, setReviews] = useState<OrderReview[]>([]);
 
   const cameFromCatalog =
     typeof location.state === 'object' &&
@@ -139,9 +148,37 @@ export function BusinessDetailPage() {
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
-    setCartQuantities({});
     void fetchBusinessDetail();
   }, [fetchBusinessDetail]);
+
+  // Pulihkan keranjang tersimpan, status favorit & muat ulasan warga begitu profil toko hadir
+  useEffect(() => {
+    if (!business?.id) {
+      setCartQuantities({});
+      setReviews([]);
+      return;
+    }
+
+    setCartQuantities(getStoredCart(business.id));
+    setIsFavorite(getFavoriteBusinessIds().includes(business.id));
+
+    let cancelled = false;
+    void supabase
+      .from('business_reviews')
+      .select('id, order_id, business_id, reviewer_name, rating, comment, created_at')
+      .eq('business_id', business.id)
+      .order('created_at', { ascending: false })
+      .limit(5)
+      .then(({ data, error: reviewErr }) => {
+        if (!cancelled && !reviewErr && Array.isArray(data)) {
+          setReviews(data as OrderReview[]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [business?.id]);
 
   const CategoryIcon = getCategoryIcon(business?.categories?.icon);
   const categoryName = business?.categories?.name ?? 'UMKM Warga';
@@ -154,17 +191,34 @@ export function BusinessDetailPage() {
     business ? `${business.name} — ${KELURAHAN_PROFILE.appName}` : KELURAHAN_PROFILE.appName
   );
 
-  const handleChangeCartQty = useCallback((itemId: string, delta: number) => {
-    setCartQuantities((prev) => {
-      const nextQty = Math.max(0, Math.min(99, (prev[itemId] ?? 0) + delta));
-      if (nextQty === 0) {
-        const clone = { ...prev };
-        delete clone[itemId];
-        return clone;
-      }
-      return { ...prev, [itemId]: nextQty };
-    });
-  }, []);
+  const handleChangeCartQty = useCallback(
+    (itemId: string, delta: number) => {
+      setCartQuantities((prev) => {
+        const nextQty = Math.max(0, Math.min(99, (prev[itemId] ?? 0) + delta));
+        let next: Record<string, number>;
+        if (nextQty === 0) {
+          next = { ...prev };
+          delete next[itemId];
+        } else {
+          next = { ...prev, [itemId]: nextQty };
+        }
+        if (business?.id) {
+          saveStoredCart(business.id, next);
+        }
+        return next;
+      });
+    },
+    [business?.id]
+  );
+
+  const handleToggleFavorite = useCallback(() => {
+    if (!business) return;
+    const { isFavorite: nextFav } = toggleFavoriteBusinessId(business.id);
+    setIsFavorite(nextFav);
+    toast.success(
+      nextFav ? `${business.name} disimpan ke Favorit!` : `${business.name} dihapus dari Favorit.`
+    );
+  }, [business]);
 
   const cartEntries = useMemo<CartEntry[]>(() => {
     const list: CartEntry[] = [];
@@ -357,14 +411,32 @@ export function BusinessDetailPage() {
                   </Link>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => void handleQuickShare()}
-                  aria-label={`Bagikan ${business.name}`}
-                  className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-brand-600 shadow-md transition-transform active:scale-95 cursor-pointer"
-                >
-                  <SolarIcon name="share-bold-duotone" size={21} />
-                </button>
+                <div className="pointer-events-auto flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleToggleFavorite}
+                    aria-label={isFavorite ? `Hapus ${business.name} dari favorit` : `Simpan ${business.name} ke favorit`}
+                    aria-pressed={isFavorite}
+                    className={[
+                      'inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface shadow-md transition-transform active:scale-95 cursor-pointer',
+                      isFavorite ? 'text-rose-500' : 'text-slate-600',
+                    ].join(' ')}
+                  >
+                    <SolarIcon
+                      name={isFavorite ? 'heart-bold-duotone' : 'heart-linear'}
+                      size={21}
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleQuickShare()}
+                    aria-label={`Bagikan ${business.name}`}
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-brand-600 shadow-md transition-transform active:scale-95 cursor-pointer"
+                  >
+                    <SolarIcon name="share-bold-duotone" size={21} />
+                  </button>
+                </div>
               </div>
 
               {/* Pill Status BUKA/TUTUP di kiri bawah foto */}
@@ -679,6 +751,59 @@ export function BusinessDetailPage() {
 
               {/* QRIS Pembayaran Asli UMKM */}
               <RealQrisCard business={business} />
+
+              {/* Ulasan & Rating Warga (tampil jika sudah ada ulasan) */}
+              {reviews.length > 0 && (
+                <section
+                  aria-labelledby="ulasan-warga-heading"
+                  className="space-y-3 rounded-3xl border border-slate-200 bg-surface p-4 shadow-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 id="ulasan-warga-heading" className="text-base font-extrabold text-ink-primary">
+                      Ulasan Warga
+                    </h2>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-700">
+                      <SolarIcon name="star-bold-duotone" size={15} className="text-amber-500" />
+                      <span>
+                        {(
+                          business.rating_avg ??
+                          reviews.reduce((s, r) => s + r.rating, 0) / reviews.length
+                        ).toFixed(1)}{' '}
+                        ({business.rating_count ?? reviews.length})
+                      </span>
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-slate-100">
+                    {reviews.map((rev) => (
+                      <article key={rev.id} className="py-2.5 first:pt-0 last:pb-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-sm font-extrabold text-ink-primary">
+                            {rev.reviewer_name}
+                          </p>
+                          <span className="inline-flex shrink-0 items-center gap-0.5 text-amber-500">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <SolarIcon
+                                key={star}
+                                name={star <= rev.rating ? 'star-bold-duotone' : 'star-linear'}
+                                size={14}
+                              />
+                            ))}
+                          </span>
+                        </div>
+                        {rev.comment && (
+                          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                            “{rev.comment}”
+                          </p>
+                        )}
+                        <p className="mt-1 text-[11px] font-medium text-slate-400">
+                          {formatDateTimeShort(rev.created_at)}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
           </main>
 
@@ -721,7 +846,10 @@ export function BusinessDetailPage() {
             cartEntries={cartEntries}
             tariffs={tariffs}
             onChangeQty={handleChangeCartQty}
-            onOrderSuccess={() => setCartQuantities({})}
+            onOrderSuccess={() => {
+              setCartQuantities({});
+              if (business?.id) clearStoredCart(business.id);
+            }}
           />
 
           {lightboxImage && (

@@ -17,3 +17,10 @@ createRoot(rootElement).render(
     <App />
   </StrictMode>
 );
+
+// Registrasi Service Worker PWA di produksi agar aplikasi dapat dipasang native di HP Android/iOS
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  });
+}

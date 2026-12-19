@@ -36,6 +36,8 @@ export interface Business {
   supports_local_delivery?: boolean;
   supports_customer_courier?: boolean;
   estimated_prep_minutes?: number;
+  rating_avg?: number | null;
+  rating_count?: number;
   categories?: Pick<Category, 'id' | 'name' | 'slug' | 'icon'>;
 }
 
@@ -127,6 +129,16 @@ export interface OrderBusinessSummary {
   is_open: boolean;
 }
 
+export interface OrderReview {
+  id: string;
+  order_id: string;
+  business_id: string;
+  reviewer_name: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+}
+
 export interface OrderRecord {
   id: string;
   order_code: string;
@@ -148,10 +160,12 @@ export interface OrderRecord {
   payment_proof_path?: string | null;
   status: OrderStatus;
   customer_note: string | null;
+  cancel_reason?: string | null;
   created_at: string;
   updated_at: string;
   business?: OrderBusinessSummary;
   items: OrderItem[];
+  review?: OrderReview | null;
 }
 
 export interface MerchantSessionProfile {

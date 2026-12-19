@@ -13,7 +13,7 @@ function escapeHtml(value: string): string {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
   const kelurahanName = env.VITE_KELURAHAN_NAME?.trim() || 'Kelurahan Meruya Utara';
-  const pageTitle = `Layanan Warga — ${kelurahanName}`;
+  const pageTitle = `UMKM Warga — ${kelurahanName}`;
 
   return {
     plugins: [

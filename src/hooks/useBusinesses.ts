@@ -57,6 +57,32 @@ export function useBusinesses(filters: BusinessFilters = {}): UseBusinessesResul
     setError(null);
 
     try {
+      const sanitizedSearch = sanitizePostgrestSearch(search);
+
+      // Cari kecocokan hingga ke nama/deskripsi menu (`business_items`) secara paralel
+      let matchedBusinessIdsFromItems: string[] = [];
+      if (sanitizedSearch) {
+        try {
+          const { data: itemMatches } = await supabase
+            .from('business_items')
+            .select('business_id')
+            .or(`name.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%`)
+            .limit(40);
+
+          if (Array.isArray(itemMatches)) {
+            matchedBusinessIdsFromItems = [
+              ...new Set(
+                itemMatches
+                  .map((row) => (row as { business_id?: string }).business_id)
+                  .filter((id): id is string => typeof id === 'string')
+              ),
+            ];
+          }
+        } catch {
+          // Tetap lanjut mencari di tabel `businesses` jika tabel item belum ada
+        }
+      }
+
       let query = supabase
         .from('businesses')
         .select('*, categories(id, name, slug, icon)')
@@ -75,11 +101,16 @@ export function useBusinesses(filters: BusinessFilters = {}): UseBusinessesResul
         query = query.eq('rt', rt);
       }
 
-      const sanitizedSearch = sanitizePostgrestSearch(search);
       if (sanitizedSearch) {
-        query = query.or(
-          `name.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%,address_landmark.ilike.%${sanitizedSearch}%`
-        );
+        const orClauses = [
+          `name.ilike.%${sanitizedSearch}%`,
+          `description.ilike.%${sanitizedSearch}%`,
+          `address_landmark.ilike.%${sanitizedSearch}%`,
+        ];
+        if (matchedBusinessIdsFromItems.length > 0) {
+          orClauses.push(`id.in.(${matchedBusinessIdsFromItems.join(',')})`);
+        }
+        query = query.or(orClauses.join(','));
       }
 
       const { data, error: queryError } = await query;

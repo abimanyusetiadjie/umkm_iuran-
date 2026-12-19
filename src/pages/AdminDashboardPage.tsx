@@ -21,6 +21,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { AdminAnalyticsPanel } from '../components/admin/AdminAnalyticsPanel';
+import { AdminMenuHelperModal } from '../components/admin/AdminMenuHelperModal';
 import { AdminOrdersSection } from '../components/admin/AdminOrdersSection';
 import { AdminStatsCards } from '../components/admin/AdminStatsCards';
 import { AdminTariffsSection } from '../components/admin/AdminTariffsSection';
@@ -130,7 +132,7 @@ export function AdminDashboardPage() {
   usePageTitle('Panel Pengurus RT/RW');
   const { categories } = useCategories();
 
-  const [adminModule, setAdminModule] = useState<'umkm' | 'orders' | 'tariffs'>('umkm');
+  const [adminModule, setAdminModule] = useState<'umkm' | 'orders' | 'tariffs' | 'analytics'>('umkm');
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [activeTab, setActiveTab] = useState<BusinessStatus>('pending');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -141,6 +143,7 @@ export function AdminDashboardPage() {
 
   const [busyActions, setBusyActions] = useState<Record<string, ModerationAction>>({});
   const [editingBusiness, setEditingBusiness] = useState<Business | null>(null);
+  const [menuHelperBusiness, setMenuHelperBusiness] = useState<Business | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState<boolean>(false);
   const [isSigningOut, setIsSigningOut] = useState<boolean>(false);
   const [showRwSummary, setShowRwSummary] = useState<boolean>(false);
@@ -589,11 +592,11 @@ export function AdminDashboardPage() {
       </header>
 
       <main className="flex-1 space-y-5 px-4 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))]">
-        {/* Switcher 3 Modul Utama Admin UMKM: Moderasi UMKM · Pesanan · Tarif Antar */}
+        {/* Switcher 4 Modul Utama Admin UMKM: UMKM · Pesanan · Tarif · Laporan */}
         <div
           role="tablist"
           aria-label="Pilih modul pengelolaan admin UMKM"
-          className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-surface p-1.5 shadow-xs"
+          className="grid grid-cols-4 gap-1 rounded-2xl border border-slate-200 bg-surface p-1.5 shadow-xs"
         >
           <button
             type="button"
@@ -601,13 +604,13 @@ export function AdminDashboardPage() {
             aria-selected={adminModule === 'umkm'}
             onClick={() => setAdminModule('umkm')}
             className={[
-              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-1.5 min-[375px]:text-sm cursor-pointer',
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-bold transition-colors sm:px-2 sm:text-sm cursor-pointer',
               adminModule === 'umkm'
                 ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
             ].join(' ')}
           >
-            <Store className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <Store className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
             <span className="truncate">UMKM</span>
             {stats.pendingCount > 0 && (
               <span
@@ -629,13 +632,13 @@ export function AdminDashboardPage() {
             aria-selected={adminModule === 'orders'}
             onClick={() => setAdminModule('orders')}
             className={[
-              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-1.5 min-[375px]:text-sm cursor-pointer',
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-bold transition-colors sm:px-2 sm:text-sm cursor-pointer',
               adminModule === 'orders'
                 ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
             ].join(' ')}
           >
-            <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <ClipboardList className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
             <span className="truncate">Pesanan</span>
           </button>
 
@@ -645,14 +648,30 @@ export function AdminDashboardPage() {
             aria-selected={adminModule === 'tariffs'}
             onClick={() => setAdminModule('tariffs')}
             className={[
-              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition-colors min-[375px]:gap-1.5 min-[375px]:text-sm cursor-pointer',
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-bold transition-colors sm:px-2 sm:text-sm cursor-pointer',
               adminModule === 'tariffs'
                 ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
             ].join(' ')}
           >
-            <Bike className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">Tarif Antar</span>
+            <Bike className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
+            <span className="truncate">Tarif</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminModule === 'analytics'}
+            onClick={() => setAdminModule('analytics')}
+            className={[
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-bold transition-colors sm:px-2 sm:text-sm cursor-pointer',
+              adminModule === 'analytics'
+                ? 'bg-brand-600 text-white shadow-xs'
+                : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
+            ].join(' ')}
+          >
+            <BarChart3 className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
+            <span className="truncate">Laporan</span>
           </button>
         </div>
 
@@ -660,6 +679,8 @@ export function AdminDashboardPage() {
           <AdminOrdersSection businesses={businesses} />
         ) : adminModule === 'tariffs' ? (
           <AdminTariffsSection />
+        ) : adminModule === 'analytics' ? (
+          <AdminAnalyticsPanel businesses={businesses} />
         ) : (
           <>
         <AdminStatsCards
@@ -909,6 +930,7 @@ export function AdminDashboardPage() {
                 activeAction={busyActions[business.id] ?? null}
                 onApprove={(item) => void handleUpdateStatus(item, 'approved')}
                 onEdit={(item) => setEditingBusiness(item)}
+                onManageMenu={(item) => setMenuHelperBusiness(item)}
                 onReject={(item) => void handleUpdateStatus(item, 'rejected')}
                 onToggleOpen={(item) => void handleToggleStoreOpen(item)}
                 onDelete={handleDeletePermanent}
@@ -919,6 +941,11 @@ export function AdminDashboardPage() {
           </>
         )}
       </main>
+
+      <AdminMenuHelperModal
+        business={menuHelperBusiness}
+        onClose={() => setMenuHelperBusiness(null)}
+      />
 
       <EditBusinessModal
         business={editingBusiness}

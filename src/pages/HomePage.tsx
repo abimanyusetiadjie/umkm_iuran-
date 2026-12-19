@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { FloatingAssistantButton } from '../components/assistant/FloatingAssistantButton';
 import { WargaAssistantDrawer } from '../components/assistant/WargaAssistantDrawer';
 import {
@@ -27,7 +28,14 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { useScrollVisibility } from '../hooks/useScrollDirection';
 import { formatRupiah } from '../lib/commerce';
 import { getRwAreaHint, KELURAHAN_PROFILE, RW_OPTIONS } from '../lib/kelurahan';
-import { getTimeBasedGreeting } from '../lib/preferences';
+import {
+  addRecentSearch,
+  FAVORITES_CHANGED_EVENT,
+  getFavoriteBusinessIds,
+  getRecentSearches,
+  getTimeBasedGreeting,
+  toggleFavoriteBusinessId,
+} from '../lib/preferences';
 import { supabase } from '../lib/supabase';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 import type { Business } from '../types/database';
@@ -70,6 +78,11 @@ export function HomePage() {
   );
   const [onlyOpen, setOnlyOpen] = useState<boolean>(() => searchParams.get('buka') === '1');
   const [onlyQris, setOnlyQris] = useState<boolean>(() => searchParams.get('qris') === '1');
+  const [onlyFavorites, setOnlyFavorites] = useState<boolean>(
+    () => searchParams.get('fav') === '1'
+  );
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => getFavoriteBusinessIds());
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => getRecentSearches());
 
   const [isWilayahOpen, setIsWilayahOpen] = useState(false);
   const [isTariffInfoOpen, setIsTariffInfoOpen] = useState(false);
@@ -94,6 +107,7 @@ export function HomePage() {
     if (sortMode === 'popular') nextParams.set('sort', 'popular');
     if (onlyOpen) nextParams.set('buka', '1');
     if (onlyQris) nextParams.set('qris', '1');
+    if (onlyFavorites) nextParams.set('fav', '1');
 
     if (nextParams.toString() !== searchParams.toString()) {
       setSearchParams(nextParams, { replace: true });
@@ -106,9 +120,27 @@ export function HomePage() {
     sortMode,
     onlyOpen,
     onlyQris,
+    onlyFavorites,
     searchParams,
     setSearchParams,
   ]);
+
+  useEffect(() => {
+    const clean = debouncedSearch.trim();
+    if (clean.length >= 2) {
+      setRecentSearches(addRecentSearch(clean));
+    }
+  }, [debouncedSearch]);
+
+  useEffect(() => {
+    const syncFavs = () => setFavoriteIds(getFavoriteBusinessIds());
+    window.addEventListener(FAVORITES_CHANGED_EVENT, syncFavs);
+    window.addEventListener('storage', syncFavs);
+    return () => {
+      window.removeEventListener(FAVORITES_CHANGED_EVENT, syncFavs);
+      window.removeEventListener('storage', syncFavs);
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -150,14 +182,21 @@ export function HomePage() {
   const activeRwHint = getRwAreaHint(selectedRw);
 
   const hasActiveFilter = Boolean(
-    searchInput.trim() || selectedCategoryId || selectedRw || selectedRt || onlyOpen || onlyQris
+    searchInput.trim() ||
+      selectedCategoryId ||
+      selectedRw ||
+      selectedRt ||
+      onlyOpen ||
+      onlyQris ||
+      onlyFavorites
   );
 
-  // Filter buka/QRIS & urutkan toko BUKA terlebih dahulu agar warga tidak kecewa
+  // Filter buka/QRIS/favorit & urutkan toko BUKA terlebih dahulu agar warga tidak kecewa
   const displayedBusinesses = useMemo(() => {
     const filtered = businesses.filter((item) => {
       if (onlyOpen && item.is_open === false) return false;
       if (onlyQris && !item.qris_image_url) return false;
+      if (onlyFavorites && !favoriteIds.includes(item.id)) return false;
       return true;
     });
 
@@ -168,7 +207,7 @@ export function HomePage() {
       if (sortMode === 'popular') return b.wa_clicks - a.wa_clicks;
       return 0;
     });
-  }, [businesses, sortMode, onlyOpen, onlyQris]);
+  }, [businesses, sortMode, onlyOpen, onlyQris, onlyFavorites, favoriteIds]);
 
   const openStoreCount = useMemo(
     () => businesses.filter((b) => b.is_open !== false).length,
@@ -201,6 +240,17 @@ export function HomePage() {
     setSortMode('newest');
     setOnlyOpen(false);
     setOnlyQris(false);
+    setOnlyFavorites(false);
+  }, []);
+
+  const handleToggleFavorite = useCallback((business: Business) => {
+    const { isFavorite, ids } = toggleFavoriteBusinessId(business.id);
+    setFavoriteIds(ids);
+    toast.success(
+      isFavorite
+        ? `${business.name} disimpan ke Favorit!`
+        : `${business.name} dihapus dari Favorit.`
+    );
   }, []);
 
   const handleRetry = useCallback(() => {
@@ -293,7 +343,7 @@ export function HomePage() {
             onBlur={() => setIsSearchFocused(false)}
             onQrisToggle={() => setOnlyQris((prev) => !prev)}
             isQrisActive={onlyQris}
-            placeholder="Mau pesan atau cari apa?"
+            placeholder="Cari menu, makanan, jasa, atau toko..."
           />
 
           {isSearchFocused && searchInput.trim() === '' && (
@@ -301,7 +351,24 @@ export function HomePage() {
               aria-label="Saran pencarian cepat"
               className="mt-2 flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-surface p-2 shadow-sm no-scrollbar"
             >
-              {QUICK_SEARCH_CHIPS.map((keyword) => (
+              {recentSearches.map((recent) => (
+                <button
+                  key={`rec-${recent}`}
+                  type="button"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    setSearchInput(recent);
+                    setIsSearchFocused(false);
+                  }}
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-canvas px-3 py-1.5 text-xs font-bold text-ink-primary hover:bg-slate-100 active:scale-95 cursor-pointer"
+                >
+                  <SolarIcon name="clock-circle-bold-duotone" size={14} className="text-slate-400" />
+                  <span>{recent}</span>
+                </button>
+              ))}
+              {QUICK_SEARCH_CHIPS.filter(
+                (chip) => !recentSearches.some((r) => r.toLowerCase() === chip.toLowerCase())
+              ).map((keyword) => (
                 <button
                   key={keyword}
                   type="button"
@@ -384,6 +451,27 @@ export function HomePage() {
             >
               <SolarIcon name="qr-code-bold-duotone" size={16} />
               <span>QRIS</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOnlyFavorites((prev) => !prev)}
+              aria-pressed={onlyFavorites}
+              className={[
+                'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+                onlyFavorites
+                  ? 'bg-rose-500 text-white'
+                  : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
+              ].join(' ')}
+            >
+              <SolarIcon
+                name={onlyFavorites || favoriteIds.length > 0 ? 'heart-bold-duotone' : 'heart-linear'}
+                size={16}
+                className={onlyFavorites ? 'text-white' : favoriteIds.length > 0 ? 'text-rose-500' : ''}
+              />
+              <span>
+                Favorit{favoriteIds.length > 0 ? ` (${favoriteIds.length})` : ''}
+              </span>
             </button>
 
             <button
@@ -560,6 +648,8 @@ export function HomePage() {
                         <BusinessCarouselCard
                           key={`pop-${business.id}`}
                           business={business}
+                          isFavorite={favoriteIds.includes(business.id)}
+                          onToggleFavorite={handleToggleFavorite}
                           onWhatsAppClick={handleWhatsAppClick}
                         />
                       ))}
@@ -595,6 +685,8 @@ export function HomePage() {
                     <BusinessCard
                       key={business.id}
                       business={business}
+                      isFavorite={favoriteIds.includes(business.id)}
+                      onToggleFavorite={handleToggleFavorite}
                       onWhatsAppClick={handleWhatsAppClick}
                     />
                   ))}

@@ -1,27 +1,36 @@
 -- =============================================================================
--- UPGRADE SKEMA UMKM WARGA v2 — KEAMANAN PIN (PGCRYPTO + RATE LIMIT),
--- FOTO PER ITEM MENU, & EDIT PROFIL TOKO MANDIRI
+-- SKEMA RILIS 1.0 — UMKM WARGA KELURAHAN MERUYA UTARA (PRODUCTION HARDENING)
 -- =============================================================================
--- Fitur yang diaktifkan oleh skrip ini (100% idempoten & non-destruktif):
--- 1. Enkripsi seluruh PIN 6 angka pemilik toko memakai bcrypt (`pgcrypto`),
---    menghapus PIN teks biasa secara otomatis melalui trigger database
---    (termasuk ketika Admin RT/RW mereset PIN toko dari `/admin`).
--- 2. Rate-limit anti-brute-force: 5 kali salah PIN berturut-turut otomatis
---    mengunci akses selama 10 menit (bisa dibuka instan jika Admin mereset PIN).
--- 3. Dukungan upload & hapus foto per item menu di `merchant_upsert_item`.
--- 4. RPC `merchant_update_store_profile` (penjual bisa ubah nama, pemilik,
---    patokan alamat, kisaran harga, deskripsi & foto sampul toko sendiri).
--- 5. RPC `merchant_change_pin` (penjual bisa mengganti PIN 6 angka sendiri).
--- 6. Mengisi foto pratinjau ringan pada menu demo yang belum memiliki gambar.
+-- Skrip terpadu ini 100% IDEMPOTEN & NON-DESTRUKTIF (aman dijalankan berkali-kali
+-- setelah `docs/schema_umkm_commerce.sql`, baik di Supabase Cloud maupun VPS Postgres).
+--
+-- Yang diaktifkan sekaligus oleh 1 skrip ini:
+-- 1. Enkripsi bcrypt (`pgcrypto`) seluruh PIN 6 angka pemilik toko + trigger otomatis
+--    yang menghapus teks biasa setiap kali toko mendaftar, ganti PIN, atau direset Admin.
+-- 2. Rate-limit anti-brute-force: 5× salah PIN berturut-turut mengunci akses 10 menit.
+-- 3. Foto per item menu (`merchant_upsert_item` mendukung `p_image_url`, `p_image_path`, `p_clear_image`).
+-- 4. Edit profil & foto sampul toko mandiri (`merchant_update_store_profile`) & ganti PIN (`merchant_change_pin`).
+-- 5. Alasan pembatalan pesanan (`orders.cancel_reason` di `merchant_update_order_status`,
+--    `get_order_by_code`, dan `merchant_get_orders`).
+-- 6. Rating & Ulasan Warga (`business_reviews` + `submit_order_review` RPC + agregasi otomatis
+--    `businesses.rating_avg` & `businesses.rating_count` via trigger).
+-- 7. Foto pratinjau ringan pada menu demo yang belum memiliki gambar.
 --
 -- CARA MENJALANKAN:
--- Tempel seluruh isi file ini di Supabase Dashboard -> SQL Editor -> Run.
+-- Supabase Dashboard -> SQL Editor -> New Query -> Tempel seluruh isi file ini -> klik Run.
 -- =============================================================================
 
--- 1. AKTIFKAN EKSTENSI PGCRYPTO
+-- 1. AKTIFKAN PGCRYPTO
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- 2. PERLUASAN TABEL VAULT PIN (`business_merchant_access`)
+-- 2. PERLUASAN TABEL `businesses`, `orders`, & `business_merchant_access`
+ALTER TABLE public.businesses
+  ADD COLUMN IF NOT EXISTS rating_avg NUMERIC(3, 2),
+  ADD COLUMN IF NOT EXISTS rating_count INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE public.orders
+  ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
+
 ALTER TABLE public.business_merchant_access
   ADD COLUMN IF NOT EXISTS pin_hash TEXT,
   ADD COLUMN IF NOT EXISTS failed_attempts INTEGER NOT NULL DEFAULT 0,
@@ -30,7 +39,7 @@ ALTER TABLE public.business_merchant_access
 ALTER TABLE public.business_merchant_access
   ALTER COLUMN pin_code DROP NOT NULL;
 
--- Migrasi otomatis seluruh PIN teks biasa lama ke bcrypt hash (aman untuk Supabase Cloud & VPS Postgres)
+-- Migrasi otomatis seluruh PIN teks biasa lama menjadi bcrypt hash
 DO $$
 BEGIN
   PERFORM set_config('search_path', 'public, extensions', true);
@@ -72,7 +81,235 @@ CREATE TRIGGER trg_hash_merchant_pin
   FOR EACH ROW
   EXECUTE FUNCTION public.trg_hash_merchant_pin_fn();
 
--- 3. HELPER VERIFIKASI PIN INTERNAL (BCRYPT + RATE LIMIT 5x / 10 MENIT)
+-- 3. TABEL ULASAN & RATING WARGA (`business_reviews`) + AGREGASI OTOMATIS
+CREATE TABLE IF NOT EXISTS public.business_reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id UUID UNIQUE NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
+  business_id UUID NOT NULL REFERENCES public.businesses(id) ON DELETE CASCADE,
+  reviewer_name TEXT NOT NULL CHECK (char_length(trim(reviewer_name)) BETWEEN 2 AND 80),
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment TEXT CHECK (comment IS NULL OR char_length(comment) <= 240),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_business_reviews_business_created
+  ON public.business_reviews (business_id, created_at DESC);
+
+ALTER TABLE public.business_reviews ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.business_reviews FROM anon;
+GRANT SELECT ON public.business_reviews TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.business_reviews TO authenticated;
+
+DROP POLICY IF EXISTS "Publik baca ulasan UMKM tayang" ON public.business_reviews;
+CREATE POLICY "Publik baca ulasan UMKM tayang"
+  ON public.business_reviews
+  FOR SELECT
+  TO anon
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.businesses b
+      WHERE b.id = business_reviews.business_id
+        AND b.status = 'approved'
+    )
+  );
+
+DROP POLICY IF EXISTS "Admin kelola semua ulasan" ON public.business_reviews;
+CREATE POLICY "Admin kelola semua ulasan"
+  ON public.business_reviews
+  FOR ALL
+  TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+CREATE OR REPLACE FUNCTION public.trg_refresh_business_rating_fn()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_business_id UUID := COALESCE(NEW.business_id, OLD.business_id);
+BEGIN
+  UPDATE public.businesses b
+  SET rating_avg = sub.avg_rating,
+      rating_count = sub.cnt
+  FROM (
+    SELECT
+      ROUND(AVG(rating)::NUMERIC, 2) AS avg_rating,
+      COUNT(*)::INTEGER AS cnt
+    FROM public.business_reviews
+    WHERE business_id = v_business_id
+  ) sub
+  WHERE b.id = v_business_id;
+
+  RETURN COALESCE(NEW, OLD);
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_refresh_business_rating ON public.business_reviews;
+CREATE TRIGGER trg_refresh_business_rating
+  AFTER INSERT OR UPDATE OR DELETE ON public.business_reviews
+  FOR EACH ROW
+  EXECUTE FUNCTION public.trg_refresh_business_rating_fn();
+
+-- 4. RPC KIRIM RATING & ULASAN SETELAH PESANAN SELESAI (1 ULASAN PER PESANAN)
+CREATE OR REPLACE FUNCTION public.submit_order_review(
+  p_order_code TEXT,
+  p_rating INTEGER,
+  p_comment TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_order RECORD;
+  v_review RECORD;
+BEGIN
+  IF p_rating IS NULL OR p_rating < 1 OR p_rating > 5 THEN
+    RAISE EXCEPTION 'Rating wajib bernilai 1 sampai 5 bintang.';
+  END IF;
+
+  SELECT id, business_id, customer_name, status
+  INTO v_order
+  FROM public.orders
+  WHERE upper(order_code) = upper(trim(COALESCE(p_order_code, '')))
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Kode pesanan tidak ditemukan.';
+  END IF;
+
+  IF v_order.status <> 'completed' THEN
+    RAISE EXCEPTION 'Rating hanya dapat diberikan setelah pesanan berstatus Selesai.';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.business_reviews WHERE order_id = v_order.id) THEN
+    RAISE EXCEPTION 'Pesanan ini sudah pernah diberi ulasan.';
+  END IF;
+
+  INSERT INTO public.business_reviews (
+    order_id, business_id, reviewer_name, rating, comment
+  ) VALUES (
+    v_order.id,
+    v_order.business_id,
+    left(trim(v_order.customer_name), 80),
+    p_rating,
+    NULLIF(left(trim(COALESCE(p_comment, '')), 240), '')
+  )
+  RETURNING * INTO v_review;
+
+  RETURN jsonb_build_object(
+    'id', v_review.id,
+    'order_id', v_review.order_id,
+    'business_id', v_review.business_id,
+    'reviewer_name', v_review.reviewer_name,
+    'rating', v_review.rating,
+    'comment', v_review.comment,
+    'created_at', v_review.created_at
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.submit_order_review(TEXT, INTEGER, TEXT) TO anon, authenticated;
+
+-- 5. PERBARUI `get_order_by_code` (TERMASUK `cancel_reason` & `review`)
+CREATE OR REPLACE FUNCTION public.get_order_by_code(p_order_code TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_clean_code TEXT := upper(trim(COALESCE(p_order_code, '')));
+  v_result JSONB;
+BEGIN
+  IF v_clean_code = '' THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT jsonb_build_object(
+    'id', o.id,
+    'order_code', o.order_code,
+    'business_id', o.business_id,
+    'customer_name', o.customer_name,
+    'customer_whatsapp', o.customer_whatsapp,
+    'fulfillment_type', o.fulfillment_type,
+    'delivery_rw', o.delivery_rw,
+    'delivery_rt', o.delivery_rt,
+    'delivery_address', o.delivery_address,
+    'courier_note', o.courier_note,
+    'delivery_zone_name', o.delivery_zone_name,
+    'delivery_fee', o.delivery_fee,
+    'subtotal', o.subtotal,
+    'total_amount', o.total_amount,
+    'payment_method', o.payment_method,
+    'payment_status', o.payment_status,
+    'payment_proof_url', o.payment_proof_url,
+    'status', o.status,
+    'customer_note', o.customer_note,
+    'cancel_reason', o.cancel_reason,
+    'created_at', o.created_at,
+    'updated_at', o.updated_at,
+    'business', jsonb_build_object(
+      'id', b.id,
+      'slug', b.slug,
+      'name', b.name,
+      'owner_name', b.owner_name,
+      'rw', b.rw,
+      'rt', b.rt,
+      'address_landmark', b.address_landmark,
+      'whatsapp_number', b.whatsapp_number,
+      'qris_image_url', b.qris_image_url,
+      'estimated_prep_minutes', COALESCE(b.estimated_prep_minutes, 15),
+      'is_open', COALESCE(b.is_open, true)
+    ),
+    'items', COALESCE(
+      (
+        SELECT jsonb_agg(
+          jsonb_build_object(
+            'id', oi.id,
+            'business_item_id', oi.business_item_id,
+            'item_name', oi.item_name,
+            'unit_price', oi.unit_price,
+            'quantity', oi.quantity,
+            'line_total', oi.line_total
+          )
+          ORDER BY oi.id
+        )
+        FROM public.order_items oi
+        WHERE oi.order_id = o.id
+      ),
+      '[]'::JSONB
+    ),
+    'review', (
+      SELECT jsonb_build_object(
+        'id', r.id,
+        'order_id', r.order_id,
+        'business_id', r.business_id,
+        'reviewer_name', r.reviewer_name,
+        'rating', r.rating,
+        'comment', r.comment,
+        'created_at', r.created_at
+      )
+      FROM public.business_reviews r
+      WHERE r.order_id = o.id
+      LIMIT 1
+    )
+  ) INTO v_result
+  FROM public.orders o
+  JOIN public.businesses b ON b.id = o.business_id
+  WHERE upper(o.order_code) = v_clean_code
+  LIMIT 1;
+
+  RETURN v_result;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_order_by_code(TEXT) TO anon, authenticated;
+
+-- 6. HELPER VERIFIKASI PIN INTERNAL (BCRYPT + RATE LIMIT 5× / 10 MENIT)
 CREATE OR REPLACE FUNCTION public.verify_merchant_pin(
   p_business_id UUID,
   p_pin TEXT
@@ -137,7 +374,7 @@ $$;
 
 REVOKE ALL ON FUNCTION public.verify_merchant_pin(UUID, TEXT) FROM PUBLIC, anon, authenticated;
 
--- 4. PERBARUI `merchant_authenticate` (VERIFIKASI BCRYPT + PROFIL LENGKAP)
+-- 7. PERBARUI SEMUA RPC MODE PENJUAL (/toko)
 CREATE OR REPLACE FUNCTION public.merchant_authenticate(
   p_whatsapp TEXT,
   p_pin TEXT
@@ -194,7 +431,6 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.merchant_authenticate(TEXT, TEXT) TO anon, authenticated;
 
--- 5. PERBARUI `merchant_update_store_settings` PAKAI `verify_merchant_pin`
 CREATE OR REPLACE FUNCTION public.merchant_update_store_settings(
   p_business_id UUID,
   p_pin TEXT,
@@ -237,7 +473,6 @@ GRANT EXECUTE ON FUNCTION public.merchant_update_store_settings(
   UUID, TEXT, BOOLEAN, BOOLEAN, BOOLEAN, BOOLEAN, INTEGER, TEXT, TEXT, TEXT
 ) TO anon, authenticated;
 
--- 6. RPC BARU: EDIT PROFIL & FOTO SAMPUL TOKO MANDIRI OLEH PENJUAL
 CREATE OR REPLACE FUNCTION public.merchant_update_store_profile(
   p_business_id UUID,
   p_pin TEXT,
@@ -286,7 +521,6 @@ GRANT EXECUTE ON FUNCTION public.merchant_update_store_profile(
   UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT
 ) TO anon, authenticated;
 
--- 7. RPC BARU: GANTI PIN 6 ANGKA OLEH PEMILIK TOKO (OTOMATIS DI-HASH BCRYPT)
 CREATE OR REPLACE FUNCTION public.merchant_change_pin(
   p_business_id UUID,
   p_current_pin TEXT,
@@ -319,7 +553,6 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.merchant_change_pin(UUID, TEXT, TEXT) TO anon, authenticated;
 
--- 8. PERBARUI `merchant_upsert_item` DENGAN DUKUNGAN FOTO PER ITEM MENU
 DROP FUNCTION IF EXISTS public.merchant_upsert_item(
   UUID, TEXT, UUID, TEXT, TEXT, INTEGER, TEXT, BOOLEAN
 );
@@ -393,7 +626,6 @@ GRANT EXECUTE ON FUNCTION public.merchant_upsert_item(
   UUID, TEXT, UUID, TEXT, TEXT, INTEGER, TEXT, BOOLEAN, TEXT, TEXT, BOOLEAN
 ) TO anon, authenticated;
 
--- 9. PERBARUI `merchant_delete_item`, `merchant_get_orders`, & `merchant_update_order_status`
 CREATE OR REPLACE FUNCTION public.merchant_delete_item(
   p_business_id UUID,
   p_pin TEXT,
@@ -456,6 +688,7 @@ BEGIN
         'payment_proof_url', o.payment_proof_url,
         'status', o.status,
         'customer_note', o.customer_note,
+        'cancel_reason', o.cancel_reason,
         'created_at', o.created_at,
         'updated_at', o.updated_at,
         'items', COALESCE(
@@ -489,12 +722,17 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.merchant_get_orders(UUID, TEXT) TO anon, authenticated;
 
+DROP FUNCTION IF EXISTS public.merchant_update_order_status(
+  UUID, TEXT, UUID, TEXT, TEXT
+);
+
 CREATE OR REPLACE FUNCTION public.merchant_update_order_status(
   p_business_id UUID,
   p_pin TEXT,
   p_order_id UUID,
   p_status TEXT,
-  p_payment_status TEXT DEFAULT NULL
+  p_payment_status TEXT DEFAULT NULL,
+  p_cancel_reason TEXT DEFAULT NULL
 )
 RETURNS BOOLEAN
 LANGUAGE plpgsql
@@ -513,6 +751,10 @@ BEGIN
   UPDATE public.orders
   SET status = p_status,
       payment_status = COALESCE(p_payment_status, payment_status),
+      cancel_reason = CASE
+        WHEN p_status = 'cancelled' THEN NULLIF(left(trim(COALESCE(p_cancel_reason, '')), 180), '')
+        ELSE cancel_reason
+      END,
       updated_at = now()
   WHERE id = p_order_id AND business_id = p_business_id;
 
@@ -520,9 +762,9 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.merchant_update_order_status(UUID, TEXT, UUID, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.merchant_update_order_status(UUID, TEXT, UUID, TEXT, TEXT, TEXT) TO anon, authenticated;
 
--- 10. ISI FOTO PRATINJAU RINGAN PADA MENU DEMO YANG BELUM MEMILIKI FOTO
+-- 8. ISI FOTO PRATINJAU RINGAN PADA MENU DEMO YANG BELUM MEMILIKI GAMBAR
 UPDATE public.business_items
 SET image_url = CASE
   WHEN name ILIKE '%nasi uduk%' THEN 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=400&h=400&q=70&fm=webp'

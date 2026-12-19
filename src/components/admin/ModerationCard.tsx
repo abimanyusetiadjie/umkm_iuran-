@@ -14,6 +14,7 @@ import {
   Tag,
   Trash2,
   User,
+  UtensilsCrossed,
   XCircle,
 } from 'lucide-react';
 import type { Business, BusinessStatus } from '../../types/database';
@@ -28,6 +29,7 @@ export interface ModerationCardProps {
   activeAction: ModerationAction | null;
   onApprove: (business: Business) => void;
   onEdit: (business: Business) => void;
+  onManageMenu?: (business: Business) => void;
   onReject: (business: Business) => void;
   onToggleOpen: (business: Business) => void;
   onDelete: (business: Business) => Promise<void>;
@@ -58,6 +60,7 @@ export function ModerationCard({
   activeAction,
   onApprove,
   onEdit,
+  onManageMenu,
   onReject,
   onToggleOpen,
   onDelete,
@@ -232,6 +235,19 @@ export function ModerationCard({
           >
             Edit
           </Button>
+
+          {onManageMenu && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => onManageMenu(business)}
+              leftIcon={<UtensilsCrossed className="h-4 w-4 text-brand-600" aria-hidden="true" />}
+              className="min-h-12 flex-1"
+            >
+              Menu
+            </Button>
+          )}
 
           {business.status !== 'rejected' && (
             <Button

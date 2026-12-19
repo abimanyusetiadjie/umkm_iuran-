@@ -15,6 +15,7 @@ import {
   formatDateTimeShort,
   formatRupiah,
   FULFILLMENT_LABELS,
+  getPaymentStatusLabel,
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_META,
@@ -296,7 +297,7 @@ export function AdminOrdersSection({ businesses }: AdminOrdersSectionProps) {
                       {stMeta.label}
                     </span>
                     <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${payMeta.badgeClass}`}>
-                      {payMeta.label}
+                      {getPaymentStatusLabel(order.payment_status, order.payment_method)}
                     </span>
                   </div>
                 </div>
@@ -319,6 +320,11 @@ export function AdminOrdersSection({ businesses }: AdminOrdersSectionProps) {
                       Total: {formatRupiah(order.total_amount)}
                     </span>
                   </div>
+                  {order.status === 'cancelled' && order.cancel_reason && (
+                    <p className="pt-1 text-xs font-bold text-red-700">
+                      Alasan Batal: {order.cancel_reason}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">

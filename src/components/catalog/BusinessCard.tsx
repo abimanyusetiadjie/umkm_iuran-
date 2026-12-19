@@ -8,14 +8,21 @@ import { getCategoryTheme } from './CategoryPills';
 export interface BusinessCardProps {
   business: Business;
   onWhatsAppClick: (business: Business) => void;
+  isFavorite?: boolean;
+  onToggleFavorite?: (business: Business) => void;
 }
 
 /**
  * Pure GrabFood Clean List Row dengan Solar Bold-Duotone Icons:
  * - Foto rounded-2xl di kiri dengan badge BUKA/TUTUP, QRIS & RW.
- * - Kanan: 3 baris lega & tombol pill Pesan + WA.
+ * - Kanan: 3 baris lega, rating bintang, tombol Favorit, WA, dan Pesan.
  */
-export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
+export function BusinessCard({
+  business,
+  onWhatsAppClick,
+  isFavorite = false,
+  onToggleFavorite,
+}: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
 
@@ -24,6 +31,7 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
   const detailPath = `/usaha/${business.slug}`;
   const detailState = { fromCatalog: true };
   const hasClicks = business.wa_clicks > 0;
+  const hasRating = (business.rating_count ?? 0) > 0 && typeof business.rating_avg === 'number';
   const isOpen = business.is_open !== false;
   const hasQris = Boolean(business.qris_image_url);
   const supportsDelivery = business.supports_local_delivery !== false;
@@ -124,22 +132,55 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
                 {business.price_range}
               </span>
             )}
-            <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-slate-500">
-              {hasClicks ? (
-                <SolarIcon name="fire-bold-duotone" size={15} className="text-amber-500" />
-              ) : (
-                <SolarIcon
-                  name="stars-minimalistic-bold-duotone"
-                  size={15}
-                  className="text-brand-600"
-                />
-              )}
-              <span>{hasClicks ? business.wa_clicks : 'Baru'}</span>
-            </span>
+            {hasRating ? (
+              <span className="inline-flex shrink-0 items-center gap-0.5 font-extrabold text-amber-600">
+                <SolarIcon name="star-bold-duotone" size={15} className="text-amber-500" />
+                <span>{Number(business.rating_avg).toFixed(1)}</span>
+                <span className="font-semibold text-slate-500">({business.rating_count})</span>
+              </span>
+            ) : (
+              <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-slate-500">
+                {hasClicks ? (
+                  <SolarIcon name="fire-bold-duotone" size={15} className="text-amber-500" />
+                ) : (
+                  <SolarIcon
+                    name="stars-minimalistic-bold-duotone"
+                    size={15}
+                    className="text-brand-600"
+                  />
+                )}
+                <span>{hasClicks ? business.wa_clicks : 'Baru'}</span>
+              </span>
+            )}
           </div>
         </Link>
 
         <div className="mt-2 flex items-center justify-end gap-1.5">
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(business)}
+              aria-label={
+                isFavorite
+                  ? `Hapus ${business.name} dari favorit`
+                  : `Simpan ${business.name} ke favorit`
+              }
+              aria-pressed={isFavorite}
+              title={isFavorite ? 'Tersimpan di Favorit' : 'Simpan Favorit'}
+              className={[
+                'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90 cursor-pointer',
+                isFavorite
+                  ? 'bg-rose-50 text-rose-500 hover:bg-rose-100'
+                  : 'bg-slate-100 text-slate-400 hover:bg-slate-200/70 hover:text-rose-500',
+              ].join(' ')}
+            >
+              <SolarIcon
+                name={isFavorite ? 'heart-bold-duotone' : 'heart-linear'}
+                size={19}
+              />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => onWhatsAppClick(business)}
@@ -181,12 +222,18 @@ export function BusinessCard({ business, onWhatsAppClick }: BusinessCardProps) {
 /**
  * Kartu Horizontal Carousel Clean ("Populer & Buka") bergaya GrabFood + Solar Bold-Duotone.
  */
-export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCardProps) {
+export function BusinessCarouselCard({
+  business,
+  onWhatsAppClick,
+  isFavorite = false,
+  onToggleFavorite,
+}: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const detailPath = `/usaha/${business.slug}`;
   const detailState = { fromCatalog: true };
   const hasClicks = business.wa_clicks > 0;
+  const hasRating = (business.rating_count ?? 0) > 0 && typeof business.rating_avg === 'number';
   const isOpen = business.is_open !== false;
   const hasQris = Boolean(business.qris_image_url);
 
@@ -256,28 +303,58 @@ export function BusinessCarouselCard({ business, onWhatsAppClick }: BusinessCard
           </p>
         </Link>
 
-        <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="mt-2 flex items-center justify-between gap-1.5">
           <span className="inline-flex min-w-0 items-center gap-0.5 text-xs font-bold text-slate-500">
-            {hasClicks ? (
-              <SolarIcon name="fire-bold-duotone" size={15} className="text-amber-500" />
+            {hasRating ? (
+              <>
+                <SolarIcon name="star-bold-duotone" size={15} className="text-amber-500" />
+                <span className="font-extrabold text-amber-600">
+                  {Number(business.rating_avg).toFixed(1)}
+                </span>
+              </>
+            ) : hasClicks ? (
+              <>
+                <SolarIcon name="fire-bold-duotone" size={15} className="text-amber-500" />
+                <span>{business.wa_clicks}</span>
+              </>
             ) : (
-              <SolarIcon
-                name="stars-minimalistic-bold-duotone"
-                size={15}
-                className="text-brand-600"
-              />
+              <>
+                <SolarIcon
+                  name="stars-minimalistic-bold-duotone"
+                  size={15}
+                  className="text-brand-600"
+                />
+                <span>Baru</span>
+              </>
             )}
-            <span>{hasClicks ? business.wa_clicks : 'Baru'}</span>
           </span>
 
-          <button
-            type="button"
-            onClick={() => onWhatsAppClick(business)}
-            aria-label={`Chat WhatsApp ${business.name}`}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-wa-500 text-white shadow-xs transition-transform hover:bg-wa-600 active:scale-95 cursor-pointer"
-          >
-            <WhatsAppIcon className="h-4 w-4" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {onToggleFavorite && (
+              <button
+                type="button"
+                onClick={() => onToggleFavorite(business)}
+                aria-label={isFavorite ? `Hapus favorit ${business.name}` : `Favoritkan ${business.name}`}
+                className={[
+                  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90 cursor-pointer',
+                  isFavorite ? 'bg-rose-50 text-rose-500' : 'bg-slate-100 text-slate-400',
+                ].join(' ')}
+              >
+                <SolarIcon
+                  name={isFavorite ? 'heart-bold-duotone' : 'heart-linear'}
+                  size={17}
+                />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onWhatsAppClick(business)}
+              aria-label={`Chat WhatsApp ${business.name}`}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-wa-500 text-white shadow-xs transition-transform hover:bg-wa-600 active:scale-95 cursor-pointer"
+            >
+              <WhatsAppIcon className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
     </article>
