@@ -995,11 +995,11 @@ export function MerchantDashboardPage() {
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded bg-white/20 px-1.5 py-0.5 text-xs leading-none font-extrabold tracking-wide uppercase">
+                    <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] leading-none font-extrabold tracking-wide whitespace-nowrap uppercase">
                       Mode Penjual
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs leading-none font-extrabold ${
+                      className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] leading-none font-extrabold whitespace-nowrap ${
                         merchant.is_open
                           ? 'bg-emerald-300 text-emerald-950'
                           : 'bg-rose-200 text-rose-950'
@@ -1014,14 +1014,14 @@ export function MerchantDashboardPage() {
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={handleToggleSound}
                   aria-label={soundEnabled ? 'Senyapkan suara notifikasi' : 'Aktifkan suara notifikasi'}
                   title={soundEnabled ? 'Suara Notifikasi Aktif' : 'Suara Disenyapkan'}
                   className={[
-                    'inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors cursor-pointer',
+                    'inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors cursor-pointer',
                     soundEnabled
                       ? 'bg-emerald-300 text-emerald-950 hover:bg-emerald-200'
                       : 'bg-white/15 text-white/75 hover:bg-white/25',
@@ -1029,7 +1029,7 @@ export function MerchantDashboardPage() {
                 >
                   <SolarIcon
                     name={soundEnabled ? 'volume-loud-bold-duotone' : 'volume-cross-bold-duotone'}
-                    size={20}
+                    size={19}
                   />
                 </button>
                 <button
@@ -1038,11 +1038,11 @@ export function MerchantDashboardPage() {
                   onClick={() => void loadMerchantWorkspace(merchant, activePin, false)}
                   aria-label="Muat ulang pesanan dan menu"
                   title="Muat ulang"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 cursor-pointer"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 cursor-pointer"
                 >
                   <SolarIcon
                     name="refresh-bold-duotone"
-                    size={20}
+                    size={19}
                     className={isLoadingData ? 'animate-spin' : ''}
                   />
                 </button>
@@ -1051,9 +1051,9 @@ export function MerchantDashboardPage() {
                   onClick={handleLogout}
                   aria-label="Keluar dari Mode Penjual"
                   title="Keluar Toko"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-rose-500/90 text-white transition-colors hover:bg-rose-600 cursor-pointer"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-rose-500/90 text-white transition-colors hover:bg-rose-600 cursor-pointer"
                 >
-                  <SolarIcon name="logout-2-bold-duotone" size={20} />
+                  <SolarIcon name="logout-2-bold-duotone" size={19} />
                 </button>
               </div>
             </div>
@@ -1513,11 +1513,11 @@ export function MerchantDashboardPage() {
 
                           <div className="divide-y divide-slate-100 rounded-xl bg-canvas px-3 py-1 text-sm">
                             {order.items.map((it) => (
-                              <div key={it.id} className="flex justify-between py-1.5">
-                                <span className="font-semibold text-ink-primary">
-                                  {it.item_name} ×{it.quantity}
+                              <div key={it.id} className="flex items-start justify-between gap-2.5 py-1.5">
+                                <span className="min-w-0 flex-1 font-semibold text-ink-primary">
+                                  {it.item_name} <span className="font-bold text-brand-700">×{it.quantity}</span>
                                 </span>
-                                <span className="font-bold tabular-nums">
+                                <span className="shrink-0 font-bold whitespace-nowrap tabular-nums">
                                   {formatRupiah(it.line_total)}
                                 </span>
                               </div>
@@ -2116,21 +2116,23 @@ export function MerchantDashboardPage() {
                         variant="primary"
                         size="sm"
                         onClick={handleDownloadStorePoster}
-                        leftIcon={<SolarIcon name="download-minimalistic-bold-duotone" size={18} />}
+                        className="px-2.5 text-xs whitespace-nowrap"
+                        leftIcon={<SolarIcon name="download-minimalistic-bold-duotone" size={17} />}
                       >
-                        Unduh Poster
+                        Poster PNG
                       </Button>
                       <Button
                         type="button"
                         variant="secondary"
                         size="sm"
+                        className="px-2.5 text-xs whitespace-nowrap"
                         onClick={() => {
                           void navigator.clipboard
                             .writeText(storePublicUrl)
                             .then(() => toast.success('Tautan toko berhasil disalin!'))
                             .catch(() => toast.error('Gagal menyalin tautan toko.'));
                         }}
-                        leftIcon={<SolarIcon name="copy-bold-duotone" size={18} />}
+                        leftIcon={<SolarIcon name="copy-bold-duotone" size={17} />}
                       >
                         Salin Link
                       </Button>
