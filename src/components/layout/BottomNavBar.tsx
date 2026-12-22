@@ -2,13 +2,13 @@ import { Link } from 'react-router-dom';
 import { SolarIcon, type SolarIconName } from '../ui/SolarIcon';
 
 export interface BottomNavBarProps {
-  activeTab: 'beranda' | 'pesanan' | 'pembeli' | 'mitra';
+  activeTab: 'beranda' | 'pesanan' | 'favorit' | 'akun';
   isVisible?: boolean;
   onSameTabClick?: () => void;
 }
 
 const BUYER_TABS: Array<{
-  key: 'beranda' | 'pesanan' | 'pembeli' | 'mitra';
+  key: 'beranda' | 'pesanan' | 'favorit' | 'akun';
   label: string;
   to: string;
   activeIcon: SolarIconName;
@@ -29,24 +29,24 @@ const BUYER_TABS: Array<{
     inactiveIcon: 'bill-list-linear',
   },
   {
-    key: 'pembeli',
-    label: 'Pembeli',
+    key: 'favorit',
+    label: 'Favorit',
+    to: '/favorit',
+    activeIcon: 'heart-bold-duotone',
+    inactiveIcon: 'heart-linear',
+  },
+  {
+    key: 'akun',
+    label: 'Akun',
     to: '/pembeli',
     activeIcon: 'user-rounded-bold-duotone',
     inactiveIcon: 'user-rounded-linear',
   },
-  {
-    key: 'mitra',
-    label: 'Mitra',
-    to: '/mitra',
-    activeIcon: 'hand-shake-bold-duotone',
-    inactiveIcon: 'hand-shake-linear',
-  },
 ];
 
 /**
- * Pure Grab Bottom Navigation Bar dengan Solar Bold-Duotone (aktif) ↔ Solar Linear (non-aktif).
- * Putih bersih tanpa kapsul oval, warna aktif Grab Green #00B14F.
+ * Pure Grab Bottom Navigation Bar Pembeli (4 tab 100% berbeda fungsi, nol duplikasi):
+ * Beranda (/) · Pesanan (/pesanan) · Favorit (/favorit) · Akun (/pembeli).
  */
 export function BottomNavBar({
   activeTab,
@@ -58,7 +58,7 @@ export function BottomNavBar({
       aria-label="Navigasi Pembeli UMKM Warga"
       aria-hidden={!isVisible}
       className={[
-        'fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-slate-100 bg-surface px-4 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-4px_18px_rgba(15,23,42,0.05)] transition-transform duration-200 ease-out will-change-transform',
+        'fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-slate-100 bg-surface px-3 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-4px_18px_rgba(15,23,42,0.05)] transition-transform duration-200 ease-out will-change-transform',
         isVisible ? 'translate-y-0' : 'pointer-events-none translate-y-full',
       ].join(' ')}
     >
@@ -83,7 +83,7 @@ export function BottomNavBar({
             >
               <SolarIcon
                 name={isActive ? tab.activeIcon : tab.inactiveIcon}
-                size={25}
+                size={24}
                 className={isActive ? 'animate-tab-pop' : ''}
               />
               <span

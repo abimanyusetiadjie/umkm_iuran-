@@ -1,7 +1,6 @@
-import { Link } from 'react-router-dom';
 import { SolarIcon } from '../ui/SolarIcon';
 
-export type MerchantSectionTab = 'orders' | 'menu' | 'settings';
+export type MerchantSectionTab = 'orders' | 'menu' | 'performance' | 'settings';
 
 export interface MerchantBottomBarProps {
   activeTab: MerchantSectionTab;
@@ -11,7 +10,8 @@ export interface MerchantBottomBarProps {
 }
 
 /**
- * Pure GrabMerchant Bottom Navigation Bar dengan Solar Bold-Duotone ↔ Linear.
+ * Pure GrabMerchant Bottom Navigation Bar — 4 Tab Khusus Seller Center:
+ * Pesanan · Menu · Performa · Toko.
  */
 export function MerchantBottomBar({
   activeTab,
@@ -33,7 +33,7 @@ export function MerchantBottomBar({
 
   return (
     <nav
-      aria-label="Navigasi Dashboard Pemilik Toko"
+      aria-label="Navigasi Seller Center Pemilik Toko"
       className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-slate-100 bg-surface px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-4px_18px_rgba(15,23,42,0.06)]"
     >
       <div className="grid grid-cols-4 items-stretch">
@@ -50,7 +50,7 @@ export function MerchantBottomBar({
               className={activeTab === 'orders' ? 'animate-tab-pop' : ''}
             />
             {pendingOrdersCount > 0 && (
-              <span className="absolute -top-1.5 -right-3 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-xs leading-none font-extrabold text-white">
+              <span className="absolute -top-1.5 -right-3 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] leading-none font-extrabold text-white">
                 {pendingOrdersCount > 9 ? '9+' : pendingOrdersCount}
               </span>
             )}
@@ -71,12 +71,26 @@ export function MerchantBottomBar({
               className={activeTab === 'menu' ? 'animate-tab-pop' : ''}
             />
             {menuCount > 0 && (
-              <span className="absolute -top-1.5 -right-3 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-slate-200 px-1 text-xs leading-none font-extrabold text-slate-700">
+              <span className="absolute -top-1.5 -right-3 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-slate-200 px-1 text-[11px] leading-none font-extrabold text-slate-700">
                 {menuCount > 99 ? '99+' : menuCount}
               </span>
             )}
           </span>
           <span className={getLabelClass(activeTab === 'menu')}>Menu</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectTab('performance')}
+          aria-current={activeTab === 'performance' ? 'page' : undefined}
+          className={getBtnClass(activeTab === 'performance')}
+        >
+          <SolarIcon
+            name="chart-2-bold-duotone"
+            size={24}
+            className={activeTab === 'performance' ? 'animate-tab-pop' : 'opacity-70'}
+          />
+          <span className={getLabelClass(activeTab === 'performance')}>Performa</span>
         </button>
 
         <button
@@ -90,18 +104,8 @@ export function MerchantBottomBar({
             size={24}
             className={activeTab === 'settings' ? 'animate-tab-pop' : ''}
           />
-          <span className={getLabelClass(activeTab === 'settings')}>QRIS &amp; Toko</span>
+          <span className={getLabelClass(activeTab === 'settings')}>Toko</span>
         </button>
-
-        <Link
-          to="/"
-          className="relative flex min-h-[54px] flex-col items-center justify-center gap-1 pt-1 pb-1 text-slate-500 transition-transform hover:text-ink-primary active:scale-95"
-        >
-          <SolarIcon name="shop-2-linear" size={24} />
-          <span className="max-w-full truncate text-xs leading-none font-semibold tracking-tight text-slate-500">
-            Katalog
-          </span>
-        </Link>
       </div>
     </nav>
   );

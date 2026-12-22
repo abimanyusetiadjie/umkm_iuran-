@@ -50,15 +50,15 @@ export function HomePromoCarousel({
         <button
           type="button"
           onClick={onOpenTariffs}
-          className="relative flex w-[86%] shrink-0 snap-start items-center justify-between gap-3 overflow-hidden rounded-3xl bg-gradient-to-r from-[#00B14F] to-[#008F40] p-4 text-left text-white shadow-[0_6px_18px_rgba(0,177,79,0.22)] transition-transform active:scale-[0.98] cursor-pointer"
+          className="relative flex w-[84%] shrink-0 snap-start items-center justify-between gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-[#00B14F] to-[#008F40] p-3.5 text-left text-white shadow-[0_4px_14px_rgba(0,177,79,0.18)] transition-transform active:scale-[0.98] cursor-pointer"
         >
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap text-white">
+          <div className="min-w-0 flex-1 space-y-1">
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap text-white">
               <span>Ambil Rp 0</span>
               <span>·</span>
               <span>Ojek {compactFeeLabel}</span>
             </span>
-            <p className="text-base font-extrabold leading-tight tracking-tight">
+            <p className="text-sm font-extrabold leading-tight tracking-tight min-[375px]:text-[15px]">
               Pesan &amp; Antar Cepat Antar RW
             </p>
             <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-50">
@@ -66,7 +66,7 @@ export function HomePromoCarousel({
               <SolarIcon name="arrow-right-linear" size={14} />
             </span>
           </div>
-          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-white/95 p-1 shadow-sm">
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white/95 p-1 shadow-sm">
             <ServiceTileArtwork type="local_delivery" className="h-full w-full" />
           </div>
         </button>
@@ -76,13 +76,13 @@ export function HomePromoCarousel({
           type="button"
           onClick={onToggleQris}
           aria-pressed={onlyQris}
-          className="relative flex w-[86%] shrink-0 snap-start items-center justify-between gap-3 overflow-hidden rounded-3xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] p-4 text-left text-white shadow-[0_6px_18px_rgba(37,99,235,0.22)] transition-transform active:scale-[0.98] cursor-pointer"
+          className="relative flex w-[84%] shrink-0 snap-start items-center justify-between gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] p-3.5 text-left text-white shadow-[0_4px_14px_rgba(37,99,235,0.18)] transition-transform active:scale-[0.98] cursor-pointer"
         >
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap text-white">
+          <div className="min-w-0 flex-1 space-y-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap text-white">
               <span>{onlyQris ? 'Filter QRIS Aktif ✓' : 'Scan Instan'}</span>
             </span>
-            <p className="text-base font-extrabold leading-tight tracking-tight">
+            <p className="text-sm font-extrabold leading-tight tracking-tight min-[375px]:text-[15px]">
               Bayar QRIS Resmi Langsung ke Toko
             </p>
             <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-100">
@@ -90,30 +90,29 @@ export function HomePromoCarousel({
               <SolarIcon name="arrow-right-linear" size={14} />
             </span>
           </div>
-          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-white/95 p-1 shadow-sm">
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white/95 p-1 shadow-sm">
             <ServiceTileArtwork type="qris" className="h-full w-full" />
           </div>
         </button>
 
         {/* Banner 3: Daftar UMKM Gratis (Warm Orange-Coral) */}
         <Link
-          to="/daftar"
-          state={{ fromInternal: true }}
-          className="relative flex w-[86%] shrink-0 snap-start items-center justify-between gap-3 overflow-hidden rounded-3xl bg-gradient-to-r from-[#F97316] to-[#EA580C] p-4 text-left text-white shadow-[0_6px_18px_rgba(234,88,12,0.22)] transition-transform active:scale-[0.98]"
+          to="/masuk?tab=daftar&role=seller"
+          className="relative flex w-[84%] shrink-0 snap-start items-center justify-between gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-[#F97316] to-[#EA580C] p-3.5 text-left text-white shadow-[0_4px_14px_rgba(234,88,12,0.18)] transition-transform active:scale-[0.98]"
         >
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap text-white">
-              <span>Gratis · Tanpa Email</span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap text-white">
+              <span>Gratis · Mitra UMKM</span>
             </span>
-            <p className="text-base font-extrabold leading-tight tracking-tight">
+            <p className="text-sm font-extrabold leading-tight tracking-tight min-[375px]:text-[15px]">
               Punya Usaha di Meruya Utara?
             </p>
             <span className="inline-flex items-center gap-1 text-xs font-bold text-orange-100">
-              <span>Daftar 2 Menit</span>
+              <span>Buka Akun Penjual</span>
               <SolarIcon name="arrow-right-linear" size={14} />
             </span>
           </div>
-          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-white/95 p-1 shadow-sm">
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white/95 p-1 shadow-sm">
             <ServiceTileArtwork type="pickup" className="h-full w-full" />
           </div>
         </Link>

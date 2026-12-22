@@ -1,5 +1,19 @@
 export type BusinessStatus = 'pending' | 'approved' | 'rejected';
 export type BusinessType = 'product' | 'service';
+export type UserRole = 'buyer' | 'seller' | 'admin';
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  role: UserRole;
+  full_name: string;
+  phone: string | null;
+  rw: string | null;
+  rt: string | null;
+  address: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
 
 export interface Category {
   id: string;
@@ -30,6 +44,7 @@ export interface Business {
   created_at: string;
   updated_at: string;
   // Kolom Commerce UMKM (optional di type agar tetap aman bila SQL migrasi belum dijalankan)
+  owner_user_id?: string | null;
   business_type?: BusinessType;
   is_open?: boolean;
   qris_image_url?: string | null;
@@ -59,6 +74,7 @@ export interface NewBusinessPayload {
   image_path: string;
   status: 'pending';
   wa_clicks: 0;
+  owner_user_id?: string | null;
   business_type?: BusinessType;
   is_open?: boolean;
   qris_image_url?: string | null;
@@ -160,6 +176,7 @@ export interface OrderRecord {
   id: string;
   order_code: string;
   business_id: string;
+  buyer_user_id?: string | null;
   customer_name: string;
   customer_whatsapp: string;
   fulfillment_type: FulfillmentType;

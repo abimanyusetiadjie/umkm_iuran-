@@ -1,18 +1,26 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { MobileShell } from './components/layout/MobileShell';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { OfflineBanner } from './components/ui/OfflineBanner';
 import { Skeleton } from './components/ui/Skeleton';
-import { useAuth } from './hooks/useAuth';
+import { SolarIcon } from './components/ui/SolarIcon';
+import { AuthProvider } from './contexts/AuthContext';
+import { getHomePathForRole, useAuth, USER_ROLE_LABELS } from './hooks/useAuth';
 import { HomePage } from './pages/HomePage';
 
+const AuthPage = lazy(() =>
+  import('./pages/AuthPage').then((mod) => ({ default: mod.AuthPage }))
+);
 const BusinessDetailPage = lazy(() =>
   import('./pages/BusinessDetailPage').then((mod) => ({ default: mod.BusinessDetailPage }))
 );
 const OrderTrackingPage = lazy(() =>
   import('./pages/OrderTrackingPage').then((mod) => ({ default: mod.OrderTrackingPage }))
+);
+const BuyerFavoritesPage = lazy(() =>
+  import('./pages/BuyerFavoritesPage').then((mod) => ({ default: mod.BuyerFavoritesPage }))
 );
 const BuyerDashboardPage = lazy(() =>
   import('./pages/BuyerDashboardPage').then((mod) => ({ default: mod.BuyerDashboardPage }))
@@ -53,32 +61,78 @@ function RouteLoadingFallback({ maxWidth = 'md' }: { maxWidth?: 'md' | '3xl' }) 
   );
 }
 
-function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
+/**
+ * Guard RBAC ketat untuk rute `/admin`:
+ * - Belum login -> arahkan ke `/masuk`
+ * - Login sebagai `buyer` atau `seller` -> tolak akses dengan pesan sopan + tombol ke dashboard role-nya
+ * - Login sebagai `admin` -> izinkan masuk ke Community Dashboard Admin
+ */
+function AdminProtectedRoute({ children }: { children: ReactNode }) {
+  const { user, role, loading } = useAuth();
 
   if (loading) {
     return (
-      <MobileShell maxWidth="3xl">
-        <main
-          className="space-y-4 px-4 py-8"
+      <div className="min-h-dvh bg-canvas px-4 py-8">
+        <div
+          className="mx-auto max-w-6xl space-y-4"
           role="status"
           aria-live="polite"
-          aria-label="Memeriksa sesi login admin"
+          aria-label="Memeriksa hak akses Admin Pengelola"
         >
           <Skeleton className="h-14 w-full rounded-2xl" />
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Skeleton className="h-28 w-full rounded-2xl" />
             <Skeleton className="h-28 w-full rounded-2xl" />
             <Skeleton className="h-28 w-full rounded-2xl" />
             <Skeleton className="h-28 w-full rounded-2xl" />
           </div>
-          <Skeleton className="h-44 w-full rounded-2xl" />
-        </main>
-      </MobileShell>
+          <Skeleton className="h-56 w-full rounded-2xl" />
+        </div>
+      </div>
     );
   }
 
   if (!user) {
-    return <Navigate to="/admin/login" replace />;
+    return <Navigate to="/masuk" replace />;
+  }
+
+  if (role !== 'admin') {
+    const targetHome = getHomePathForRole(role);
+    return (
+      <MobileShell>
+        <main className="flex flex-1 flex-col justify-center px-4 py-10">
+          <section className="space-y-4 rounded-3xl border border-slate-200 bg-surface p-6 text-center shadow-xs">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+              <SolarIcon name="shield-check-bold-duotone" size={30} />
+            </div>
+            <div>
+              <h1 className="text-xl font-extrabold text-ink-primary">
+                Khusus Admin Pengelola
+              </h1>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                Anda saat ini masuk sebagai{' '}
+                <strong>{role ? USER_ROLE_LABELS[role] : 'Pengguna'}</strong>. Halaman Community
+                Dashboard &amp; Moderasi hanya dapat dibuka oleh akun Admin Pengelola Kelurahan.
+              </p>
+            </div>
+            <div className="space-y-2.5 pt-1">
+              <Link
+                to={targetHome}
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-brand-600 px-4 text-sm font-extrabold text-white hover:bg-brand-700"
+              >
+                Kembali ke Dashboard Anda →
+              </Link>
+              <Link
+                to="/"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-2xl border border-slate-300 bg-surface px-4 text-sm font-bold text-ink-primary hover:bg-slate-50"
+              >
+                Ke Katalog Publik
+              </Link>
+            </div>
+          </section>
+        </main>
+      </MobileShell>
+    );
   }
 
   return <>{children}</>;
@@ -87,97 +141,115 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 export function App() {
   return (
     <ErrorBoundary>
-      <BrowserRouter>
-        <OfflineBanner />
-        <Toaster position="top-center" richColors offset={14} />
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/umkm" element={<Navigate to="/" replace />} />
-          <Route path="/pasar" element={<Navigate to="/" replace />} />
-          <Route
-            path="/usaha/:slug"
-            element={
-              <Suspense fallback={<RouteLoadingFallback />}>
-                <BusinessDetailPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/pesanan"
-            element={
-              <Suspense fallback={<RouteLoadingFallback />}>
-                <OrderTrackingPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/pesanan/:code"
-            element={
-              <Suspense fallback={<RouteLoadingFallback />}>
-                <OrderTrackingPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/pembeli"
-            element={
-              <Suspense fallback={<RouteLoadingFallback />}>
-                <BuyerDashboardPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/mitra"
-            element={
-              <Suspense fallback={<RouteLoadingFallback />}>
-                <PartnerHubPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/daftar"
-            element={
-              <Suspense fallback={<RouteLoadingFallback />}>
-                <RegisterBusinessPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/toko"
-            element={
-              <Suspense fallback={<RouteLoadingFallback />}>
-                <MerchantDashboardPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/admin/login"
-            element={
-              <Suspense fallback={<RouteLoadingFallback />}>
-                <AdminLoginPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute>
-                <Suspense fallback={<RouteLoadingFallback maxWidth="3xl" />}>
-                  <AdminDashboardPage />
+      <AuthProvider>
+        <BrowserRouter>
+          <OfflineBanner />
+          <Toaster position="top-center" richColors offset={14} />
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/umkm" element={<Navigate to="/" replace />} />
+            <Route path="/pasar" element={<Navigate to="/" replace />} />
+            <Route
+              path="/masuk"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <AuthPage />
                 </Suspense>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="*"
-            element={
-              <Suspense fallback={<RouteLoadingFallback />}>
-                <NotFoundPage />
-              </Suspense>
-            }
-          />
-        </Routes>
-      </BrowserRouter>
+              }
+            />
+            <Route
+              path="/usaha/:slug"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <BusinessDetailPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/pesanan"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <OrderTrackingPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/pesanan/:code"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <OrderTrackingPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/favorit"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <BuyerFavoritesPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/pembeli"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <BuyerDashboardPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/mitra"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <PartnerHubPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/daftar"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <RegisterBusinessPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/toko"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <MerchantDashboardPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/admin/login"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <AdminLoginPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <AdminProtectedRoute>
+                  <Suspense fallback={<RouteLoadingFallback maxWidth="3xl" />}>
+                    <AdminDashboardPage />
+                  </Suspense>
+                </AdminProtectedRoute>
+              }
+            />
+            <Route
+              path="*"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <NotFoundPage />
+                </Suspense>
+              }
+            />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
     </ErrorBoundary>
   );
 }

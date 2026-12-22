@@ -17,8 +17,10 @@ import { ServiceTileArtwork } from '../ui/AppArtwork';
 import {
   calculateDeliveryTariff,
   formatRupiah,
+  inferBusinessType,
   saveOrderToHistory,
 } from '../../lib/commerce';
+import { useAuth } from '../../hooks/useAuth';
 import {
   compressBusinessImage,
   generateUploadImagePath,
@@ -75,8 +77,10 @@ export function OrderCheckoutSheet({
   onOrderSuccess,
 }: OrderCheckoutSheetProps) {
   const navigate = useNavigate();
+  const { profile } = useAuth();
   const savedRtRw = useMemo(() => getSavedRtRw(), []);
   const savedProfile = useMemo(() => getSavedBuyerProfile(), []);
+  const isServiceBusiness = inferBusinessType(business) === 'service';
 
   const supportsPickup = business.supports_pickup !== false;
   const supportsLocalDelivery = business.supports_local_delivery !== false;
@@ -90,12 +94,22 @@ export function OrderCheckoutSheet({
       : 'customer_courier';
 
   const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>(defaultFulfillment);
-  const [customerName, setCustomerName] = useState(savedProfile?.name ?? '');
-  const [customerWa, setCustomerWa] = useState(savedProfile?.whatsapp ?? '');
-  const [deliveryRw, setDeliveryRw] = useState(savedProfile?.rw || savedRtRw?.rw || business.rw);
-  const [deliveryRt, setDeliveryRt] = useState(savedProfile?.rt || savedRtRw?.rt || business.rt);
-  const [deliveryAddress, setDeliveryAddress] = useState(savedProfile?.address ?? '');
-  const [isProfileRemembered, setIsProfileRemembered] = useState(Boolean(savedProfile));
+  const [customerName, setCustomerName] = useState(
+    profile?.full_name || savedProfile?.name || ''
+  );
+  const [customerWa, setCustomerWa] = useState(profile?.phone || savedProfile?.whatsapp || '');
+  const [deliveryRw, setDeliveryRw] = useState(
+    profile?.rw || savedProfile?.rw || savedRtRw?.rw || business.rw
+  );
+  const [deliveryRt, setDeliveryRt] = useState(
+    profile?.rt || savedProfile?.rt || savedRtRw?.rt || business.rt
+  );
+  const [deliveryAddress, setDeliveryAddress] = useState(
+    profile?.address || savedProfile?.address || ''
+  );
+  const [isProfileRemembered, setIsProfileRemembered] = useState(
+    Boolean(profile?.full_name || savedProfile)
+  );
   const [courierNote, setCourierNote] = useState('');
   const [customerNote, setCustomerNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod>('cash');
@@ -286,7 +300,7 @@ export function OrderCheckoutSheet({
       <BottomSheet
         isOpen={isOpen}
         onClose={onClose}
-        title="Checkout Pesanan"
+        title={isServiceBusiness ? 'Checkout Pesanan Jasa' : 'Checkout Pesanan'}
         description={`${business.name} · RT ${business.rt} / RW ${business.rw}`}
         footer={
           <div className="space-y-2.5">
@@ -305,7 +319,11 @@ export function OrderCheckoutSheet({
               disabled={isSubmitting || isCompressingProof || cartEntries.length === 0}
               leftIcon={<ShoppingBag className="h-5 w-5" aria-hidden="true" />}
             >
-              {isSubmitting ? 'Memproses Pesanan...' : `Buat Pesanan · ${formatRupiah(totalAmount)}`}
+              {isSubmitting
+                ? 'Memproses Pesanan...'
+                : isServiceBusiness
+                  ? `Pesan Jasa · ${formatRupiah(totalAmount)}`
+                  : `Buat Pesanan · ${formatRupiah(totalAmount)}`}
             </Button>
           </div>
         }
@@ -328,7 +346,9 @@ export function OrderCheckoutSheet({
 
           {/* 1. Ringkasan Keranjang */}
           <section className="space-y-2">
-            <h3 className="text-sm font-extrabold text-ink-primary">1. Daftar Pesanan</h3>
+            <h3 className="text-sm font-extrabold text-ink-primary">
+              {isServiceBusiness ? '1. Layanan Dipilih' : '1. Daftar Pesanan'}
+            </h3>
             <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-canvas">
               {cartEntries.map(({ item, quantity }) => (
                 <div

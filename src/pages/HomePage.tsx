@@ -20,6 +20,7 @@ import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
 import { BusinessListSkeleton } from '../components/ui/Skeleton';
 import { SolarIcon } from '../components/ui/SolarIcon';
+import { getHomePathForRole, useAuth } from '../hooks/useAuth';
 import { useBusinesses } from '../hooks/useBusinesses';
 import { useCategories } from '../hooks/useCategories';
 import { useDebounce } from '../hooks/useDebounce';
@@ -60,6 +61,7 @@ function formatCompactWilayah(rw: string | null, rt: string | null): string | nu
 
 export function HomePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user, profile, role } = useAuth();
 
   const [searchInput, setSearchInput] = useState<string>(() => searchParams.get('q') ?? '');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(
@@ -82,9 +84,6 @@ export function HomePage() {
     return jenis === 'product' || jenis === 'service' ? jenis : 'all';
   });
   const [onlyQris, setOnlyQris] = useState<boolean>(() => searchParams.get('qris') === '1');
-  const [onlyFavorites, setOnlyFavorites] = useState<boolean>(
-    () => searchParams.get('fav') === '1'
-  );
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => getFavoriteBusinessIds());
   const [recentSearches, setRecentSearches] = useState<string[]>(() => getRecentSearches());
 
@@ -112,7 +111,6 @@ export function HomePage() {
     if (onlyOpen) nextParams.set('buka', '1');
     if (selectedBusinessType !== 'all') nextParams.set('jenis', selectedBusinessType);
     if (onlyQris) nextParams.set('qris', '1');
-    if (onlyFavorites) nextParams.set('fav', '1');
 
     if (nextParams.toString() !== searchParams.toString()) {
       setSearchParams(nextParams, { replace: true });
@@ -126,7 +124,6 @@ export function HomePage() {
     onlyOpen,
     selectedBusinessType,
     onlyQris,
-    onlyFavorites,
     searchParams,
     setSearchParams,
   ]);
@@ -194,11 +191,10 @@ export function HomePage() {
       selectedRt ||
       onlyOpen ||
       selectedBusinessType !== 'all' ||
-      onlyQris ||
-      onlyFavorites
+      onlyQris
   );
 
-  // Filter buka/jenis/QRIS/favorit & urutkan toko BUKA terlebih dahulu agar warga tidak kecewa
+  // Filter buka/jenis/QRIS & urutkan toko BUKA terlebih dahulu agar warga tidak kecewa
   const displayedBusinesses = useMemo(() => {
     const filtered = businesses.filter((item) => {
       if (onlyOpen && item.is_open === false) return false;
@@ -206,7 +202,6 @@ export function HomePage() {
         return false;
       }
       if (onlyQris && !item.qris_image_url) return false;
-      if (onlyFavorites && !favoriteIds.includes(item.id)) return false;
       return true;
     });
 
@@ -217,7 +212,7 @@ export function HomePage() {
       if (sortMode === 'popular') return b.wa_clicks - a.wa_clicks;
       return 0;
     });
-  }, [businesses, sortMode, onlyOpen, selectedBusinessType, onlyQris, onlyFavorites, favoriteIds]);
+  }, [businesses, sortMode, onlyOpen, selectedBusinessType, onlyQris]);
 
   const openStoreCount = useMemo(
     () => businesses.filter((b) => b.is_open !== false).length,
@@ -251,18 +246,41 @@ export function HomePage() {
     setOnlyOpen(false);
     setSelectedBusinessType('all');
     setOnlyQris(false);
-    setOnlyFavorites(false);
   }, []);
 
-  const handleToggleFavorite = useCallback((business: Business) => {
-    const { isFavorite, ids } = toggleFavoriteBusinessId(business.id);
-    setFavoriteIds(ids);
-    toast.success(
-      isFavorite
-        ? `${business.name} disimpan ke Favorit!`
-        : `${business.name} dihapus dari Favorit.`
-    );
-  }, []);
+  const handleToggleFavorite = useCallback(
+    (business: Business) => {
+      const { isFavorite, ids } = toggleFavoriteBusinessId(business.id);
+      setFavoriteIds(ids);
+      if (user) {
+        if (isFavorite) {
+          void supabase
+            .from('buyer_favorites')
+            .upsert({ user_id: user.id, business_id: business.id })
+            .then(
+              () => undefined,
+              () => undefined
+            );
+        } else {
+          void supabase
+            .from('buyer_favorites')
+            .delete()
+            .eq('user_id', user.id)
+            .eq('business_id', business.id)
+            .then(
+              () => undefined,
+              () => undefined
+            );
+        }
+      }
+      toast.success(
+        isFavorite
+          ? `${business.name} disimpan ke Favorit!`
+          : `${business.name} dihapus dari Favorit.`
+      );
+    },
+    [user]
+  );
 
   const handleRetry = useCallback(() => {
     if (categoriesError) {
@@ -324,23 +342,38 @@ export function HomePage() {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setOnlyOpen((prev) => !prev)}
-              aria-pressed={onlyOpen}
-              className={[
-                'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold transition-transform active:scale-95 cursor-pointer',
-                onlyOpen
-                  ? 'bg-amber-300 text-slate-900 shadow-xs'
-                  : 'bg-white/20 text-white hover:bg-white/30',
-              ].join(' ')}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${onlyOpen ? 'bg-brand-700' : 'bg-lime-300'}`}
-                aria-hidden="true"
-              />
-              <span>{openStoreCount} Buka</span>
-            </button>
+            {user && role ? (
+              <Link
+                to={getHomePathForRole(role)}
+                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-brand-700 shadow-xs transition-transform active:scale-95"
+              >
+                <SolarIcon
+                  name={
+                    role === 'admin'
+                      ? 'shield-check-bold-duotone'
+                      : role === 'seller'
+                        ? 'shop-2-bold-duotone'
+                        : 'user-rounded-bold-duotone'
+                  }
+                  size={15}
+                />
+                <span className="max-w-[92px] truncate">
+                  {role === 'admin'
+                    ? 'Admin'
+                    : role === 'seller'
+                      ? 'Toko Saya'
+                      : profile?.full_name.split(' ')[0] || 'Akun'}
+                </span>
+              </Link>
+            ) : (
+              <Link
+                to="/masuk"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-xs font-extrabold text-brand-700 shadow-xs transition-transform active:scale-95"
+              >
+                <SolarIcon name="login-2-bold-duotone" size={15} />
+                <span>Masuk</span>
+              </Link>
+            )}
           </div>
         </header>
 
@@ -496,27 +529,6 @@ export function HomePage() {
             >
               <SolarIcon name="qr-code-bold-duotone" size={16} />
               <span>QRIS</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setOnlyFavorites((prev) => !prev)}
-              aria-pressed={onlyFavorites}
-              className={[
-                'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
-                onlyFavorites
-                  ? 'bg-rose-500 text-white'
-                  : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
-              ].join(' ')}
-            >
-              <SolarIcon
-                name={onlyFavorites || favoriteIds.length > 0 ? 'heart-bold-duotone' : 'heart-linear'}
-                size={16}
-                className={onlyFavorites ? 'text-white' : favoriteIds.length > 0 ? 'text-rose-500' : ''}
-              />
-              <span>
-                Favorit{favoriteIds.length > 0 ? ` (${favoriteIds.length})` : ''}
-              </span>
             </button>
 
             <button
@@ -744,8 +756,9 @@ export function HomePage() {
           {/* Footer 1 Baris Super Bersih */}
           <footer className="mt-4 border-t border-slate-100 px-4 py-4 text-center text-xs text-slate-500">
             <span className="font-semibold text-ink-primary">{KELURAHAN_PROFILE.name}</span> ·{' '}
-            <Link to="/mitra" className="font-bold text-brand-700 hover:underline">
-              Mitra &amp; RT/RW →
+            <span>{openStoreCount} toko buka</span> ·{' '}
+            <Link to={user && role ? getHomePathForRole(role) : '/masuk'} className="font-bold text-brand-700 hover:underline">
+              {user && role ? 'Dashboard Akun →' : 'Masuk / Daftar 3 Role →'}
             </Link>
           </footer>
         </main>

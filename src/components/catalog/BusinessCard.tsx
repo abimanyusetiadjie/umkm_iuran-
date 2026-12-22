@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { inferBusinessType } from '../../lib/commerce';
 import type { Business } from '../../types/database';
 import { SolarIcon } from '../ui/SolarIcon';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
@@ -13,9 +14,9 @@ export interface BusinessCardProps {
 }
 
 /**
- * Pure GrabFood Clean List Row dengan Solar Bold-Duotone Icons:
- * - Foto rounded-2xl di kiri dengan badge BUKA/TUTUP, QRIS & RW.
- * - Kanan: 3 baris lega, rating bintang, tombol Favorit, WA, dan Pesan.
+ * Pure GrabFood Clean List Row:
+ * - Foto 100% BERSIH tanpa tumpukan badge saat buka (hanya label halus 'TUTUP' bila tutup).
+ * - Seluruh info penting (Rating, RW, Estimasi, QRIS, Harga) tersusun rapi di area teks kanan.
  */
 export function BusinessCard({
   business,
@@ -28,6 +29,7 @@ export function BusinessCard({
 
   const categoryTheme = getCategoryTheme(business.categories?.icon);
   const shortCategory = categoryTheme.shortLabel ?? business.categories?.name ?? 'UMKM';
+  const businessType = inferBusinessType(business);
   const detailPath = `/usaha/${business.slug}`;
   const detailState = { fromCatalog: true };
   const hasClicks = business.wa_clicks > 0;
@@ -40,15 +42,16 @@ export function BusinessCard({
   return (
     <article
       className={[
-        'flex gap-3.5 bg-surface py-4 transition-colors',
+        'flex gap-3.5 bg-surface py-3.5 transition-colors',
         !isOpen ? 'opacity-75' : '',
       ].join(' ')}
     >
+      {/* Foto 100% Bersih Tanpa Badge Menumpuk */}
       <Link
         to={detailPath}
         state={detailState}
-        aria-label={`Lihat menu ${business.name}`}
-        className="relative h-[98px] w-[98px] shrink-0 overflow-hidden rounded-2xl bg-slate-100 min-[375px]:h-[108px] min-[375px]:w-[108px]"
+        aria-label={`Lihat detail ${business.name}`}
+        className="relative h-[100px] w-[100px] shrink-0 overflow-hidden rounded-2xl bg-slate-100 min-[375px]:h-[108px] min-[375px]:w-[108px]"
       >
         {!imageError && business.image_url ? (
           <img
@@ -65,7 +68,7 @@ export function BusinessCard({
             className={[
               'h-full w-full object-cover transition-opacity duration-200',
               imageLoaded ? 'opacity-100' : 'opacity-0',
-              !isOpen ? 'grayscale-[70%]' : '',
+              !isOpen ? 'grayscale-[80%] brightness-90' : '',
             ].join(' ')}
           />
         ) : (
@@ -74,145 +77,133 @@ export function BusinessCard({
           </div>
         )}
 
-        <span
-          className={[
-            'pointer-events-none absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs leading-none font-extrabold text-white shadow-xs',
-            isOpen ? 'bg-brand-600' : 'bg-slate-800',
-          ].join(' ')}
-        >
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${isOpen ? 'bg-lime-200' : 'bg-rose-400'}`}
-            aria-hidden="true"
-          />
-          <span>{isOpen ? 'BUKA' : 'TUTUP'}</span>
-        </span>
-
-        {hasQris && (
-          <span
-            title="Terima QRIS"
-            className="pointer-events-none absolute top-1.5 right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-md bg-blue-600 text-white shadow-xs"
-          >
-            <SolarIcon name="qr-code-bold-duotone" size={14} />
+        {!isOpen && (
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-900/45">
+            <span className="rounded-full bg-slate-900/90 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-white uppercase">
+              Tutup
+            </span>
           </span>
         )}
-
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/80 px-1.5 py-0.5 text-xs leading-none font-bold text-white">
-          RW {business.rw}
-        </span>
       </Link>
 
+      {/* Kolom Informasi Rapi di Kanan */}
       <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
-        <Link to={detailPath} state={detailState} className="block">
-          <h3 className="line-clamp-1 break-words text-[15px] font-extrabold leading-snug tracking-tight text-ink-primary hover:text-brand-700 min-[375px]:text-base">
-            {business.name}
-          </h3>
+        <div>
+          {/* Baris 1: Nama Toko + Ikon Favorit Ringkas */}
+          <div className="flex items-start justify-between gap-2">
+            <Link to={detailPath} state={detailState} className="min-w-0 flex-1">
+              <h3 className="line-clamp-1 break-words text-[15px] font-extrabold leading-snug tracking-tight text-ink-primary hover:text-brand-700 min-[375px]:text-base">
+                {business.name}
+              </h3>
+            </Link>
 
-          <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-            <span className="shrink-0">{shortCategory}</span>
-            {supportsDelivery && (
-              <>
-                <span className="text-slate-300" aria-hidden="true">
-                  ·
-                </span>
-                <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-brand-700">
-                  <SolarIcon name="scooter-bold-duotone" size={15} />
-                  <span>{prepMinutes}m</span>
-                </span>
-              </>
-            )}
-            <span className="text-slate-300" aria-hidden="true">
-              ·
-            </span>
-            <span className="min-w-0 truncate">{business.address_landmark}</span>
-          </div>
-
-          <div className="mt-1.5 flex items-center gap-2 text-xs">
-            {business.price_range && (
-              <span className="truncate font-extrabold text-ink-primary">
-                {business.price_range}
-              </span>
-            )}
-            {hasRating ? (
-              <span className="inline-flex shrink-0 items-center gap-0.5 font-extrabold text-amber-600">
-                <SolarIcon name="star-bold-duotone" size={15} className="text-amber-500" />
-                <span>{Number(business.rating_avg).toFixed(1)}</span>
-                <span className="font-semibold text-slate-500">({business.rating_count})</span>
-              </span>
-            ) : (
-              <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-slate-500">
-                {hasClicks ? (
-                  <SolarIcon name="fire-bold-duotone" size={15} className="text-amber-500" />
-                ) : (
-                  <SolarIcon
-                    name="stars-minimalistic-bold-duotone"
-                    size={15}
-                    className="text-brand-600"
-                  />
-                )}
-                <span>{hasClicks ? business.wa_clicks : 'Baru'}</span>
-              </span>
+            {onToggleFavorite && (
+              <button
+                type="button"
+                onClick={() => onToggleFavorite(business)}
+                aria-label={
+                  isFavorite
+                    ? `Hapus ${business.name} dari favorit`
+                    : `Simpan ${business.name} ke favorit`
+                }
+                aria-pressed={isFavorite}
+                className={[
+                  '-mt-1 -mr-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90 cursor-pointer',
+                  isFavorite
+                    ? 'text-rose-500'
+                    : 'text-slate-300 hover:bg-slate-100 hover:text-rose-400',
+                ].join(' ')}
+              >
+                <SolarIcon
+                  name={isFavorite ? 'heart-bold-duotone' : 'heart-linear'}
+                  size={20}
+                />
+              </button>
             )}
           </div>
-        </Link>
 
-        <div className="mt-2 flex items-center justify-end gap-1.5">
-          {onToggleFavorite && (
+          {/* Baris 2: Rating / Popularitas · RW · Kategori · QRIS (rapi dalam teks) */}
+          <Link to={detailPath} state={detailState} className="mt-0.5 block">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-semibold text-slate-600">
+              {hasRating ? (
+                <span className="inline-flex shrink-0 items-center gap-0.5 font-extrabold text-amber-600">
+                  <SolarIcon name="star-bold-duotone" size={14} className="text-amber-500" />
+                  <span>{Number(business.rating_avg).toFixed(1)}</span>
+                  <span className="font-semibold text-slate-400">({business.rating_count})</span>
+                </span>
+              ) : hasClicks ? (
+                <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-slate-600">
+                  <SolarIcon name="fire-bold-duotone" size={14} className="text-amber-500" />
+                  <span>{business.wa_clicks}</span>
+                </span>
+              ) : (
+                <span className="font-extrabold text-brand-700">Baru</span>
+              )}
+
+              <span className="text-slate-300" aria-hidden="true">
+                ·
+              </span>
+              <span className="shrink-0 font-bold text-ink-primary">RW {business.rw}</span>
+
+              <span className="text-slate-300" aria-hidden="true">
+                ·
+              </span>
+              <span className="shrink-0">{shortCategory}</span>
+
+              {supportsDelivery && businessType === 'product' && (
+                <>
+                  <span className="text-slate-300" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="shrink-0 font-semibold text-slate-500">{prepMinutes}m</span>
+                </>
+              )}
+
+              {hasQris && (
+                <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] leading-none font-extrabold text-blue-700">
+                  QRIS
+                </span>
+              )}
+            </div>
+
+            <p className="mt-1 truncate text-xs text-slate-500">{business.address_landmark}</p>
+          </Link>
+        </div>
+
+        {/* Baris 3: Kisaran Harga di Kiri + Aksi WA & Pesan/Booking di Kanan */}
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate text-xs font-extrabold text-ink-primary">
+            {business.price_range ?? (businessType === 'service' ? 'Jasa Warga' : 'Lihat Menu')}
+          </span>
+
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => onToggleFavorite(business)}
-              aria-label={
-                isFavorite
-                  ? `Hapus ${business.name} dari favorit`
-                  : `Simpan ${business.name} ke favorit`
-              }
-              aria-pressed={isFavorite}
-              title={isFavorite ? 'Tersimpan di Favorit' : 'Simpan Favorit'}
+              onClick={() => onWhatsAppClick(business)}
+              aria-label={`Chat WhatsApp ${business.name}`}
+              title="Chat WA"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-wa-600 transition-transform hover:bg-brand-100 active:scale-95 cursor-pointer"
+            >
+              <WhatsAppIcon className="h-4 w-4" />
+            </button>
+
+            <Link
+              to={detailPath}
+              state={detailState}
               className={[
-                'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90 cursor-pointer',
-                isFavorite
-                  ? 'bg-rose-50 text-rose-500 hover:bg-rose-100'
-                  : 'bg-slate-100 text-slate-400 hover:bg-slate-200/70 hover:text-rose-500',
+                'inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3.5 text-xs font-extrabold transition-transform active:scale-95',
+                isOpen
+                  ? businessType === 'service'
+                    ? 'bg-indigo-600 text-white hover:bg-indigo-700'
+                    : 'bg-brand-600 text-white hover:bg-brand-700'
+                  : 'bg-slate-100 text-slate-600',
               ].join(' ')}
             >
-              <SolarIcon
-                name={isFavorite ? 'heart-bold-duotone' : 'heart-linear'}
-                size={19}
-              />
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => onWhatsAppClick(business)}
-            aria-label={`Chat WhatsApp ${business.name}`}
-            title="Chat WA"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-wa-600 transition-transform hover:bg-brand-100 active:scale-95 cursor-pointer"
-          >
-            <WhatsAppIcon className="h-5 w-5" />
-          </button>
-
-          <Link
-            to={detailPath}
-            state={detailState}
-            className={[
-              'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition-transform active:scale-95',
-              isOpen
-                ? 'bg-brand-600 text-white hover:bg-brand-700'
-                : 'bg-slate-100 text-slate-600',
-            ].join(' ')}
-          >
-            {isOpen ? (
-              <>
-                <SolarIcon name="bag-4-bold-duotone" size={16} />
-                <span>Pesan</span>
-              </>
-            ) : (
-              <>
-                <SolarIcon name="clock-circle-bold-duotone" size={16} />
-                <span>Menu</span>
-              </>
-            )}
-          </Link>
+              <span>
+                {!isOpen ? 'Lihat' : businessType === 'service' ? 'Pesan Jasa' : 'Pesan'}
+              </span>
+            </Link>
+          </div>
         </div>
       </div>
     </article>
@@ -220,7 +211,7 @@ export function BusinessCard({
 }
 
 /**
- * Kartu Horizontal Carousel Clean ("Populer & Buka") bergaya GrabFood + Solar Bold-Duotone.
+ * Kartu Horizontal Carousel Clean ("Populer & Buka") — foto 100% bersih tanpa badge menumpuk.
  */
 export function BusinessCarouselCard({
   business,
@@ -240,10 +231,11 @@ export function BusinessCarouselCard({
   return (
     <article
       className={[
-        'flex w-[156px] shrink-0 snap-start flex-col bg-surface min-[375px]:w-[168px]',
+        'flex w-[156px] shrink-0 snap-start flex-col bg-surface min-[375px]:w-[164px]',
         !isOpen ? 'opacity-75' : '',
       ].join(' ')}
     >
+      {/* Foto 100% bersih tanpa overlay badge */}
       <Link
         to={detailPath}
         state={detailState}
@@ -264,7 +256,7 @@ export function BusinessCarouselCard({
             className={[
               'h-full w-full object-cover transition-opacity duration-200',
               imageLoaded ? 'opacity-100' : 'opacity-0',
-              !isOpen ? 'grayscale-[70%]' : '',
+              !isOpen ? 'grayscale-[80%] brightness-90' : '',
             ].join(' ')}
           />
         ) : (
@@ -273,24 +265,13 @@ export function BusinessCarouselCard({
           </div>
         )}
 
-        <span
-          className={[
-            'pointer-events-none absolute top-2 left-2 rounded-md px-1.5 py-0.5 text-xs leading-none font-extrabold text-white',
-            isOpen ? 'bg-brand-600' : 'bg-slate-800',
-          ].join(' ')}
-        >
-          {isOpen ? 'BUKA' : 'TUTUP'}
-        </span>
-
-        {hasQris && (
-          <span className="pointer-events-none absolute top-2 right-2 inline-flex h-5 w-5 items-center justify-center rounded-md bg-blue-600 text-white">
-            <SolarIcon name="qr-code-bold-duotone" size={14} />
+        {!isOpen && (
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-900/45">
+            <span className="rounded-full bg-slate-900/90 px-2.5 py-1 text-[11px] font-extrabold text-white uppercase">
+              Tutup
+            </span>
           </span>
         )}
-
-        <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-slate-900/80 px-1.5 py-0.5 text-xs leading-none font-bold text-white">
-          RW {business.rw}
-        </span>
       </Link>
 
       <div className="flex flex-1 flex-col justify-between pt-2">
@@ -298,51 +279,53 @@ export function BusinessCarouselCard({
           <h3 className="line-clamp-1 text-sm font-extrabold text-ink-primary hover:text-brand-700">
             {business.name}
           </h3>
-          <p className="mt-0.5 line-clamp-1 text-xs font-bold text-brand-700">
-            {business.price_range || business.categories?.name || 'UMKM'}
-          </p>
+          <div className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-slate-500">
+            <span className="font-bold text-ink-primary">RW {business.rw}</span>
+            <span className="text-slate-300">·</span>
+            <span className="truncate font-bold text-brand-700">
+              {business.price_range || business.categories?.name || 'UMKM'}
+            </span>
+          </div>
         </Link>
 
-        <div className="mt-2 flex items-center justify-between gap-1.5">
-          <span className="inline-flex min-w-0 items-center gap-0.5 text-xs font-bold text-slate-500">
+        <div className="mt-1.5 flex items-center justify-between gap-1.5">
+          <div className="flex min-w-0 items-center gap-1 text-xs font-bold text-slate-500">
             {hasRating ? (
-              <>
-                <SolarIcon name="star-bold-duotone" size={15} className="text-amber-500" />
-                <span className="font-extrabold text-amber-600">
-                  {Number(business.rating_avg).toFixed(1)}
-                </span>
-              </>
+              <span className="inline-flex items-center gap-0.5 text-amber-600">
+                <SolarIcon name="star-bold-duotone" size={14} className="text-amber-500" />
+                <span className="font-extrabold">{Number(business.rating_avg).toFixed(1)}</span>
+              </span>
             ) : hasClicks ? (
-              <>
-                <SolarIcon name="fire-bold-duotone" size={15} className="text-amber-500" />
+              <span className="inline-flex items-center gap-0.5">
+                <SolarIcon name="fire-bold-duotone" size={14} className="text-amber-500" />
                 <span>{business.wa_clicks}</span>
-              </>
+              </span>
             ) : (
-              <>
-                <SolarIcon
-                  name="stars-minimalistic-bold-duotone"
-                  size={15}
-                  className="text-brand-600"
-                />
-                <span>Baru</span>
-              </>
+              <span className="text-brand-700">Baru</span>
             )}
-          </span>
+            {hasQris && (
+              <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] leading-none font-extrabold text-blue-700">
+                QRIS
+              </span>
+            )}
+          </div>
 
           <div className="flex shrink-0 items-center gap-1">
             {onToggleFavorite && (
               <button
                 type="button"
                 onClick={() => onToggleFavorite(business)}
-                aria-label={isFavorite ? `Hapus favorit ${business.name}` : `Favoritkan ${business.name}`}
+                aria-label={
+                  isFavorite ? `Hapus favorit ${business.name}` : `Favoritkan ${business.name}`
+                }
                 className={[
-                  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90 cursor-pointer',
+                  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90 cursor-pointer',
                   isFavorite ? 'bg-rose-50 text-rose-500' : 'bg-slate-100 text-slate-400',
                 ].join(' ')}
               >
                 <SolarIcon
                   name={isFavorite ? 'heart-bold-duotone' : 'heart-linear'}
-                  size={17}
+                  size={16}
                 />
               </button>
             )}
@@ -350,9 +333,9 @@ export function BusinessCarouselCard({
               type="button"
               onClick={() => onWhatsAppClick(business)}
               aria-label={`Chat WhatsApp ${business.name}`}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-wa-500 text-white shadow-xs transition-transform hover:bg-wa-600 active:scale-95 cursor-pointer"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-wa-500 text-white shadow-xs transition-transform hover:bg-wa-600 active:scale-95 cursor-pointer"
             >
-              <WhatsAppIcon className="h-4 w-4" />
+              <WhatsAppIcon className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>

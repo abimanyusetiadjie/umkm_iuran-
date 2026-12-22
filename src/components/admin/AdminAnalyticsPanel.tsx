@@ -437,30 +437,80 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
           </span>
         </div>
 
-        {/* Visual Split Bar Produk vs Jasa */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-extrabold">
-            <span className="text-brand-700">
-              Produk {productVsService.product.percent}% ({productVsService.product.total})
-            </span>
-            <span className="text-indigo-700">
-              Jasa {productVsService.service.percent}% ({productVsService.service.total})
-            </span>
-          </div>
-          <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full bg-brand-600 transition-all"
-              style={{ width: `${productVsService.product.percent}%` }}
-            />
-            <div
-              className="h-full bg-indigo-600 transition-all"
-              style={{ width: `${productVsService.service.percent}%` }}
-            />
-          </div>
-        </div>
+        {/* Visual Donut SVG + 2 Kartu Rincian Terpisah: Kategori Produk & Kategori Jasa */}
+        <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[170px_1fr]">
+          {/* Donut Chart SVG Tajam untuk Layar Proyektor & Mobile */}
+          {(() => {
+            const radius = 56;
+            const circumference = 2 * Math.PI * radius;
+            const prodLength = (productVsService.product.percent / 100) * circumference;
+            const servLength = circumference - prodLength;
+            const totalAll = productVsService.product.total + productVsService.service.total;
 
-        {/* 2 Kartu Rincian Terpisah: Kategori Produk & Kategori Jasa */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            return (
+              <div className="mx-auto flex flex-col items-center">
+                <div className="relative h-36 w-36">
+                  <svg
+                    viewBox="0 0 144 144"
+                    className="h-full w-full -rotate-90"
+                    role="img"
+                    aria-label={`Proporsi UMKM: ${productVsService.product.percent}% Produk, ${productVsService.service.percent}% Jasa`}
+                  >
+                    <circle
+                      cx="72"
+                      cy="72"
+                      r={radius}
+                      fill="none"
+                      stroke="#E2E8F0"
+                      strokeWidth="18"
+                    />
+                    {totalAll > 0 && (
+                      <>
+                        <circle
+                          cx="72"
+                          cy="72"
+                          r={radius}
+                          fill="none"
+                          stroke="#00B14F"
+                          strokeWidth="18"
+                          strokeDasharray={`${prodLength} ${circumference}`}
+                          strokeDashoffset={0}
+                        />
+                        <circle
+                          cx="72"
+                          cy="72"
+                          r={radius}
+                          fill="none"
+                          stroke="#4F46E5"
+                          strokeWidth="18"
+                          strokeDasharray={`${servLength} ${circumference}`}
+                          strokeDashoffset={-prodLength}
+                        />
+                      </>
+                    )}
+                  </svg>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-2xl font-extrabold text-ink-primary tabular-nums">
+                      {totalAll}
+                    </span>
+                    <span className="text-[11px] font-bold text-slate-500">Pelaku UMKM</span>
+                  </div>
+                </div>
+                <div className="mt-2 flex items-center gap-3 text-xs font-extrabold">
+                  <span className="inline-flex items-center gap-1 text-brand-700">
+                    <span className="h-2.5 w-2.5 rounded-full bg-brand-600" />
+                    Produk {productVsService.product.percent}%
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-indigo-700">
+                    <span className="h-2.5 w-2.5 rounded-full bg-indigo-600" />
+                    Jasa {productVsService.service.percent}%
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-2.5 rounded-2xl border border-emerald-200 bg-brand-50/40 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-emerald-950">
@@ -529,6 +579,7 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
             </div>
           </div>
         </div>
+        </div>
 
         {/* Rincian Sub-Kategori */}
         {productVsService.byCategory.length > 0 && (
@@ -555,7 +606,8 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
         )}
       </section>
 
-      {/* 3. WAJIB #2: LAPORAN TRANSAKSI DENGAN NOMINAL TERBESAR */}
+      {/* 3 & 4. Grid 2 Kolom di Layar Lebar: Transaksi Nominal Terbesar & Item Best Seller */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <section
         aria-labelledby="top-transactions-heading"
         className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 shadow-xs"
@@ -811,6 +863,7 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
           </div>
         )}
       </section>
+      </div>
 
       {/* 5. Moderasi Rating & Ulasan Terbaru Warga */}
       {(storeReviews.length > 0 || itemReviews.length > 0) && (

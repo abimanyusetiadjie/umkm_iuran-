@@ -16,6 +16,7 @@ import { ImageLightbox } from '../components/ui/ImageLightbox';
 import { Skeleton } from '../components/ui/Skeleton';
 import { SolarIcon } from '../components/ui/SolarIcon';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
+import { useAuth } from '../hooks/useAuth';
 import { useBusinessItems } from '../hooks/useBusinessItems';
 import { useDeliveryTariffs } from '../hooks/useDeliveryTariffs';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -86,6 +87,7 @@ export function BusinessDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
 
   const [business, setBusiness] = useState<Business | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -250,10 +252,31 @@ export function BusinessDetailPage() {
     if (!business) return;
     const { isFavorite: nextFav } = toggleFavoriteBusinessId(business.id);
     setIsFavorite(nextFav);
+    if (user) {
+      if (nextFav) {
+        void supabase
+          .from('buyer_favorites')
+          .upsert({ user_id: user.id, business_id: business.id })
+          .then(
+            () => undefined,
+            () => undefined
+          );
+      } else {
+        void supabase
+          .from('buyer_favorites')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('business_id', business.id)
+          .then(
+            () => undefined,
+            () => undefined
+          );
+      }
+    }
     toast.success(
       nextFav ? `${business.name} disimpan ke Favorit!` : `${business.name} dihapus dari Favorit.`
     );
-  }, [business]);
+  }, [business, user]);
 
   const cartEntries = useMemo<CartEntry[]>(() => {
     const list: CartEntry[] = [];
@@ -632,7 +655,7 @@ export function BusinessDetailPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <h2 id="katalog-menu-heading" className="text-base font-extrabold text-ink-primary">
-                    Menu &amp; Jasa
+                    {businessType === 'service' ? 'Layanan & Paket Jasa' : 'Menu & Produk'}
                   </h2>
                   {menuItems.length > 0 && (
                     <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-extrabold text-brand-700">
@@ -934,7 +957,7 @@ export function BusinessDetailPage() {
                   </span>
                   <span className="text-left">
                     <span className="block text-xs font-semibold text-emerald-100">
-                      Keranjang Pesanan
+                      {businessType === 'service' ? 'Pesanan Jasa' : 'Keranjang Pesanan'}
                     </span>
                     <span className="block text-sm font-extrabold tabular-nums">
                       {formatRupiah(cartSubtotal)}
@@ -943,7 +966,7 @@ export function BusinessDetailPage() {
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-sm font-extrabold">
                   <SolarIcon name="bag-4-bold-duotone" size={19} />
-                  <span>Lanjut Pesan →</span>
+                  <span>{businessType === 'service' ? 'Pesan Jasa →' : 'Lanjut Pesan →'}</span>
                 </span>
               </button>
             </div>

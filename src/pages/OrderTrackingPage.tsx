@@ -10,6 +10,7 @@ import { ImageLightbox } from '../components/ui/ImageLightbox';
 import { Skeleton } from '../components/ui/Skeleton';
 import { SolarIcon, type SolarIconName } from '../components/ui/SolarIcon';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
+import { useAuth } from '../hooks/useAuth';
 import { usePageTitle } from '../hooks/usePageTitle';
 import {
   formatDateTimeShort,
@@ -41,13 +42,16 @@ const TIMELINE_STEPS: Array<{ label: string; icon: SolarIconName }> = [
 export function OrderTrackingPage() {
   const { code } = useParams<{ code?: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [searchCode, setSearchCode] = useState(code ?? '');
   const [history, setHistory] = useState<SavedOrderSummary[]>(() => getSavedOrderHistory());
+  const [accountOrders, setAccountOrders] = useState<Record<string, OrderRecord>>({});
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(Boolean(code));
   const [error, setError] = useState<string | null>(null);
   const [isUploadingProof, setIsUploadingProof] = useState<boolean>(false);
+  const [isCancellingOrder, setIsCancellingOrder] = useState<boolean>(false);
   const [zoomImage, setZoomImage] = useState<{ url: string; alt: string } | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [historyLiveStatuses, setHistoryLiveStatuses] = useState<Record<string, OrderStatus>>({});
@@ -173,37 +177,75 @@ export function OrderTrackingPage() {
       const saved = getSavedOrderHistory();
       setHistory(saved);
 
-      // Muat status live untuk maks 8 riwayat pesanan terakhir secara paralel
-      if (saved.length > 0) {
-        let cancelled = false;
-        void Promise.all(
-          saved.slice(0, 8).map(async (item) => {
-            try {
-              const { data } = await supabase.rpc('get_order_by_code', {
-                p_order_code: item.order_code,
-              });
-              if (data && typeof data === 'object' && 'status' in data) {
-                return [item.order_code, (data as { status: OrderStatus }).status] as const;
+      let cancelled = false;
+      void (async () => {
+        const remoteMap: Record<string, OrderRecord> = {};
+        const mergedList: SavedOrderSummary[] = [...saved];
+        const seenCodes = new Set(saved.map((s) => s.order_code));
+
+        // 1. Jika pembeli login, muat seluruh pesanan akun dari database (sinkron lintas HP)
+        if (user) {
+          try {
+            const { data, error: acctErr } = await supabase.rpc('get_my_buyer_orders');
+            if (!acctErr && Array.isArray(data)) {
+              for (const row of data as OrderRecord[]) {
+                remoteMap[row.order_code] = row;
+                if (!seenCodes.has(row.order_code)) {
+                  seenCodes.add(row.order_code);
+                  mergedList.push({
+                    order_code: row.order_code,
+                    business_name: row.business?.name ?? 'UMKM Warga',
+                    total_amount: row.total_amount,
+                    fulfillment_type: row.fulfillment_type,
+                    created_at: row.created_at,
+                  });
+                }
               }
-            } catch {
-              // Abaikan error per item
             }
-            return null;
-          })
-        ).then((entries) => {
-          if (cancelled) return;
-          const nextMap: Record<string, OrderStatus> = {};
-          for (const entry of entries) {
-            if (entry) nextMap[entry[0]] = entry[1];
+          } catch {
+            // Abaikan bila SQL v2.0 belum dimigrasi
           }
-          setHistoryLiveStatuses(nextMap);
-        });
-        return () => {
-          cancelled = true;
-        };
-      }
+        }
+
+        // 2. Muat status live untuk riwayat lokal yang belum tercakup oleh akun
+        const missingLocal = saved.slice(0, 8).filter((item) => !remoteMap[item.order_code]);
+        if (missingLocal.length > 0) {
+          const entries = await Promise.all(
+            missingLocal.map(async (item) => {
+              try {
+                const { data } = await supabase.rpc('get_order_by_code', {
+                  p_order_code: item.order_code,
+                });
+                if (data && typeof data === 'object' && 'order_code' in data) {
+                  return data as OrderRecord;
+                }
+              } catch {
+                // Abaikan error per item
+              }
+              return null;
+            })
+          );
+          for (const rec of entries) {
+            if (rec) remoteMap[rec.order_code] = rec;
+          }
+        }
+
+        if (cancelled) return;
+        mergedList.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+        const nextStatuses: Record<string, OrderStatus> = {};
+        for (const [k, v] of Object.entries(remoteMap)) {
+          nextStatuses[k] = v.status;
+        }
+        setHistory(mergedList);
+        setAccountOrders(remoteMap);
+        setHistoryLiveStatuses(nextStatuses);
+      })();
+
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [code, fetchOrder]);
+  }, [code, fetchOrder, user]);
 
   // Live Auto-Sync setiap 6 detik & saat kembali ke tab selama pesanan masih aktif
   const isOrderActive = Boolean(
@@ -292,6 +334,42 @@ export function OrderTrackingPage() {
       toast.error(err instanceof Error ? err.message : 'Gagal mengirim bukti pembayaran.');
     } finally {
       setIsUploadingProof(false);
+    }
+  };
+
+  const handleCancelOrderByCustomer = async () => {
+    if (!order || order.status !== 'pending' || isCancellingOrder) return;
+    if (
+      !window.confirm(
+        `Batalkan pesanan ${order.order_code}? Pesanan hanya dapat dibatalkan selama belum diproses toko.`
+      )
+    ) {
+      return;
+    }
+
+    setIsCancellingOrder(true);
+    try {
+      const { error: rpcErr } = await supabase.rpc('cancel_order_by_customer', {
+        p_order_code: order.order_code,
+        p_reason: 'Dibatalkan oleh pembeli',
+      });
+      if (rpcErr) {
+        if (
+          rpcErr.code === 'PGRST202' ||
+          rpcErr.message.toLowerCase().includes('could not find')
+        ) {
+          throw new Error(
+            'Fitur batal mandiri memerlukan migrasi docs/schema_umkm_rbac_v2.sql di Supabase.'
+          );
+        }
+        throw new Error(rpcErr.message);
+      }
+      toast.success(`Pesanan ${order.order_code} berhasil dibatalkan.`);
+      await fetchOrder(order.order_code, false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal membatalkan pesanan.');
+    } finally {
+      setIsCancellingOrder(false);
     }
   };
 
@@ -498,8 +576,12 @@ export function OrderTrackingPage() {
                 ) : (
                   <div className="space-y-2.5">
                     {history.map((item) => {
+                      const liveRec = accountOrders[item.order_code];
                       const liveStatus = historyLiveStatuses[item.order_code];
                       const liveMeta = liveStatus ? ORDER_STATUS_META[liveStatus] : null;
+                      const needsReview = Boolean(
+                        liveRec && liveRec.status === 'completed' && !liveRec.review
+                      );
                       return (
                         <Link
                           key={item.order_code}
@@ -522,6 +604,11 @@ export function OrderTrackingPage() {
                                   {FULFILLMENT_LABELS[item.fulfillment_type]?.shortLabel ?? 'Pesanan'}
                                 </span>
                               )}
+                              {needsReview && (
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800">
+                                  Beri ★
+                                </span>
+                              )}
                             </div>
                             <p className="mt-1 truncate text-base font-extrabold text-ink-primary">
                               {item.business_name}
@@ -536,7 +623,7 @@ export function OrderTrackingPage() {
                               {formatRupiah(item.total_amount)}
                             </p>
                             <span className="mt-1 inline-block text-xs font-bold text-slate-600">
-                              Lihat →
+                              {needsReview ? 'Nilai →' : 'Lihat →'}
                             </span>
                           </div>
                         </Link>
@@ -737,6 +824,21 @@ export function OrderTrackingPage() {
                         </Link>
                       )}
                     </div>
+
+                    {/* Tombol Batalkan Pesanan Mandiri (hanya saat masih Menunggu Konfirmasi Toko) */}
+                    {order.status === 'pending' && (
+                      <button
+                        type="button"
+                        disabled={isCancellingOrder}
+                        onClick={() => void handleCancelOrderByCustomer()}
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50/70 px-3 text-xs font-extrabold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-60 cursor-pointer"
+                      >
+                        <SolarIcon name="close-circle-bold-duotone" size={17} />
+                        <span>
+                          {isCancellingOrder ? 'Membatalkan...' : 'Batalkan Pesanan'}
+                        </span>
+                      </button>
+                    )}
                   </section>
 
                   {/* 1B. Rating & Ulasan Warga — Transaksi + Per Item Produk/Jasa (tampil begitu Selesai) */}

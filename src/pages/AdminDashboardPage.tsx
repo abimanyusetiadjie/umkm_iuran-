@@ -34,7 +34,6 @@ import {
   ModerationCard,
   type ModerationAction,
 } from '../components/admin/ModerationCard';
-import { MobileShell } from '../components/layout/MobileShell';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -543,26 +542,42 @@ export function AdminDashboardPage() {
     { key: 'rejected', label: 'Ditolak', count: stats.rejectedCount, icon: XCircle },
   ];
 
+  const navItems: Array<{
+    key: 'analytics' | 'umkm' | 'orders' | 'tariffs';
+    label: string;
+    shortLabel: string;
+    icon: typeof BarChart3;
+    badge?: number;
+  }> = [
+    { key: 'analytics', label: 'Community Dashboard', shortLabel: 'Community', icon: BarChart3 },
+    {
+      key: 'umkm',
+      label: 'Moderasi UMKM',
+      shortLabel: 'UMKM',
+      icon: Store,
+      badge: stats.pendingCount > 0 ? stats.pendingCount : undefined,
+    },
+    { key: 'orders', label: 'Semua Pesanan', shortLabel: 'Pesanan', icon: ClipboardList },
+    { key: 'tariffs', label: 'Tarif Ojek RW', shortLabel: 'Tarif', icon: Bike },
+  ];
+
   return (
-    <MobileShell maxWidth="3xl">
-      <header className="sticky top-0 z-30 border-b border-slate-700 bg-slate-800 px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-3 text-white">
-        <div className="flex items-center justify-between gap-2.5">
+    <div className="min-h-dvh bg-canvas text-ink-primary">
+      {/* Header Atas Terpadu (Clean Light Mode, Lebar max-w-6xl untuk Proyektor & Mobile) */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-surface pt-[env(safe-area-inset-top)] shadow-[0_1px_8px_rgba(15,23,42,0.04)]">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <BrandLogo size="sm" variant="filled" className="sm:h-11 sm:w-11" />
+            <BrandLogo size="sm" variant="filled" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded bg-white/15 px-1.5 py-0.5 text-xs leading-none font-extrabold tracking-wide text-emerald-300 uppercase">
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] leading-none font-extrabold text-brand-700 uppercase">
                   <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>Pengurus RT / RW</span>
+                  <span>Admin Pengelola</span>
                 </span>
               </div>
-              <h1 className="mt-0.5 truncate text-sm font-extrabold tracking-tight text-white min-[375px]:text-base sm:text-lg">
-                Community Dashboard Admin
+              <h1 className="mt-0.5 truncate text-sm font-extrabold tracking-tight text-ink-primary sm:text-base">
+                Community Dashboard · {KELURAHAN_PROFILE.name}
               </h1>
-              <p className="truncate text-xs font-medium text-slate-300">
-                {KELURAHAN_PROFILE.name}
-                {user?.email ? ` · ${user.email}` : ''}
-              </p>
             </div>
           </div>
 
@@ -571,12 +586,12 @@ export function AdminDashboardPage() {
               type="button"
               disabled={isRefreshing || isLoading}
               onClick={() => void fetchAllBusinesses(true)}
-              aria-label="Muat ulang data moderasi"
+              aria-label="Muat ulang data"
               title="Muat ulang data"
-              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-700/80 px-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-700 disabled:opacity-60 sm:px-3 cursor-pointer"
+              className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-canvas px-2.5 text-xs font-bold text-ink-primary transition-colors hover:bg-slate-100 disabled:opacity-60 sm:px-3 cursor-pointer"
             >
               <RefreshCw
-                className={`h-4 w-4 shrink-0 ${isRefreshing ? 'animate-spin' : ''}`}
+                className={`h-4 w-4 shrink-0 text-brand-600 ${isRefreshing ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
               <span className="hidden sm:inline">Muat Ulang</span>
@@ -584,11 +599,11 @@ export function AdminDashboardPage() {
 
             <Link
               to="/"
-              aria-label="Lihat Katalog Pembeli"
+              aria-label="Lihat Katalog Publik"
               title="Lihat Katalog"
-              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-700/80 px-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-700 sm:px-3"
+              className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-canvas px-2.5 text-xs font-bold text-ink-primary transition-colors hover:bg-slate-100 sm:px-3"
             >
-              <Home className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+              <Home className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
               <span className="hidden sm:inline">Katalog</span>
             </Link>
 
@@ -596,9 +611,9 @@ export function AdminDashboardPage() {
               type="button"
               disabled={isSigningOut}
               onClick={() => void handleSignOut()}
-              aria-label="Keluar dari panel pengurus"
+              aria-label="Keluar dari akun admin"
               title="Keluar"
-              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-60 sm:px-3 cursor-pointer"
+              className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl bg-rose-50 px-2.5 text-xs font-extrabold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-60 sm:px-3 cursor-pointer"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{isSigningOut ? 'Keluar...' : 'Keluar'}</span>
@@ -607,89 +622,104 @@ export function AdminDashboardPage() {
         </div>
       </header>
 
-      <main className="flex-1 space-y-5 px-4 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))]">
-        {/* Switcher 4 Modul Utama Admin Pengelola: Community · UMKM · Pesanan · Tarif */}
-        <div
-          role="tablist"
-          aria-label="Pilih modul pengelolaan admin UMKM"
-          className="grid grid-cols-4 gap-1 rounded-2xl border border-slate-200 bg-surface p-1.5 shadow-xs"
+      {/* Shell Web Dashboard: Sidebar Kiri (Desktop lg+) + Konten Utama */}
+      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] lg:flex-row lg:items-start">
+        {/* Sidebar Desktop (lg+) */}
+        <aside
+          aria-label="Navigasi Admin Pengelola"
+          className="hidden w-60 shrink-0 space-y-3 lg:sticky lg:top-20 lg:block"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={adminModule === 'analytics'}
-            onClick={() => setAdminModule('analytics')}
-            className={[
-              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-bold transition-colors sm:px-2 sm:text-sm cursor-pointer',
-              adminModule === 'analytics'
-                ? 'bg-brand-600 text-white shadow-xs'
-                : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
-            ].join(' ')}
-          >
-            <BarChart3 className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
-            <span className="truncate">Community</span>
-          </button>
+          <div className="space-y-1 rounded-2xl border border-slate-200 bg-surface p-2.5 shadow-xs">
+            <p className="px-2.5 pt-1 pb-1.5 text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
+              Menu Pengelola
+            </p>
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = adminModule === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setAdminModule(item.key)}
+                  className={[
+                    'flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-bold transition-colors cursor-pointer',
+                    isActive
+                      ? 'bg-brand-600 text-white shadow-xs'
+                      : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
+                  ].join(' ')}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-extrabold ${
+                        isActive
+                          ? 'bg-white/25 text-white'
+                          : 'bg-status-pending-bg text-status-pending-text'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={adminModule === 'umkm'}
-            onClick={() => setAdminModule('umkm')}
-            className={[
-              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-bold transition-colors sm:px-2 sm:text-sm cursor-pointer',
-              adminModule === 'umkm'
-                ? 'bg-brand-600 text-white shadow-xs'
-                : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
-            ].join(' ')}
-          >
-            <Store className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
-            <span className="truncate">UMKM</span>
-            {stats.pendingCount > 0 && (
-              <span
-                className={[
-                  'inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold leading-none',
-                  adminModule === 'umkm'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-status-pending-bg text-status-pending-text',
-                ].join(' ')}
-              >
-                {stats.pendingCount}
-              </span>
-            )}
-          </button>
+          <div className="space-y-1 rounded-2xl border border-slate-200 bg-surface p-3.5 text-xs shadow-xs">
+            <p className="font-extrabold text-ink-primary">Akun Aktif</p>
+            <p className="truncate text-slate-600">{user?.email ?? 'Admin Kelurahan'}</p>
+            <p className="pt-1 text-[11px] text-slate-500">
+              {KELURAHAN_PROFILE.district} · {KELURAHAN_PROFILE.totalRw} RW /{' '}
+              {KELURAHAN_PROFILE.totalRt} RT
+            </p>
+          </div>
+        </aside>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={adminModule === 'orders'}
-            onClick={() => setAdminModule('orders')}
-            className={[
-              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-bold transition-colors sm:px-2 sm:text-sm cursor-pointer',
-              adminModule === 'orders'
-                ? 'bg-brand-600 text-white shadow-xs'
-                : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
-            ].join(' ')}
+        {/* Konten Utama */}
+        <main className="min-w-0 flex-1 space-y-5">
+          {/* Switcher Mobile/Tablet (< lg) */}
+          <div
+            role="tablist"
+            aria-label="Pilih modul pengelolaan admin UMKM"
+            className="grid grid-cols-4 gap-1 rounded-2xl border border-slate-200 bg-surface p-1.5 shadow-xs lg:hidden"
           >
-            <ClipboardList className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
-            <span className="truncate">Pesanan</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={adminModule === 'tariffs'}
-            onClick={() => setAdminModule('tariffs')}
-            className={[
-              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-bold transition-colors sm:px-2 sm:text-sm cursor-pointer',
-              adminModule === 'tariffs'
-                ? 'bg-brand-600 text-white shadow-xs'
-                : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
-            ].join(' ')}
-          >
-            <Bike className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
-            <span className="truncate">Tarif</span>
-          </button>
-        </div>
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = adminModule === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setAdminModule(item.key)}
+                  className={[
+                    'inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-bold transition-colors sm:px-2 sm:text-sm cursor-pointer',
+                    isActive
+                      ? 'bg-brand-600 text-white shadow-xs'
+                      : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
+                  ].join(' ')}
+                >
+                  <Icon className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
+                  <span className="truncate">{item.shortLabel}</span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+                        isActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-status-pending-bg text-status-pending-text'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
         {adminModule === 'orders' ? (
           <AdminOrdersSection businesses={businesses} />
@@ -956,7 +986,8 @@ export function AdminDashboardPage() {
         )}
           </>
         )}
-      </main>
+        </main>
+      </div>
 
       <AdminMenuHelperModal
         business={menuHelperBusiness}
@@ -974,6 +1005,6 @@ export function AdminDashboardPage() {
         }}
         onSave={handleSaveEdit}
       />
-    </MobileShell>
+    </div>
   );
 }

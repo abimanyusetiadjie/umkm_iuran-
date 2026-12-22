@@ -27,6 +27,7 @@ import {
 import { toast } from 'sonner';
 import { MobileShell } from '../components/layout/MobileShell';
 import { Button } from '../components/ui/Button';
+import { useAuth } from '../hooks/useAuth';
 import { useCategories } from '../hooks/useCategories';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { BUSINESS_TYPE_META, inferBusinessTypeByCategorySlug } from '../lib/commerce';
@@ -219,6 +220,7 @@ function validateForm(
 export function RegisterBusinessPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
   const cameFromInternal =
     typeof location.state === 'object' &&
     location.state !== null &&
@@ -504,18 +506,26 @@ export function RegisterBusinessPage() {
       const extendedPayload: NewBusinessPayload = {
         ...extendedWithoutType,
         business_type: values.businessType,
+        ...(user?.id ? { owner_user_id: user.id } : {}),
       };
 
       // KRITIS RLS: Jangan memanggil .select() setelah .insert() karena role anon tidak boleh membaca baris 'pending'.
       let { error: insertError } = await supabase.from('businesses').insert(extendedPayload);
 
-      // Graceful fallback bila kolom business_type (v1.1) atau kolom commerce belum dijalankan di SQL Supabase
+      // Graceful fallback bila kolom owner_user_id / business_type / commerce belum dijalankan di SQL Supabase
       if (insertError && insertError.message.toLowerCase().includes('column')) {
-        const retryWithoutType = await supabase.from('businesses').insert(extendedWithoutType);
-        insertError = retryWithoutType.error;
+        const retryWithoutOwner = await supabase.from('businesses').insert({
+          ...extendedWithoutType,
+          business_type: values.businessType,
+        });
+        insertError = retryWithoutOwner.error;
         if (insertError && insertError.message.toLowerCase().includes('column')) {
-          const retryBase = await supabase.from('businesses').insert(basePayload);
-          insertError = retryBase.error;
+          const retryWithoutType = await supabase.from('businesses').insert(extendedWithoutType);
+          insertError = retryWithoutType.error;
+          if (insertError && insertError.message.toLowerCase().includes('column')) {
+            const retryBase = await supabase.from('businesses').insert(basePayload);
+            insertError = retryBase.error;
+          }
         }
       }
 

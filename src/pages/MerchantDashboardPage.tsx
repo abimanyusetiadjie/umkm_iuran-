@@ -7,7 +7,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { toast } from 'sonner';
@@ -16,13 +16,14 @@ import {
   MerchantBottomBar,
   type MerchantSectionTab,
 } from '../components/merchant/MerchantBottomBar';
-import { RoleArtwork, ServiceTileArtwork } from '../components/ui/AppArtwork';
+import { RoleArtwork } from '../components/ui/AppArtwork';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { Button } from '../components/ui/Button';
 import { ImageLightbox } from '../components/ui/ImageLightbox';
 import { Skeleton } from '../components/ui/Skeleton';
 import { SolarIcon } from '../components/ui/SolarIcon';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
+import { useAuth } from '../hooks/useAuth';
 import { usePageTitle } from '../hooks/usePageTitle';
 import {
   BUSINESS_TYPE_META,
@@ -71,14 +72,21 @@ const QUICK_CANCEL_REASONS = [
 ] as const;
 
 export function MerchantDashboardPage() {
-  usePageTitle('Dashboard Pemilik Toko');
+  usePageTitle('Seller Center — Dashboard Penjual');
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { user, profile, role, loading: authLoading, signOut } = useAuth();
 
   const [waInput, setWaInput] = useState('');
   const [pinInput, setPinInput] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
-  const [isRestoringSession, setIsRestoringSession] = useState<boolean>(() =>
-    Boolean(getStoredMerchantCredentials())
+  const [isRestoringSession, setIsRestoringSession] = useState<boolean>(true);
+  const [isAuthSellerMode, setIsAuthSellerMode] = useState<boolean>(false);
+  const [needsLinkStore, setNeedsLinkStore] = useState<boolean>(false);
+  const [isLinkingStore, setIsLinkingStore] = useState<boolean>(false);
+  const [showPinLoginForm, setShowPinLoginForm] = useState<boolean>(
+    () => searchParams.get('mode') === 'pin'
   );
   const [authError, setAuthError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -94,7 +102,6 @@ export function MerchantDashboardPage() {
   const [items, setItems] = useState<BusinessItem[]>([]);
   const [storeReviews, setStoreReviews] = useState<OrderReview[]>([]);
   const [storeItemReviews, setStoreItemReviews] = useState<ItemReview[]>([]);
-  const [showAllReviews, setShowAllReviews] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [isTogglingOpen, setIsTogglingOpen] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
@@ -347,22 +354,67 @@ export function MerchantDashboardPage() {
     [hydrateMerchantState, loadMerchantWorkspace]
   );
 
-  // Pulihkan sesi pemilik toko secara otomatis bila tersimpan di HP ini
+  // Pulihkan sesi pemilik toko: prioritas akun Auth `seller`, fallback sesi PIN tersimpan di HP
   useEffect(() => {
-    const stored = getStoredMerchantCredentials();
-    if (stored) {
-      setWaInput(stored.whatsapp);
-      const isPersistent = isMerchantSessionPersistent();
-      setRememberDevice(isPersistent);
-      void authenticate(stored.whatsapp, stored.pin, true, isPersistent);
-    } else {
-      setIsRestoringSession(false);
-    }
-  }, [authenticate]);
+    if (authLoading) return;
+
+    let cancelled = false;
+
+    const initSellerSession = async () => {
+      // 1. Jalur RBAC v2.0: user sudah login sebagai role 'seller'
+      if (user && role === 'seller') {
+        setIsRestoringSession(true);
+        try {
+          const { data, error } = await supabase.rpc('get_my_seller_store');
+          if (cancelled) return;
+          if (!error && data) {
+            const store = data as MerchantSessionProfile;
+            knownOrderIdsRef.current = null;
+            setFreshOrderIds([]);
+            setIsAuthSellerMode(true);
+            setNeedsLinkStore(false);
+            hydrateMerchantState(store, '');
+            await loadMerchantWorkspace(store, '', false);
+            return;
+          }
+          // Akun seller login namun belum terhubung ke toko mana pun
+          setIsAuthSellerMode(true);
+          setNeedsLinkStore(true);
+          setMerchant(null);
+          return;
+        } finally {
+          if (!cancelled) setIsRestoringSession(false);
+        }
+      }
+
+      // 2. Jalur legacy PIN 6 angka (bila belum login Auth atau login role lain)
+      setIsAuthSellerMode(false);
+      setNeedsLinkStore(false);
+      if (user && role === 'buyer') {
+        setIsRestoringSession(false);
+        return;
+      }
+
+      const stored = getStoredMerchantCredentials();
+      if (stored) {
+        setWaInput(stored.whatsapp);
+        const isPersistent = isMerchantSessionPersistent();
+        setRememberDevice(isPersistent);
+        await authenticate(stored.whatsapp, stored.pin, true, isPersistent);
+      } else {
+        setIsRestoringSession(false);
+      }
+    };
+
+    void initSellerSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, user, role, authenticate, hydrateMerchantState, loadMerchantWorkspace]);
 
   // Live Auto-Sync pesanan masuk tiap 8 detik & saat kembali ke tab
   useEffect(() => {
-    if (!merchant || !activePin) return;
+    if (!merchant || (!activePin && !isAuthSellerMode)) return;
 
     const tick = () => {
       if (document.visibilityState === 'visible') {
@@ -384,7 +436,7 @@ export function MerchantDashboardPage() {
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('focus', handleVisibility);
     };
-  }, [merchant, activePin, loadMerchantWorkspace]);
+  }, [merchant, activePin, isAuthSellerMode, loadMerchantWorkspace]);
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
@@ -403,7 +455,42 @@ export function MerchantDashboardPage() {
     void authenticate(waInput, pinInput, false, rememberDevice);
   };
 
-  const handleLogout = () => {
+  const handleLinkStoreSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isLinkingStore) return;
+    const normalizedWa = normalizeWhatsAppNumber(waInput);
+    const cleanPin = pinInput.replace(/\D/g, '').trim();
+    if (!isValidWhatsAppNumber(normalizedWa) || !/^\d{6}$/.test(cleanPin)) {
+      setAuthError('Masukkan Nomor WhatsApp toko dan 6 angka PIN yang valid.');
+      return;
+    }
+
+    setAuthError(null);
+    setIsLinkingStore(true);
+    try {
+      const { data, error } = await supabase.rpc('link_seller_store_by_pin', {
+        p_whatsapp: normalizedWa,
+        p_pin: cleanPin,
+      });
+      if (error || !data) {
+        throw new Error(error?.message || 'Gagal menautkan toko. Periksa No. WA dan PIN Anda.');
+      }
+      const linked = data as MerchantSessionProfile;
+      setNeedsLinkStore(false);
+      setIsAuthSellerMode(true);
+      hydrateMerchantState(linked, '');
+      await loadMerchantWorkspace(linked, '', false);
+      toast.success(`Toko "${linked.name}" berhasil ditautkan ke akun Penjual Anda!`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal menautkan toko.';
+      setAuthError(msg);
+      toast.error(msg);
+    } finally {
+      setIsLinkingStore(false);
+    }
+  };
+
+  const handleLogout = async () => {
     clearMerchantCredentials();
     knownOrderIdsRef.current = null;
     setFreshOrderIds([]);
@@ -415,7 +502,15 @@ export function MerchantDashboardPage() {
     setItems([]);
     setStoreReviews([]);
     setStoreItemReviews([]);
-    toast.success('Anda keluar dari Dashboard Kelola Toko.');
+    setIsAuthSellerMode(false);
+    setNeedsLinkStore(false);
+    if (user && role === 'seller') {
+      await signOut();
+      toast.success('Anda telah keluar dari akun Penjual UMKM.');
+      navigate('/masuk', { replace: true });
+      return;
+    }
+    toast.success('Anda keluar dari Seller Center.');
   };
 
   const handleToggleStoreOpen = async () => {
@@ -1038,7 +1133,7 @@ export function MerchantDashboardPage() {
         map.set(key, cur);
       }
     }
-    return [...map.values()].sort((a, b) => b.qty - a.qty || b.revenue - a.revenue).slice(0, 3);
+    return [...map.values()].sort((a, b) => b.qty - a.qty || b.revenue - a.revenue).slice(0, 5);
   }, [orders]);
 
   const avgStoreRating = useMemo(() => {
@@ -1047,7 +1142,6 @@ export function MerchantDashboardPage() {
   }, [storeReviews]);
 
   const pendingOrdersCount = orderStats.processCount;
-  const availableItemsCount = items.filter((it) => it.is_available).length;
 
   return (
     <MobileShell>
@@ -1113,10 +1207,18 @@ export function MerchantDashboardPage() {
                     className={isLoadingData ? 'animate-spin' : ''}
                   />
                 </button>
+                <Link
+                  to="/"
+                  aria-label="Lihat Katalog Publik"
+                  title="Lihat Katalog"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+                >
+                  <SolarIcon name="square-top-down-bold-duotone" size={18} />
+                </Link>
                 <button
                   type="button"
-                  onClick={handleLogout}
-                  aria-label="Keluar dari Mode Penjual"
+                  onClick={() => void handleLogout()}
+                  aria-label="Keluar dari Seller Center"
                   title="Keluar Toko"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-rose-500/90 text-white transition-colors hover:bg-rose-600 cursor-pointer"
                 >
@@ -1126,17 +1228,17 @@ export function MerchantDashboardPage() {
             </div>
           </header>
         ) : (
-          /* Header Pintu Masuk Pemilik Toko (Kembali ke Pusat Mitra) */
+          /* Header Pintu Masuk Seller Center */
           <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 pt-[env(safe-area-inset-top)]">
             <Link
-              to="/mitra"
+              to="/"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100"
             >
               <SolarIcon name="arrow-left-linear" size={20} />
-              <span>Pusat Mitra</span>
+              <span>Katalog</span>
             </Link>
-            <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-extrabold text-brand-700">
-              Peran Pemilik Toko
+            <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-extrabold text-amber-800">
+              Seller Center · Penjual
             </span>
           </header>
         )}
@@ -1166,163 +1268,310 @@ export function MerchantDashboardPage() {
               <Skeleton className="h-24 w-full rounded-2xl" />
               <Skeleton className="h-12 w-full rounded-xl" />
             </section>
-          ) : !merchant ? (
-            <form
-              onSubmit={handleLoginSubmit}
-              noValidate
-              className="space-y-4 rounded-3xl border border-slate-200 bg-surface p-5 shadow-xs"
-            >
-              <div className="flex flex-col items-center text-center">
-                <RoleArtwork role="merchant" className="h-16 w-16" />
-                <h2 className="mt-3 text-xl font-extrabold tracking-tight text-ink-primary">
-                  Masuk Pemilik Toko
+          ) : user && role === 'buyer' ? (
+            /* Proteksi RBAC: Akun Pembeli tidak dapat mengakses Seller Center */
+            <section className="space-y-4 rounded-3xl border border-slate-200 bg-surface p-6 text-center shadow-xs">
+              <RoleArtwork role="merchant" className="mx-auto h-16 w-16" />
+              <div>
+                <h2 className="text-lg font-extrabold text-ink-primary">
+                  Area Khusus Penjual UMKM
                 </h2>
-                <span className="mt-1.5 inline-flex items-center rounded-full bg-brand-50 px-3 py-1 text-xs font-extrabold text-brand-700">
-                  No. WA + PIN 6 Angka · Tanpa Email
-                </span>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  Anda sedang masuk sebagai <strong>Pembeli ({profile?.full_name})</strong>. Untuk
+                  mengelola toko, silakan keluar lalu masuk atau daftar menggunakan akun{' '}
+                  <strong>Penjual UMKM</strong>.
+                </p>
               </div>
-
-              {authError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-red-200 bg-status-rejected-bg p-3 text-sm font-semibold text-status-rejected-text"
+              <div className="space-y-2.5">
+                <Link
+                  to="/pembeli"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-brand-600 px-4 text-sm font-extrabold text-white hover:bg-brand-700"
                 >
-                  <SolarIcon name="danger-circle-bold-duotone" size={19} className="mt-0.5" />
-                  <span>{authError}</span>
+                  Kembali ke Dashboard Pembeli
+                </Link>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  fullWidth
+                  onClick={() => {
+                    void signOut().then(() => navigate('/masuk?tab=daftar&role=seller'));
+                  }}
+                >
+                  Ganti ke Akun Penjual UMKM
+                </Button>
+              </div>
+            </section>
+          ) : user && role === 'seller' && needsLinkStore ? (
+            /* Onboarding Akun Seller Baru: Daftarkan Toko Baru atau Tautkan Toko Lama */
+            <div className="space-y-4">
+              <section className="space-y-3 rounded-3xl border border-emerald-200 bg-surface p-5 shadow-xs">
+                <div className="flex items-center gap-3">
+                  <RoleArtwork role="merchant" className="h-14 w-14 shrink-0" />
+                  <div className="min-w-0">
+                    <span className="rounded bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-amber-800">
+                      PENJUAL UMKM
+                    </span>
+                    <h2 className="mt-1 truncate text-lg font-extrabold text-ink-primary">
+                      Halo, {profile?.full_name || 'Mitra Usaha'}!
+                    </h2>
+                  </div>
                 </div>
-              )}
+                <p className="text-xs leading-relaxed text-slate-600">
+                  Akun Penjual Anda aktif, namun belum terhubung ke toko UMKM. Daftarkan usaha baru
+                  atau tautkan toko yang sudah ada di bawah ini.
+                </p>
+                <div className="grid grid-cols-1 gap-2">
+                  <Link
+                    to="/daftar"
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 text-sm font-extrabold text-white hover:bg-brand-700"
+                  >
+                    <SolarIcon name="add-circle-bold-duotone" size={20} />
+                    <span>Daftarkan Toko UMKM Baru</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    className="inline-flex min-h-10 w-full items-center justify-center rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Keluar dari akun {user.email}
+                  </button>
+                </div>
+              </section>
 
-              <div className="space-y-1.5">
-                <label htmlFor="merchant-wa" className="block text-sm font-extrabold text-ink-primary">
-                  Nomor WhatsApp Toko
-                </label>
+              <form
+                onSubmit={(e) => void handleLinkStoreSubmit(e)}
+                className="space-y-3 rounded-3xl border border-slate-200 bg-surface p-5 shadow-xs"
+              >
+                <h3 className="text-sm font-extrabold text-ink-primary">
+                  Sudah Punya Toko Sebelumnya? Tautkan ke Akun Ini
+                </h3>
+                {authError && (
+                  <p className="rounded-xl bg-status-rejected-bg p-2.5 text-xs font-semibold text-status-rejected-text">
+                    {authError}
+                  </p>
+                )}
                 <input
-                  id="merchant-wa"
                   type="tel"
                   inputMode="tel"
                   value={waInput}
-                  onChange={(e) => {
-                    setWaInput(e.target.value);
-                    setAuthError(null);
-                  }}
-                  placeholder="0812-3456-7890"
-                  className="h-12 w-full rounded-2xl border border-slate-300 bg-canvas px-4 text-base font-semibold text-ink-primary placeholder:font-normal placeholder:text-slate-500 focus:border-brand-600 focus:bg-surface focus:outline-none"
+                  onChange={(e) => setWaInput(e.target.value)}
+                  placeholder="Nomor WhatsApp Toko (0812...)"
+                  className="h-12 w-full rounded-xl border border-slate-300 bg-canvas px-3.5 text-base text-ink-primary focus:border-brand-600 focus:bg-surface focus:outline-none"
                 />
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="merchant-login-pin" className="block text-sm font-extrabold text-ink-primary">
-                    PIN 6 Angka
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPin((prev) => !prev)}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
-                  >
-                    {showPin ? (
-                      <SolarIcon name="eye-closed-bold-duotone" size={18} />
-                    ) : (
-                      <SolarIcon name="eye-bold-duotone" size={18} />
-                    )}
-                    <span>{showPin ? 'Tutup' : 'Lihat'}</span>
-                  </button>
-                </div>
                 <input
-                  id="merchant-login-pin"
-                  type={showPin ? 'text' : 'password'}
+                  type="password"
                   inputMode="numeric"
                   maxLength={6}
                   value={pinInput}
-                  onChange={(e) => {
-                    setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
-                    setAuthError(null);
-                  }}
-                  placeholder="••••••"
-                  className="h-12 w-full rounded-2xl border border-slate-300 bg-canvas px-4 text-center text-base font-extrabold tracking-[0.35em] text-ink-primary placeholder:tracking-[0.25em] placeholder:text-slate-400 focus:border-brand-600 focus:bg-surface focus:outline-none"
+                  onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="PIN 6 Angka Toko"
+                  className="h-12 w-full rounded-xl border border-slate-300 bg-canvas px-3.5 text-base text-ink-primary focus:border-brand-600 focus:bg-surface focus:outline-none"
                 />
-              </div>
-
-              {/* Sakelar Geser Android "Ingat di HP ini" */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={rememberDevice}
-                onClick={() => setRememberDevice((prev) => !prev)}
-                className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-canvas px-3.5 py-2 text-left transition-colors hover:bg-slate-100 cursor-pointer"
-              >
-                <span className="text-sm font-bold text-ink-primary">Ingat di HP ini</span>
-                <span
-                  aria-hidden="true"
-                  className={[
-                    'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors',
-                    rememberDevice ? 'bg-brand-600' : 'bg-slate-300',
-                  ].join(' ')}
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  fullWidth
+                  isLoading={isLinkingStore}
+                  disabled={isLinkingStore}
                 >
-                  <span
-                    className={[
-                      'inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
-                      rememberDevice ? 'translate-x-6' : 'translate-x-1',
-                    ].join(' ')}
-                  />
-                </span>
-              </button>
+                  Tautkan Toko ke Akun Saya
+                </Button>
+              </form>
+            </div>
+          ) : !merchant ? (
+            <div className="space-y-4">
+              {/* Pintu Masuk Utama Berbasis Akun 3 Role */}
+              <section className="space-y-3 rounded-3xl border border-slate-200 bg-surface p-5 text-center shadow-xs">
+                <RoleArtwork role="merchant" className="mx-auto h-16 w-16" />
+                <h2 className="text-xl font-extrabold tracking-tight text-ink-primary">
+                  Seller Center Penjual UMKM
+                </h2>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  Masuk dengan akun <strong>Penjual UMKM</strong> Anda untuk mengelola pesanan
+                  masuk, daftar produk/jasa, omzet, ulasan, dan QRIS toko.
+                </p>
+                <div className="grid grid-cols-1 gap-2 pt-1">
+                  <Link
+                    to="/masuk"
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 text-sm font-extrabold text-white hover:bg-brand-700"
+                  >
+                    <SolarIcon name="login-2-bold-duotone" size={19} />
+                    <span>Masuk Akun Penjual (Email)</span>
+                  </Link>
+                  <Link
+                    to="/masuk?tab=daftar&role=seller"
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-2xl border border-slate-300 bg-surface px-4 text-sm font-extrabold text-ink-primary hover:bg-slate-50"
+                  >
+                    Daftar Akun Penjual Baru
+                  </Link>
+                </div>
 
-              <Button
-                type="submit"
-                variant="primary"
-                fullWidth
-                isLoading={isLoggingIn}
-                disabled={isLoggingIn}
-                leftIcon={<SolarIcon name="key-bold-duotone" size={20} />}
-              >
-                {isLoggingIn ? 'Memeriksa...' : 'Buka Mode Penjual'}
-              </Button>
-
-              <div className="flex items-center justify-between pt-1 text-xs font-bold text-slate-500">
-                <Link
-                  to="/daftar"
-                  state={{ fromInternal: true }}
-                  className="text-brand-700 hover:underline"
+                <button
+                  type="button"
+                  onClick={() => setShowPinLoginForm((prev) => !prev)}
+                  className="pt-1 text-xs font-extrabold text-brand-700 hover:underline cursor-pointer"
                 >
-                  Daftar UMKM Baru →
-                </Link>
-                <span>Lupa PIN? Hubungi RT/RW</span>
-              </div>
-            </form>
+                  {showPinLoginForm
+                    ? 'Sembunyikan login PIN 6 angka ▲'
+                    : 'Pemilik warung tanpa email? Masuk via No. WA + PIN 6 Angka ▼'}
+                </button>
+              </section>
+
+              {showPinLoginForm && (
+                <form
+                  onSubmit={handleLoginSubmit}
+                  noValidate
+                  className="space-y-4 rounded-3xl border border-slate-200 bg-surface p-5 shadow-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-extrabold text-ink-primary">
+                      Masuk Cepat via No. WA + PIN
+                    </h3>
+                    <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-700">
+                      Warung Tanpa Email
+                    </span>
+                  </div>
+
+                  {authError && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-xl border border-red-200 bg-status-rejected-bg p-3 text-sm font-semibold text-status-rejected-text"
+                    >
+                      <SolarIcon name="danger-circle-bold-duotone" size={19} className="mt-0.5" />
+                      <span>{authError}</span>
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="merchant-wa" className="block text-sm font-extrabold text-ink-primary">
+                      Nomor WhatsApp Toko
+                    </label>
+                    <input
+                      id="merchant-wa"
+                      type="tel"
+                      inputMode="tel"
+                      value={waInput}
+                      onChange={(e) => {
+                        setWaInput(e.target.value);
+                        setAuthError(null);
+                      }}
+                      placeholder="0812-3456-7890"
+                      className="h-12 w-full rounded-2xl border border-slate-300 bg-canvas px-4 text-base font-semibold text-ink-primary placeholder:font-normal placeholder:text-slate-500 focus:border-brand-600 focus:bg-surface focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="merchant-login-pin" className="block text-sm font-extrabold text-ink-primary">
+                        PIN 6 Angka
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowPin((prev) => !prev)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
+                      >
+                        {showPin ? (
+                          <SolarIcon name="eye-closed-bold-duotone" size={18} />
+                        ) : (
+                          <SolarIcon name="eye-bold-duotone" size={18} />
+                        )}
+                        <span>{showPin ? 'Tutup' : 'Lihat'}</span>
+                      </button>
+                    </div>
+                    <input
+                      id="merchant-login-pin"
+                      type={showPin ? 'text' : 'password'}
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={pinInput}
+                      onChange={(e) => {
+                        setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                        setAuthError(null);
+                      }}
+                      placeholder="••••••"
+                      className="h-12 w-full rounded-2xl border border-slate-300 bg-canvas px-4 text-center text-base font-extrabold tracking-[0.35em] text-ink-primary placeholder:tracking-[0.25em] placeholder:text-slate-400 focus:border-brand-600 focus:bg-surface focus:outline-none"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={rememberDevice}
+                    onClick={() => setRememberDevice((prev) => !prev)}
+                    className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-canvas px-3.5 py-2 text-left transition-colors hover:bg-slate-100 cursor-pointer"
+                  >
+                    <span className="text-sm font-bold text-ink-primary">Ingat di HP ini</span>
+                    <span
+                      aria-hidden="true"
+                      className={[
+                        'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors',
+                        rememberDevice ? 'bg-brand-600' : 'bg-slate-300',
+                      ].join(' ')}
+                    >
+                      <span
+                        className={[
+                          'inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
+                          rememberDevice ? 'translate-x-6' : 'translate-x-1',
+                        ].join(' ')}
+                      />
+                    </span>
+                  </button>
+
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    fullWidth
+                    isLoading={isLoggingIn}
+                    disabled={isLoggingIn}
+                    leftIcon={<SolarIcon name="key-bold-duotone" size={20} />}
+                  >
+                    {isLoggingIn ? 'Memeriksa...' : 'Buka Seller Center'}
+                  </Button>
+                </form>
+              )}
+            </div>
           ) : (
             <>
-              {/* 1. Sakelar Geser Android Material 1-Ketuk BUKA / TUTUP TOKO */}
+              {/* Sakelar Ringkas 1-Baris BUKA / TUTUP TOKO (selalu mudah dijangkau, tidak memakan tempat) */}
               <section
                 className={[
-                  'rounded-3xl border p-4 shadow-xs transition-colors',
+                  'rounded-2xl border px-4 py-3 shadow-xs transition-colors',
                   merchant.is_open
-                    ? 'border-emerald-200 bg-emerald-50/80'
+                    ? 'border-emerald-200 bg-emerald-50/75'
                     : 'border-slate-300 bg-slate-100',
                 ].join(' ')}
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
-                        merchant.is_open
-                          ? 'bg-brand-600 text-white'
-                          : 'bg-slate-700 text-white'
-                      }`}
-                    >
+                    <div className="flex items-center gap-2">
                       <span
-                        className={`h-2 w-2 rounded-full ${
-                          merchant.is_open ? 'bg-emerald-200' : 'bg-rose-400'
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                          merchant.is_open
+                            ? 'bg-brand-600 text-white'
+                            : 'bg-slate-700 text-white'
                         }`}
-                      />
-                      <span>{merchant.is_open ? 'TOKO BUKA' : 'TOKO TUTUP'}</span>
-                    </span>
-                    <p className="mt-1.5 text-xs font-semibold text-slate-600">
-                      {merchant.is_open ? 'Siap terima pesanan warga' : 'Pesanan dijeda sementara'}
+                      >
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            merchant.is_open ? 'bg-emerald-200' : 'bg-rose-400'
+                          }`}
+                        />
+                        <span>{merchant.is_open ? 'TOKO BUKA' : 'TOKO TUTUP'}</span>
+                      </span>
+                      {merchant.status === 'approved' && (
+                        <Link
+                          to={`/usaha/${merchant.slug}`}
+                          className="truncate text-xs font-extrabold text-brand-700 hover:underline"
+                        >
+                          Pratinjau →
+                        </Link>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs font-semibold text-slate-600">
+                      {merchant.is_open ? 'Siap menerima pesanan warga' : 'Pesanan dijeda sementara'}
                     </p>
                   </div>
 
-                  {/* Tactile Android Switch */}
                   <button
                     type="button"
                     role="switch"
@@ -1331,265 +1580,35 @@ export function MerchantDashboardPage() {
                     disabled={isTogglingOpen}
                     onClick={() => void handleToggleStoreOpen()}
                     className={[
-                      'relative inline-flex h-12 w-22 shrink-0 items-center rounded-full p-1 transition-colors active:scale-95 disabled:opacity-60 cursor-pointer',
+                      'relative inline-flex h-11 w-20 shrink-0 items-center rounded-full p-1 transition-colors active:scale-95 disabled:opacity-60 cursor-pointer',
                       merchant.is_open ? 'bg-brand-600' : 'bg-slate-400',
                     ].join(' ')}
                   >
                     <span
                       className={[
-                        'inline-flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-md transition-transform',
+                        'inline-flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-md transition-transform',
                         merchant.is_open
-                          ? 'translate-x-10 text-brand-600'
+                          ? 'translate-x-9 text-brand-600'
                           : 'translate-x-0 text-slate-600',
                       ].join(' ')}
                     >
                       {isTogglingOpen ? (
-                        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                       ) : (
-                        <SolarIcon name="power-bold-duotone" size={22} />
+                        <SolarIcon name="power-bold-duotone" size={20} />
                       )}
                     </span>
                   </button>
                 </div>
 
                 {merchant.status !== 'approved' && (
-                  <p className="mt-3 rounded-xl bg-amber-100 px-3 py-2 text-xs font-extrabold text-amber-900">
-                    Menunggu ACC RT/RW — menu &amp; QRIS sudah bisa disiapkan.
+                  <p className="mt-2.5 rounded-xl bg-amber-100 px-3 py-2 text-xs font-extrabold text-amber-900">
+                    Menunggu ACC Admin — menu &amp; QRIS sudah dapat disiapkan sekarang.
                   </p>
-                )}
-
-                {merchant.status === 'approved' && (
-                  <Link
-                    to={`/usaha/${merchant.slug}`}
-                    className="mt-2.5 inline-flex items-center gap-1 text-xs font-extrabold text-brand-700 hover:underline"
-                  >
-                    <SolarIcon name="square-top-down-bold-duotone" size={15} />
-                    <span>Lihat Toko di Katalog</span>
-                  </Link>
                 )}
               </section>
 
-              {/* 2. 3 Kartu KPI Visual Seller (Sinkron dengan MerchantBottomBar) */}
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('orders')}
-                  className={[
-                    'flex flex-col items-center rounded-2xl border p-3 text-center transition-all active:scale-95 cursor-pointer',
-                    activeTab === 'orders'
-                      ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600/20'
-                      : 'border-slate-200 bg-surface hover:bg-slate-50',
-                  ].join(' ')}
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600">
-                    <SolarIcon name="bill-list-bold-duotone" size={22} />
-                  </span>
-                  <p className="mt-1.5 text-lg leading-none font-extrabold text-ink-primary tabular-nums">
-                    {pendingOrdersCount}
-                  </p>
-                  <span className="mt-1 text-xs font-bold text-slate-600">Aktif</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('menu')}
-                  className={[
-                    'flex flex-col items-center rounded-2xl border p-3 text-center transition-all active:scale-95 cursor-pointer',
-                    activeTab === 'menu'
-                      ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600/20'
-                      : 'border-slate-200 bg-surface hover:bg-slate-50',
-                  ].join(' ')}
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 text-orange-600">
-                    <SolarIcon name="book-2-bold-duotone" size={22} />
-                  </span>
-                  <p className="mt-1.5 text-lg leading-none font-extrabold text-ink-primary tabular-nums">
-                    {availableItemsCount}/{items.length}
-                  </p>
-                  <span className="mt-1 text-xs font-bold text-slate-600">Menu</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('settings')}
-                  className={[
-                    'flex flex-col items-center rounded-2xl border p-3 text-center transition-all active:scale-95 cursor-pointer',
-                    activeTab === 'settings'
-                      ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-600/20'
-                      : 'border-slate-200 bg-surface hover:bg-slate-50',
-                  ].join(' ')}
-                >
-                  <ServiceTileArtwork type="qris" className="h-9 w-9" />
-                  <p className="mt-1.5 text-xs leading-none font-extrabold text-ink-primary">
-                    {merchant.qris_image_url ? (
-                      <span className="text-brand-700">Aktif ✓</span>
-                    ) : (
-                      <span className="text-amber-700">Kosong</span>
-                    )}
-                  </p>
-                  <span className="mt-1 text-xs font-bold text-slate-600">QRIS</span>
-                </button>
-              </div>
-
-              {/* 2B. Ringkasan Omzet Hari Ini & Total Selesai (Seller Finance Strip) */}
-              <section
-                aria-label="Ringkasan omzet toko"
-                className="grid grid-cols-2 gap-2.5"
-              >
-                <div className="rounded-2xl border border-emerald-200/80 bg-surface p-3.5 shadow-xs">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
-                    <SolarIcon
-                      name="wallet-money-bold-duotone"
-                      size={16}
-                      className="text-brand-600"
-                    />
-                    <span>Omzet Hari Ini</span>
-                  </div>
-                  <p className="mt-1.5 truncate text-lg font-extrabold text-brand-700 tabular-nums">
-                    {formatRupiah(orderStats.todayRevenue)}
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                    {orderStats.todayOrders} pesanan hari ini
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-surface p-3.5 shadow-xs">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
-                    <SolarIcon
-                      name="chart-2-bold-duotone"
-                      size={16}
-                      className="text-blue-600"
-                    />
-                    <span>Total Selesai</span>
-                  </div>
-                  <p className="mt-1.5 truncate text-lg font-extrabold text-ink-primary tabular-nums">
-                    {formatRupiah(orderStats.totalRevenue)}
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                    {orderStats.completedCount} pesanan tuntas
-                  </p>
-                </div>
-              </section>
-
-              {/* 2C. Ringkasan Menu Terlaris & Ulasan Pelanggan Toko */}
-              {(myBestSellers.length > 0 ||
-                storeReviews.length > 0 ||
-                storeItemReviews.length > 0) && (
-                <section className="space-y-3 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs">
-                  {myBestSellers.length > 0 && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="flex items-center gap-1.5 text-xs font-extrabold text-ink-primary uppercase">
-                          <SolarIcon
-                            name="cup-star-bold-duotone"
-                            size={16}
-                            className="text-amber-500"
-                          />
-                          <span>Menu Terlaris Toko Anda</span>
-                        </h2>
-                        <span className="text-[11px] font-bold text-slate-500">Top 3</span>
-                      </div>
-                      <div className="space-y-1.5">
-                        {myBestSellers.map((bs, idx) => (
-                          <div
-                            key={`${bs.name}-${idx}`}
-                            className="flex items-center justify-between gap-2 rounded-xl bg-canvas px-3 py-2 text-xs"
-                          >
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-600 text-[11px] font-extrabold text-white">
-                                {idx + 1}
-                              </span>
-                              <span className="truncate font-extrabold text-ink-primary">
-                                {bs.name}
-                              </span>
-                            </div>
-                            <span className="shrink-0 font-extrabold text-brand-700 tabular-nums">
-                              {bs.qty}× · {formatRupiah(bs.revenue)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {(storeReviews.length > 0 || storeItemReviews.length > 0) && (
-                    <div
-                      className={
-                        myBestSellers.length > 0 ? 'space-y-2 border-t border-slate-100 pt-3' : 'space-y-2'
-                      }
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="flex items-center gap-1.5 text-xs font-extrabold text-ink-primary uppercase">
-                          <SolarIcon name="star-bold-duotone" size={16} className="text-amber-500" />
-                          <span>Ulasan Pelanggan</span>
-                        </h2>
-                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-extrabold text-amber-700">
-                          {avgStoreRating !== null ? `★ ${avgStoreRating.toFixed(1)}` : '★'}{' '}
-                          ({storeReviews.length} transaksi
-                          {storeItemReviews.length > 0 ? ` · ${storeItemReviews.length} item` : ''})
-                        </span>
-                      </div>
-
-                      <div className="space-y-2">
-                        {(showAllReviews ? storeReviews : storeReviews.slice(0, 2)).map((rev) => (
-                          <div
-                            key={rev.id}
-                            className="rounded-xl border border-slate-100 bg-canvas px-3 py-2 text-xs"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="truncate font-extrabold text-ink-primary">
-                                {rev.reviewer_name}
-                              </span>
-                              <span className="shrink-0 font-extrabold text-amber-600">
-                                ★ {rev.rating}/5
-                              </span>
-                            </div>
-                            {rev.comment && (
-                              <p className="mt-0.5 text-slate-600">“{rev.comment}”</p>
-                            )}
-                          </div>
-                        ))}
-
-                        {(showAllReviews
-                          ? storeItemReviews
-                          : storeItemReviews.slice(0, 2)
-                        ).map((ir) => (
-                          <div
-                            key={ir.id}
-                            className="rounded-xl border border-emerald-100 bg-brand-50/40 px-3 py-2 text-xs"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="truncate font-extrabold text-brand-700">
-                                {ir.item_name}
-                              </span>
-                              <span className="shrink-0 font-extrabold text-amber-600">
-                                ★ {ir.rating}/5
-                              </span>
-                            </div>
-                            {ir.comment && (
-                              <p className="mt-0.5 text-slate-700">
-                                “{ir.comment}” — {ir.reviewer_name}
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-
-                      {(storeReviews.length > 2 || storeItemReviews.length > 2) && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAllReviews((prev) => !prev)}
-                          className="text-xs font-extrabold text-brand-700 hover:underline cursor-pointer"
-                        >
-                          {showAllReviews ? 'Ringkas ulasan' : 'Lihat semua ulasan →'}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </section>
-              )}
-
-              {/* TAB 1: PESANAN MASUK */}
+              {/* TAB 1: PESANAN MASUK (Bersih, Langsung Fokus Pesanan!) */}
               {activeTab === 'orders' && (
                 <div className="space-y-3">
                   {/* Indikator Pantauan Pesanan Live + Status Suara */}
@@ -1947,7 +1966,177 @@ export function MerchantDashboardPage() {
                 </div>
               )}
 
-              {/* TAB 3: QRIS PEMBAYARAN ASLI & LAYANAN ANTAR */}
+              {/* TAB 3: PERFORMA, OMZET, BEST SELLER & ULASAN PELANGGAN */}
+              {activeTab === 'performance' && (
+                <div className="space-y-4">
+                  <section className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-2xl border border-emerald-200/80 bg-surface p-3.5 shadow-xs">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                        <SolarIcon
+                          name="wallet-money-bold-duotone"
+                          size={16}
+                          className="text-brand-600"
+                        />
+                        <span>Omzet Hari Ini</span>
+                      </div>
+                      <p className="mt-1.5 truncate text-lg font-extrabold text-brand-700 tabular-nums">
+                        {formatRupiah(orderStats.todayRevenue)}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                        {orderStats.todayOrders} pesanan hari ini
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-surface p-3.5 shadow-xs">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                        <SolarIcon
+                          name="chart-2-bold-duotone"
+                          size={16}
+                          className="text-blue-600"
+                        />
+                        <span>Total Selesai</span>
+                      </div>
+                      <p className="mt-1.5 truncate text-lg font-extrabold text-ink-primary tabular-nums">
+                        {formatRupiah(orderStats.totalRevenue)}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                        {orderStats.completedCount} pesanan tuntas
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-3.5 shadow-xs">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
+                        <SolarIcon name="star-bold-duotone" size={16} className="text-amber-500" />
+                        <span>Rating Toko</span>
+                      </div>
+                      <p className="mt-1.5 text-xl font-extrabold text-amber-700 tabular-nums">
+                        {avgStoreRating !== null ? avgStoreRating.toFixed(1) : '—'}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-semibold text-amber-800">
+                        {storeReviews.length} transaksi · {storeItemReviews.length} item
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-surface p-3.5 shadow-xs">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                        <SolarIcon name="book-2-bold-duotone" size={16} className="text-orange-600" />
+                        <span>Produk / Menu</span>
+                      </div>
+                      <p className="mt-1.5 text-xl font-extrabold text-ink-primary tabular-nums">
+                        {items.filter((i) => i.is_available).length}/{items.length}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                        Menu siap dipesan
+                      </p>
+                    </div>
+                  </section>
+
+                  {/* Top 5 Menu Terlaris Toko */}
+                  <section className="space-y-3 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-ink-primary">
+                        <SolarIcon name="cup-star-bold-duotone" size={18} className="text-amber-500" />
+                        <span>Produk / Jasa Terlaris Toko Anda</span>
+                      </h2>
+                      <span className="text-xs font-bold text-slate-500">Top 5</span>
+                    </div>
+                    {myBestSellers.length === 0 ? (
+                      <p className="rounded-xl bg-canvas p-4 text-center text-xs text-slate-500">
+                        Belum ada data penjualan. Pesanan yang masuk otomatis direkap di sini.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {myBestSellers.map((bs, idx) => (
+                          <div
+                            key={`${bs.name}-${idx}`}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-canvas px-3 py-2.5 text-xs"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-extrabold text-white">
+                                {idx + 1}
+                              </span>
+                              <span className="truncate font-extrabold text-ink-primary">
+                                {bs.name}
+                              </span>
+                            </div>
+                            <span className="shrink-0 font-extrabold text-brand-700 tabular-nums">
+                              {bs.qty}× · {formatRupiah(bs.revenue)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Seluruh Ulasan Pelanggan */}
+                  <section className="space-y-3 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-ink-primary">
+                        <SolarIcon name="star-bold-duotone" size={18} className="text-amber-500" />
+                        <span>Ulasan Pelanggan</span>
+                      </h2>
+                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-extrabold text-amber-700">
+                        {storeReviews.length + storeItemReviews.length} ulasan
+                      </span>
+                    </div>
+
+                    {storeReviews.length === 0 && storeItemReviews.length === 0 ? (
+                      <p className="rounded-xl bg-canvas p-4 text-center text-xs text-slate-500">
+                        Belum ada ulasan warga. Ulasan muncul setelah pembeli menilai pesanan yang
+                        selesai.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {storeReviews.map((rev) => (
+                          <article
+                            key={rev.id}
+                            className="rounded-xl border border-slate-100 bg-canvas p-3 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate font-extrabold text-ink-primary">
+                                {rev.reviewer_name}
+                              </span>
+                              <span className="shrink-0 font-extrabold text-amber-600">
+                                ★ {rev.rating}/5
+                              </span>
+                            </div>
+                            {rev.comment && (
+                              <p className="mt-1 text-slate-700">“{rev.comment}”</p>
+                            )}
+                            <p className="mt-1 text-[11px] text-slate-400">
+                              Transaksi · {formatDateTimeShort(rev.created_at)}
+                            </p>
+                          </article>
+                        ))}
+
+                        {storeItemReviews.map((ir) => (
+                          <article
+                            key={ir.id}
+                            className="rounded-xl border border-emerald-100 bg-brand-50/40 p-3 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate font-extrabold text-brand-700">
+                                {ir.item_name}
+                              </span>
+                              <span className="shrink-0 font-extrabold text-amber-600">
+                                ★ {ir.rating}/5
+                              </span>
+                            </div>
+                            {ir.comment && (
+                              <p className="mt-1 text-slate-700">“{ir.comment}”</p>
+                            )}
+                            <p className="mt-1 text-[11px] text-slate-500">
+                              {ir.reviewer_name} · {formatDateTimeShort(ir.created_at)}
+                            </p>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </div>
+              )}
+
+              {/* TAB 4: QRIS PEMBAYARAN ASLI & PENGATURAN TOKO */}
               {activeTab === 'settings' && (
                 <div className="space-y-4">
                   {/* Unggah QRIS Pembayaran Asli */}
