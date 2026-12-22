@@ -51,7 +51,13 @@ import {
 } from '../lib/notificationSound';
 import { downloadStorePosterPng } from '../lib/receiptGenerator';
 import { supabase, UMKM_IMAGES_BUCKET } from '../lib/supabase';
-import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '../lib/whatsapp';
+import { getOpenPoRemaining } from '../lib/communityAnalytics';
+import {
+  buildMerchantGroupPromoMessage,
+  buildWhatsAppShareUrl,
+  isValidWhatsAppNumber,
+  normalizeWhatsAppNumber,
+} from '../lib/whatsapp';
 import type {
   BusinessItem,
   BusinessType,
@@ -135,6 +141,13 @@ export function MerchantDashboardPage() {
   const [openHours, setOpenHours] = useState('');
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isUploadingQris, setIsUploadingQris] = useState(false);
+
+  // State Fitur Khas Hyperlocal: Open PO Tetangga
+  const [poEnabled, setPoEnabled] = useState(false);
+  const [poSchedule, setPoSchedule] = useState('');
+  const [poQuota, setPoQuota] = useState('');
+  const [poBookedCount, setPoBookedCount] = useState('0');
+  const [isSavingPo, setIsSavingPo] = useState(false);
 
   // State edit profil & foto sampul toko oleh penjual
   const [profileName, setProfileName] = useState('');
@@ -277,6 +290,14 @@ export function MerchantDashboardPage() {
     setSupportsCustomerCourier(profile.supports_customer_courier);
     setPrepMinutes(String(profile.estimated_prep_minutes || 15));
     setOpenHours(profile.open_hours ?? '');
+    setPoEnabled(Boolean(profile.is_open_po));
+    setPoSchedule(profile.po_schedule ?? '');
+    setPoQuota(
+      typeof profile.po_quota === 'number' && profile.po_quota > 0
+        ? String(profile.po_quota)
+        : ''
+    );
+    setPoBookedCount(String(Math.max(0, profile.po_booked_count ?? 0)));
     setProfileName(profile.name);
     setProfileOwner(profile.owner_name);
     setProfileBusinessType(profile.business_type === 'service' ? 'service' : 'product');
@@ -864,6 +885,71 @@ export function MerchantDashboardPage() {
     }
   };
 
+  const handleSaveOpenPo = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!merchant || isSavingPo) return;
+
+    const parsedQuota = poQuota.trim()
+      ? Number.parseInt(poQuota.replace(/\D/g, ''), 10)
+      : null;
+    const safeQuota =
+      parsedQuota !== null && Number.isFinite(parsedQuota) && parsedQuota > 0
+        ? Math.min(500, parsedQuota)
+        : null;
+    const parsedBooked = Number.parseInt(poBookedCount.replace(/\D/g, ''), 10);
+    const safeBooked = Number.isFinite(parsedBooked) && parsedBooked >= 0 ? parsedBooked : 0;
+
+    if (poEnabled && !poSchedule.trim()) {
+      toast.error('Isi jadwal pengantaran / tutup PO agar tetangga tahu waktunya.');
+      return;
+    }
+
+    setIsSavingPo(true);
+    try {
+      const { error } = await supabase.rpc('merchant_update_open_po', {
+        p_business_id: merchant.id,
+        p_pin: activePin,
+        p_is_open_po: poEnabled,
+        p_po_schedule: poSchedule.trim() || null,
+        p_po_quota: safeQuota,
+        p_po_booked_count: safeBooked,
+      });
+
+      if (error) {
+        if (
+          error.code === 'PGRST202' ||
+          error.message.toLowerCase().includes('could not find')
+        ) {
+          throw new Error(
+            'Jalankan docs/schema_umkm_rbac_v2.sql di Supabase untuk mengaktifkan fitur Open PO Tetangga.'
+          );
+        }
+        throw new Error(error.message);
+      }
+
+      setMerchant((prev) =>
+        prev
+          ? {
+              ...prev,
+              is_open_po: poEnabled,
+              po_schedule: poSchedule.trim() || null,
+              po_quota: safeQuota,
+              po_booked_count: safeBooked,
+            }
+          : prev
+      );
+      toast.success(
+        poEnabled
+          ? 'Mode Open PO Tetangga aktif & langsung tampil di katalog warga!'
+          : 'Mode Open PO Tetangga dinonaktifkan.'
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan Open PO.');
+    } finally {
+      setIsSavingPo(false);
+    }
+  };
+
   const handleCoverPhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -1093,6 +1179,46 @@ export function MerchantDashboardPage() {
   const storePublicUrl = merchant
     ? `${window.location.origin}/usaha/${merchant.slug}`
     : '';
+
+  const groupPromoText = useMemo(() => {
+    if (!merchant) return '';
+    return buildMerchantGroupPromoMessage({
+      businessName: merchant.name,
+      rt: merchant.rt,
+      rw: merchant.rw,
+      addressLandmark: merchant.address_landmark,
+      isOpen: merchant.is_open,
+      isOpenPo: Boolean(merchant.is_open_po),
+      poSchedule: merchant.po_schedule,
+      poQuota: merchant.po_quota,
+      poBookedCount: merchant.po_booked_count ?? 0,
+      hasQris: Boolean(merchant.qris_image_url),
+      supportsLocalDelivery: merchant.supports_local_delivery,
+      storeUrl: storePublicUrl,
+      items: items.map((it) => ({
+        name: it.name,
+        price: it.price,
+        unit_label: it.unit_label,
+        is_available: it.is_available,
+      })),
+    });
+  }, [merchant, items, storePublicUrl]);
+
+  const handleCopyGroupPromo = async () => {
+    if (!groupPromoText) return;
+    try {
+      await navigator.clipboard.writeText(groupPromoText);
+      toast.success('Teks promo Grup WA RT siap tempel berhasil disalin!');
+    } catch {
+      toast.error('Gagal menyalin pesan promo.');
+    }
+  };
+
+  const handleShareGroupPromoWhatsApp = () => {
+    if (!groupPromoText) return;
+    window.open(buildWhatsAppShareUrl(groupPromoText), '_blank', 'noopener,noreferrer');
+    toast.success('WhatsApp dibuka — pilih Grup WA RT / RW / PKK tujuan Anda!');
+  };
 
   const handleDownloadStorePoster = () => {
     if (!merchant) return;
@@ -1547,6 +1673,15 @@ export function MerchantDashboardPage() {
                         />
                         <span>{merchant.is_open ? 'TOKO BUKA' : 'TOKO TUTUP'}</span>
                       </span>
+                      {merchant.is_open_po && (
+                        <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-900">
+                          OPEN PO
+                          {(() => {
+                            const rem = getOpenPoRemaining(merchant);
+                            return rem !== null ? ` · Sisa ${rem}` : '';
+                          })()}
+                        </span>
+                      )}
                       {merchant.status === 'approved' && (
                         <Link
                           to={`/usaha/${merchant.slug}`}
@@ -1587,6 +1722,27 @@ export function MerchantDashboardPage() {
                         <SolarIcon name="power-bold-duotone" size={20} />
                       )}
                     </span>
+                  </button>
+                </div>
+
+                {/* Aksi 1-Ketuk Mesin Distribusi Grup WA RT */}
+                <div className="mt-3 flex items-center gap-2 border-t border-emerald-200/70 pt-2.5">
+                  <button
+                    type="button"
+                    onClick={handleShareGroupPromoWhatsApp}
+                    className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-wa-500 px-3 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-wa-600 cursor-pointer"
+                  >
+                    <WhatsAppIcon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">Sebar Menu ke Grup WA RT</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyGroupPromo()}
+                    aria-label="Salin teks promo Grup WA RT"
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-slate-300 bg-surface px-3 text-xs font-extrabold text-ink-primary hover:bg-slate-50 cursor-pointer"
+                  >
+                    <SolarIcon name="copy-bold-duotone" size={16} />
+                    <span>Salin</span>
                   </button>
                 </div>
 
@@ -2253,6 +2409,104 @@ export function MerchantDashboardPage() {
                     </Button>
                   </form>
 
+                  {/* Fitur Khas Hyperlocal: Mode Open PO Tetangga */}
+                  <form
+                    onSubmit={(e) => void handleSaveOpenPo(e)}
+                    className="space-y-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 p-4 shadow-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-900">
+                          FITUR KHAS KOMUNITAS RT/RW
+                        </span>
+                        <h2 className="mt-1 text-base font-extrabold text-ink-primary">
+                          Mode Open PO Tetangga (Pre-Order)
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={poEnabled}
+                        aria-label="Aktifkan mode Open PO Tetangga"
+                        onClick={() => setPoEnabled((prev) => !prev)}
+                        className={[
+                          'relative inline-flex h-9 w-16 shrink-0 items-center rounded-full p-1 transition-colors cursor-pointer',
+                          poEnabled ? 'bg-amber-600' : 'bg-slate-300',
+                        ].join(' ')}
+                      >
+                        <span
+                          className={[
+                            'inline-block h-7 w-7 rounded-full bg-white shadow-sm transition-transform',
+                            poEnabled ? 'translate-x-7' : 'translate-x-0',
+                          ].join(' ')}
+                        />
+                      </button>
+                    </div>
+
+                    <p className="text-xs leading-relaxed text-slate-700">
+                      Cocok untuk masakan rumahan, kue basah, katering, atau jadwal servis akhir
+                      pekan — pesanan PO tidak lagi tenggelam di chat Grup WA RT.
+                    </p>
+
+                    <div className="space-y-1">
+                      <label htmlFor="po-schedule" className="block text-xs font-bold text-ink-primary">
+                        Jadwal Pengantaran &amp; Batas Tutup PO {poEnabled && <span className="text-red-600">*</span>}
+                      </label>
+                      <input
+                        id="po-schedule"
+                        type="text"
+                        maxLength={120}
+                        value={poSchedule}
+                        onChange={(e) => setPoSchedule(e.target.value)}
+                        placeholder="Pengantaran Minggu Pagi · Tutup PO Sabtu 18.00"
+                        className="h-12 w-full rounded-xl border border-amber-300 bg-surface px-3 text-base text-ink-primary focus:border-amber-600 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <label htmlFor="po-quota" className="block text-xs font-bold text-ink-primary">
+                          Kuota Maksimal (Opsional)
+                        </label>
+                        <input
+                          id="po-quota"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={3}
+                          value={poQuota}
+                          onChange={(e) => setPoQuota(e.target.value.replace(/\D/g, ''))}
+                          placeholder="Misal: 20"
+                          className="h-12 w-full rounded-xl border border-amber-300 bg-surface px-3 text-base text-ink-primary focus:border-amber-600 focus:outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="po-booked" className="block text-xs font-bold text-ink-primary">
+                          Slot Sudah Terisi
+                        </label>
+                        <input
+                          id="po-booked"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={3}
+                          value={poBookedCount}
+                          onChange={(e) => setPoBookedCount(e.target.value.replace(/\D/g, ''))}
+                          placeholder="0"
+                          className="h-12 w-full rounded-xl border border-amber-300 bg-surface px-3 text-base text-ink-primary focus:border-amber-600 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      fullWidth
+                      isLoading={isSavingPo}
+                      disabled={isSavingPo}
+                    >
+                      {poEnabled ? 'Simpan & Aktifkan Open PO' : 'Simpan Pengaturan Open PO'}
+                    </Button>
+                  </form>
+
                   {/* Edit Profil & Foto Sampul Toko Mandiri */}
                   <form
                     onSubmit={(e) => void handleSaveProfile(e)}
@@ -2483,6 +2737,50 @@ export function MerchantDashboardPage() {
                       Perbarui PIN Toko
                     </Button>
                   </form>
+
+                  {/* Mesin Distribusi Grup WhatsApp RT/RW */}
+                  <section className="space-y-3 rounded-2xl border border-emerald-200 bg-brand-50/40 p-4 shadow-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-wa-500 text-white">
+                        <WhatsAppIcon className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-base font-extrabold text-ink-primary">
+                          Mesin Sebar Grup WA RT / PKK
+                        </h2>
+                        <p className="text-xs text-slate-600">
+                          Otomatis susun daftar menu harga warung (0% komisi) + link pesan langsung
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="max-h-48 overflow-y-auto rounded-xl border border-emerald-200/80 bg-surface p-3 text-xs leading-relaxed whitespace-pre-line text-slate-700">
+                      {groupPromoText}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant="whatsapp"
+                        size="sm"
+                        onClick={handleShareGroupPromoWhatsApp}
+                        className="px-2.5 text-xs whitespace-nowrap"
+                        leftIcon={<WhatsAppIcon className="h-4 w-4" />}
+                      >
+                        Kirim ke Grup WA
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void handleCopyGroupPromo()}
+                        className="px-2.5 text-xs whitespace-nowrap"
+                        leftIcon={<SolarIcon name="copy-bold-duotone" size={17} />}
+                      >
+                        Salin Pesan
+                      </Button>
+                    </div>
+                  </section>
 
                   {/* Cetak Poster QR Warung Siap Pajang (PNG A5) */}
                   <section className="space-y-3 rounded-2xl border border-emerald-200 bg-surface p-4 shadow-xs">

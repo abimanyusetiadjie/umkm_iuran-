@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  CalendarClock,
   CheckCircle2,
   ChevronDown,
   Copy,
@@ -9,6 +10,7 @@ import {
   Loader2,
   Minus,
   Plus,
+  ShieldCheck,
   ShoppingBag,
   ZoomIn,
 } from 'lucide-react';
@@ -20,6 +22,7 @@ import {
   inferBusinessType,
   saveOrderToHistory,
 } from '../../lib/commerce';
+import { getOpenPoRemaining } from '../../lib/communityAnalytics';
 import { useAuth } from '../../hooks/useAuth';
 import {
   compressBusinessImage,
@@ -341,6 +344,28 @@ export function OrderCheckoutSheet({
             >
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
               <span>{formError}</span>
+            </div>
+          )}
+
+          {business.is_open_po && (
+            <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+              <CalendarClock
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="font-extrabold text-amber-900">
+                  Pesanan Open PO Tetangga
+                  {(() => {
+                    const remaining = getOpenPoRemaining(business);
+                    if (remaining === null) return '';
+                    return remaining > 0 ? ` · Sisa ${remaining} slot` : ' · Kuota Penuh';
+                  })()}
+                </p>
+                {business.po_schedule && (
+                  <p className="font-semibold text-amber-800">{business.po_schedule}</p>
+                )}
+              </div>
             </div>
           )}
 
@@ -757,9 +782,9 @@ export function OrderCheckoutSheet({
           </section>
 
           {/* 5. Ringkasan Biaya */}
-          <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-canvas p-3.5 text-sm">
+          <div className="space-y-2 rounded-2xl border border-slate-200 bg-canvas p-3.5 text-sm">
             <div className="flex items-center justify-between text-slate-600">
-              <span>Subtotal Produk</span>
+              <span>{isServiceBusiness ? 'Subtotal Jasa' : 'Subtotal Produk'}</span>
               <span className="font-bold text-ink-primary tabular-nums">
                 {formatRupiah(subtotal)}
               </span>
@@ -774,6 +799,15 @@ export function OrderCheckoutSheet({
               </span>
               <span className="font-bold text-brand-700 tabular-nums">
                 {deliveryFee > 0 ? formatRupiah(deliveryFee) : 'Gratis (Rp 0)'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-dashed border-emerald-200 pt-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-bold text-emerald-900">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+                <span>Biaya Aplikasi / Komisi</span>
+              </span>
+              <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 font-extrabold text-brand-700 tabular-nums">
+                Rp 0 (100% ke UMKM)
               </span>
             </div>
           </div>

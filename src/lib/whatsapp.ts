@@ -138,3 +138,78 @@ export function buildOrderWhatsAppUrl(params: {
 
   return `https://wa.me/${normalized}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
+
+/**
+ * Mesin Distribusi Grup WA RT/RW:
+ * Menyusun pesan promo harian / Open PO siap tempel atau langsung kirim ke Grup WA RT, PKK, atau warga.
+ */
+export function buildMerchantGroupPromoMessage(params: {
+  businessName: string;
+  rt: string;
+  rw: string;
+  addressLandmark: string;
+  isOpen: boolean;
+  isOpenPo?: boolean;
+  poSchedule?: string | null;
+  poQuota?: number | null;
+  poBookedCount?: number;
+  hasQris?: boolean;
+  supportsLocalDelivery?: boolean;
+  storeUrl: string;
+  items: Array<{ name: string; price: number; unit_label: string; is_available: boolean }>;
+}): string {
+  const fmt = (n: number) => `Rp ${new Intl.NumberFormat('id-ID').format(n)}`;
+  const availableItems = params.items.filter((i) => i.is_available).slice(0, 6);
+  const headerTag = params.isOpenPo
+    ? 'OPEN PO TETANGGA'
+    : params.isOpen
+      ? 'BUKA HARI INI'
+      : 'INFO TOKO WARGA';
+
+  const lines: string[] = [
+    `*[${headerTag}] ${params.businessName.trim()}*`,
+    `RT ${params.rt} / RW ${params.rw} · Kelurahan Meruya Utara`,
+    `Lokasi: ${params.addressLandmark.trim()}`,
+  ];
+
+  if (params.isOpenPo) {
+    lines.push('');
+    if (params.poSchedule?.trim()) {
+      lines.push(`Jadwal PO: *${params.poSchedule.trim()}*`);
+    }
+    if (typeof params.poQuota === 'number' && params.poQuota > 0) {
+      const remaining = Math.max(0, params.poQuota - (params.poBookedCount ?? 0));
+      lines.push(
+        remaining > 0
+          ? `Kuota tersisa: *${remaining} dari ${params.poQuota} slot*`
+          : `Kuota PO saat ini: *Penuh (${params.poQuota}/${params.poQuota})*`
+      );
+    }
+  }
+
+  if (availableItems.length > 0) {
+    lines.push('');
+    lines.push('*Menu / Layanan Tersedia (Harga Asli Warung, 0% Komisi):*');
+    for (const item of availableItems) {
+      lines.push(`• ${item.name} — *${fmt(item.price)}*/${item.unit_label}`);
+    }
+  }
+
+  const perks: string[] = ['Ambil Sendiri Rp 0'];
+  if (params.supportsLocalDelivery !== false) perks.push('Antar Ojek Warga mulai Rp 3.000');
+  if (params.hasQris) perks.push('Bisa QRIS Asli / Tunai');
+
+  lines.push('');
+  lines.push(`Layanan: ${perks.join(' · ')}`);
+  lines.push('Pesan langsung tanpa install aplikasi (0% komisi untuk warga):');
+  lines.push(params.storeUrl);
+
+  return lines.join('\n');
+}
+
+/**
+ * Membuka aplikasi WhatsApp dengan pesan siap pilih tujuan (Grup WA RT / RW / PKK / Status).
+ */
+export function buildWhatsAppShareUrl(message: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(message)}`;
+}

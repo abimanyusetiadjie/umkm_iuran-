@@ -26,6 +26,7 @@ import {
   formatRupiah,
   inferBusinessType,
 } from '../lib/commerce';
+import { getOpenPoRemaining } from '../lib/communityAnalytics';
 import {
   buildGoogleMapsSearchUrl,
   getRwAreaHint,
@@ -221,6 +222,8 @@ export function BusinessDetailPage() {
   const businessTypeMeta = BUSINESS_TYPE_META[businessType];
   const rwAreaHint = getRwAreaHint(business?.rw);
   const isStoreOpen = business?.is_open !== false;
+  const isOpenPo = Boolean(business?.is_open_po);
+  const poRemaining = business ? getOpenPoRemaining(business) : null;
   const prepMinutes = business?.estimated_prep_minutes ?? 15;
   const [isDescExpanded, setIsDescExpanded] = useState(false);
 
@@ -593,6 +596,51 @@ export function BusinessDetailPage() {
                     <span>Toko sedang tutup — pesan via WA atau cek kembali nanti.</span>
                   </div>
                 )}
+
+                {/* Kartu Khusus Fitur Hyperlocal: Open PO Tetangga */}
+                {isOpenPo && (
+                  <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50/75 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-950 uppercase">
+                        <SolarIcon name="clock-circle-bold-duotone" size={16} className="text-amber-600" />
+                        <span>Open PO Tetangga</span>
+                      </span>
+                      {poRemaining !== null && typeof business.po_quota === 'number' && (
+                        <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-extrabold text-white tabular-nums">
+                          {poRemaining > 0 ? `Sisa ${poRemaining}/${business.po_quota}` : 'Kuota Penuh'}
+                        </span>
+                      )}
+                    </div>
+                    {business.po_schedule && (
+                      <p className="text-xs font-bold text-amber-900">{business.po_schedule}</p>
+                    )}
+                    {typeof business.po_quota === 'number' && business.po_quota > 0 && (
+                      <div className="space-y-1">
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-amber-200/70">
+                          <div
+                            className="h-full rounded-full bg-amber-500 transition-all"
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.round(((business.po_booked_count ?? 0) / business.po_quota) * 100)
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                        <p className="text-[11px] font-semibold text-amber-800">
+                          {business.po_booked_count ?? 0} dari {business.po_quota} slot sudah dipesan
+                          warga · 0% komisi
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Lencana Transparansi 0% Komisi Warga */}
+                <div className="flex items-center gap-2 rounded-xl bg-brand-50/70 px-3 py-2 text-xs font-bold text-brand-700">
+                  <SolarIcon name="verified-check-bold-duotone" size={17} className="shrink-0" />
+                  <span>Harga Asli Warung · 0% Komisi Platform (100% untuk UMKM Warga)</span>
+                </div>
 
                 {/* 3 Visual Mini-Badge Layanan (Ambil · Ojek · Kirim Ojek) */}
                 <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">

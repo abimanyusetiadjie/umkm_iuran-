@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
+  CalendarClock,
   CheckCircle2,
   Copy,
   Download,
   FileSpreadsheet,
   Package,
+  PiggyBank,
   QrCode,
   RefreshCw,
+  ShieldCheck,
   Star,
   Store,
   Trash2,
@@ -24,6 +27,7 @@ import {
 } from '../../lib/commerce';
 import {
   computeBestSellerItems,
+  computeCommunitySavings,
   computeProductVsServiceStats,
   computeTopTransactions,
   filterOrdersByPeriod,
@@ -226,6 +230,9 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
           ? storeReviews.reduce((s, r) => s + r.rating, 0) / storeReviews.length
           : null;
 
+    const openPoCount = approvedBusinesses.filter((b) => Boolean(b.is_open_po)).length;
+    const communitySavings = computeCommunitySavings(totalGmv, 0.25);
+
     return {
       coveredRw,
       qrisCount,
@@ -236,6 +243,8 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
       totalGmv,
       avgRating,
       reviewTotalCount: storeReviews.length + itemReviews.length,
+      openPoCount,
+      communitySavings,
     };
   }, [approvedBusinesses, businesses, periodOrders, rwSummary, storeReviews, itemReviews]);
 
@@ -266,16 +275,19 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
     const text = [
       `*Peta Link Resmi 3 Role UMKM Warga — ${KELURAHAN_PROFILE.name}*`,
       ``,
-      `1. *Warga / Pembeli (Belanja & Dashboard 0-Login):*`,
-      `• Katalog: ${origin}/`,
-      `• Dashboard Pembeli: ${origin}/pembeli`,
+      `Gerbang Masuk / Daftar Akun 3 Role:`,
+      `• Login & Registrasi: ${origin}/masuk`,
       ``,
-      `2. *Penjual / Pelaku Usaha (Kelola Toko, Menu & Pesanan):*`,
+      `1. *Warga / Pembeli (Belanja, Lacak & Favorit):*`,
+      `• Katalog Publik: ${origin}/`,
+      `• Akun & Dashboard Pembeli: ${origin}/pembeli`,
+      ``,
+      `2. *Penjual / Pelaku Usaha (Seller Center):*`,
       `• Dashboard Penjual: ${origin}/toko`,
       `• Daftar UMKM Baru: ${origin}/daftar`,
       ``,
-      `3. *Admin Pengelola / Pengurus RT-RW (Community Dashboard):*`,
-      `• Panel Admin: ${origin}/admin`,
+      `3. *Admin Pengelola / Pengurus RT-RW:*`,
+      `• Community Dashboard & Moderasi: ${origin}/admin`,
     ].join('\n');
 
     try {
@@ -415,6 +427,73 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
               ? `${metrics.reviewTotalCount} ulasan warga`
               : 'Belum ada ulasan'}
           </p>
+        </div>
+      </section>
+
+      {/* 1B. KALKULATOR DAMPAK EKONOMI LOKAL (0% KOMISI · PENGABDIAN MASYARAKAT) */}
+      <section
+        aria-labelledby="dampak-ekonomi-heading"
+        className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>0% Komisi Platform · 100% untuk Warga</span>
+            </span>
+            <h3
+              id="dampak-ekonomi-heading"
+              className="mt-1.5 text-base font-extrabold text-ink-primary"
+            >
+              Dampak Ekonomi Sirkular {KELURAHAN_PROFILE.name}
+            </h3>
+          </div>
+          <span className="text-xs font-bold text-emerald-900">
+            Periode: {PERIOD_LABELS[period]}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className="rounded-xl border border-emerald-200 bg-surface p-3.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-brand-700">
+              <PiggyBank className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Estimasi Komisi Dihemat UMKM</span>
+            </div>
+            <p className="mt-1.5 text-xl font-extrabold text-brand-700 tabular-nums">
+              {formatRupiah(metrics.communitySavings.estimatedCommissionSaved)}
+            </p>
+            <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
+              Tidak terpotong komisi {metrics.communitySavings.commissionRatePercent}% aplikator
+              besar, utuh masuk kantong pelaku usaha.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-surface p-3.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-ink-primary">
+              <TrendingUp className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+              <span>Perputaran Ekonomi Lokal</span>
+            </div>
+            <p className="mt-1.5 text-xl font-extrabold text-ink-primary tabular-nums">
+              {formatRupiah(metrics.communitySavings.totalGmv)}
+            </p>
+            <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
+              {metrics.communitySavings.retainedByUmkmPercent}% nilai belanja warga berputar kembali
+              di RT/RW setempat.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+              <CalendarClock className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+              <span>UMKM Open PO Tetangga</span>
+            </div>
+            <p className="mt-1.5 text-xl font-extrabold text-amber-900 tabular-nums">
+              {metrics.openPoCount} toko aktif
+            </p>
+            <p className="mt-0.5 text-[11px] leading-snug text-amber-900/80">
+              Pre-order masakan rumahan &amp; jadwal jasa terjadwal yang bebas tenggelam di Grup WA.
+            </p>
+          </div>
         </div>
       </section>
 

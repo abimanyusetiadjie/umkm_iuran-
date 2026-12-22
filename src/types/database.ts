@@ -55,6 +55,11 @@ export interface Business {
   estimated_prep_minutes?: number;
   rating_avg?: number | null;
   rating_count?: number;
+  // Fitur Hyperlocal: Open PO Tetangga (Pre-Order Masakan Rumahan & Jadwal Jasa)
+  is_open_po?: boolean;
+  po_schedule?: string | null;
+  po_quota?: number | null;
+  po_booked_count?: number;
   categories?: Pick<Category, 'id' | 'name' | 'slug' | 'icon'>;
 }
 
@@ -226,4 +231,8 @@ export interface MerchantSessionProfile {
   supports_local_delivery: boolean;
   supports_customer_courier: boolean;
   estimated_prep_minutes: number;
+  is_open_po?: boolean;
+  po_schedule?: string | null;
+  po_quota?: number | null;
+  po_booked_count?: number;
 }

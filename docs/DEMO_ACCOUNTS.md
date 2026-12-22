@@ -22,18 +22,29 @@ Aplikasi **UMKM Warga Kelurahan Meruya Utara** kini menerapkan **1 Sistem Login 
 
 ---
 
-## 2. Alur Demo 5 Menit di Depan Dosen
+## 2. Peta 3 Ruang URL Terisolasi (1 Domain Utama, 3 UI Berbeda)
 
-1. **Publik / Guest (`/`):** Tunjukkan katalog mobile-first yang bersih tanpa login — foto makanan bersih tanpa tumpukan badge, filter Produk/Jasa & RW 01–11, klik salah satu toko (`/usaha/...`).
+| Role Pengguna | URL Utama | Karakter Tampilan (UI) | Akses & Keamanan |
+|---|---|---|---|
+| **Gerbang Login 3 Role** | `/masuk` | Layar Masuk & Daftar Akun (Pembeli / Penjual) | 1 Pintu Resmi — otomatis mengarahkan ke dashboard sesuai role |
+| **1. Pembeli / Warga** | `/`, `/usaha/:slug`, `/pesanan`, `/favorit`, `/pembeli` | Mobile Marketplace (`max-w-md`) · Bottom Bar 4 tab (`Beranda · Pesanan · Favorit · Akun`) | Guest browsing di `/`; login Pembeli untuk sinkron Favorit, Pesanan & Ulasan |
+| **2. Penjual UMKM** | `/toko` *(+ `/daftar` untuk daftar usaha)* | Seller Center (`max-w-md`) · Header hijau solid · Bottom Bar 4 tab (`Pesanan · Menu · Performa · Toko`) | Login akun `seller` (atau fallback No. WA + PIN 6 angka di `/toko?mode=pin`) |
+| **3. Admin Pengelola** | `/admin` | Web Dashboard Lebar (`max-w-6xl`) · Sidebar kiri desktop + Grafik & CSV | Ketat RBAC (`role = 'admin'`) — role lain otomatis ditolak & dialihkan |
+
+---
+
+## 3. Alur Demo 5 Menit di Depan Dosen (Termasuk 3 Fitur Pembeda Hyperlocal)
+
+1. **Publik / Guest (`/`):** Tunjukkan katalog mobile-first yang bersih tanpa login — foto makanan bersih tanpa tumpukan badge, chip filter **`Open PO`** (Pre-Order masakan rumahan), filter Produk/Jasa & RW 01–11. Buka toko → tunjukkan strip **0% Komisi Platform (100% untuk UMKM)** & saat Checkout muncul baris **`Biaya Aplikasi / Komisi: Rp 0 (100% ke UMKM)`**.
 2. **Login sebagai Pembeli (`/masuk` → `pembeli.demo@meruyautara.id`):**
    - Otomatis masuk **UI Pembeli** (`/pembeli` & Bottom Bar: `Beranda · Pesanan · Favorit · Akun`).
    - Tunjukkan riwayat pesanan lintas perangkat (`/pesanan`), tombol **Beri Rating ★** per item produk/jasa, daftar **Ulasan Saya**, dan **UMKM Favorit**.
    - Tunjukkan proteksi RBAC: bila mencoba membuka `/admin`, sistem menolak akses dan mengarahkan kembali ke dashboard Pembeli.
 3. **Keluar → Login sebagai Penjual UMKM (`/masuk` → `penjual.demo@meruyautara.id`):**
    - Otomatis masuk **UI Seller Center** (`/toko`) dengan 4 tab khusus Penjual: **`Pesanan` · `Menu` · `Performa` · `Toko`**.
-   - Tunjukkan sakelar 1-ketuk `BUKA / TUTUP`, proses pesanan masuk, kelola menu & foto, tab **Performa** (omzet, Top Menu Terlaris, ulasan pelanggan), serta tab **Toko** (QRIS asli & Poster QR siap cetak).
+   - Tunjukkan sakelar 1-ketuk `BUKA / TUTUP`, tombol 1-ketuk **"Sebar Menu ke Grup WA RT"** (langsung membentuk pesan cantik harga asli warung 0% komisi + link PWA toko), tab **Performa** (omzet, Top Menu Terlaris, ulasan pelanggan), serta tab **Toko** (**Mode Open PO Tetangga** dengan jadwal & kuota, QRIS asli, & Poster QR siap cetak).
 4. **Keluar → Login sebagai Admin Pengelola (`/masuk` → email Admin):**
    - Otomatis masuk **UI Admin Web Dashboard Lebar (`/admin`)** dengan sidebar kiri:
-     - **Community Dashboard:** Grafik Donut **Produk vs Jasa**, **Laporan Transaksi Nominal Terbesar** (+ CSV), **Laporan Item Best Seller** (+ filter Produk/Jasa & CSV), dan sebaran RW 01–11.
+     - **Community Dashboard:** Kartu **Dampak Ekonomi Sirkular (Estimasi Komisi 25% yang Dihemat UMKM Warga + Jumlah UMKM Open PO)**, Grafik Donut **Produk vs Jasa**, **Laporan Transaksi Nominal Terbesar** (+ CSV), **Laporan Item Best Seller** (+ filter Produk/Jasa & CSV), dan sebaran RW 01–11.
      - **Moderasi UMKM:** ACC/Tolak/Edit/Hapus UMKM + kelola menu.
      - **Semua Pesanan**, **Ulasan Warga**, dan **Tarif Ojek RW**.

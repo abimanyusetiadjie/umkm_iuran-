@@ -686,7 +686,11 @@ BEGIN
   WHERE id = v_order_id;
 
   UPDATE public.businesses
-  SET wa_clicks = wa_clicks + 1
+  SET wa_clicks = wa_clicks + 1,
+      po_booked_count = CASE
+        WHEN COALESCE(is_open_po, false) THEN COALESCE(po_booked_count, 0) + v_items_count
+        ELSE COALESCE(po_booked_count, 0)
+      END
   WHERE id = p_business_id;
 
   RETURN public.get_order_by_code(v_order_code);
@@ -905,7 +909,11 @@ BEGIN
     'supports_pickup', COALESCE(v_biz.supports_pickup, true),
     'supports_local_delivery', COALESCE(v_biz.supports_local_delivery, true),
     'supports_customer_courier', COALESCE(v_biz.supports_customer_courier, true),
-    'estimated_prep_minutes', COALESCE(v_biz.estimated_prep_minutes, 15)
+    'estimated_prep_minutes', COALESCE(v_biz.estimated_prep_minutes, 15),
+    'is_open_po', COALESCE(v_biz.is_open_po, false),
+    'po_schedule', v_biz.po_schedule,
+    'po_quota', v_biz.po_quota,
+    'po_booked_count', COALESCE(v_biz.po_booked_count, 0)
   );
 END;
 $$;
@@ -954,3 +962,117 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.link_seller_store_by_pin(TEXT, TEXT) TO authenticated;
+
+-- 9. FITUR HYPERLOCAL KHAS KOMUNITAS: OPEN PO TETANGGA (PRE-ORDER MASAKAN RUMAHAN & JADWAL JASA)
+ALTER TABLE public.businesses
+  ADD COLUMN IF NOT EXISTS is_open_po BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS po_schedule TEXT,
+  ADD COLUMN IF NOT EXISTS po_quota INTEGER CHECK (po_quota IS NULL OR (po_quota >= 1 AND po_quota <= 1000)),
+  ADD COLUMN IF NOT EXISTS po_booked_count INTEGER NOT NULL DEFAULT 0 CHECK (po_booked_count >= 0);
+
+-- Perbarui `merchant_authenticate` agar ikut mengembalikan status Open PO
+CREATE OR REPLACE FUNCTION public.merchant_authenticate(
+  p_whatsapp TEXT,
+  p_pin TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_biz RECORD;
+BEGIN
+  SELECT b.*
+  INTO v_biz
+  FROM public.businesses b
+  JOIN public.business_merchant_access a ON a.business_id = b.id
+  WHERE b.whatsapp_number = trim(COALESCE(p_whatsapp, ''))
+  ORDER BY b.created_at DESC
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  IF NOT public.verify_merchant_pin(v_biz.id, p_pin) THEN
+    RETURN NULL;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'id', v_biz.id,
+    'slug', v_biz.slug,
+    'name', v_biz.name,
+    'owner_name', v_biz.owner_name,
+    'rw', v_biz.rw,
+    'rt', v_biz.rt,
+    'address_landmark', v_biz.address_landmark,
+    'whatsapp_number', v_biz.whatsapp_number,
+    'open_hours', v_biz.open_hours,
+    'price_range', v_biz.price_range,
+    'description', v_biz.description,
+    'business_type', COALESCE(v_biz.business_type, 'product'),
+    'image_url', v_biz.image_url,
+    'image_path', v_biz.image_path,
+    'status', v_biz.status,
+    'is_open', COALESCE(v_biz.is_open, true),
+    'qris_image_url', v_biz.qris_image_url,
+    'qris_image_path', v_biz.qris_image_path,
+    'supports_pickup', COALESCE(v_biz.supports_pickup, true),
+    'supports_local_delivery', COALESCE(v_biz.supports_local_delivery, true),
+    'supports_customer_courier', COALESCE(v_biz.supports_customer_courier, true),
+    'estimated_prep_minutes', COALESCE(v_biz.estimated_prep_minutes, 15),
+    'is_open_po', COALESCE(v_biz.is_open_po, false),
+    'po_schedule', v_biz.po_schedule,
+    'po_quota', v_biz.po_quota,
+    'po_booked_count', COALESCE(v_biz.po_booked_count, 0)
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.merchant_authenticate(TEXT, TEXT) TO anon, authenticated;
+
+-- RPC Pengaturan Open PO Tetangga (diakses oleh Penjual Auth `owner_user_id`, Admin, atau PIN 6 angka)
+CREATE OR REPLACE FUNCTION public.merchant_update_open_po(
+  p_business_id UUID,
+  p_pin TEXT,
+  p_is_open_po BOOLEAN,
+  p_po_schedule TEXT DEFAULT NULL,
+  p_po_quota INTEGER DEFAULT NULL,
+  p_po_booked_count INTEGER DEFAULT 0
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  IF NOT public.verify_merchant_pin(p_business_id, p_pin) THEN
+    RAISE EXCEPTION 'Akses penjual tidak valid.';
+  END IF;
+
+  UPDATE public.businesses
+  SET is_open_po = COALESCE(p_is_open_po, false),
+      po_schedule = NULLIF(left(trim(COALESCE(p_po_schedule, '')), 120), ''),
+      po_quota = CASE
+        WHEN p_po_quota IS NOT NULL AND p_po_quota >= 1 THEN LEAST(1000, p_po_quota)
+        ELSE NULL
+      END,
+      po_booked_count = GREATEST(0, COALESCE(p_po_booked_count, 0)),
+      updated_at = now()
+  WHERE id = p_business_id;
+
+  RETURN FOUND;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.merchant_update_open_po(UUID, TEXT, BOOLEAN, TEXT, INTEGER, INTEGER) TO anon, authenticated;
+
+-- Aktifkan 1 contoh Open PO Tetangga pada toko demo Kue Basah agar langsung terlihat saat presentasi
+UPDATE public.businesses
+SET is_open_po = true,
+    po_schedule = 'Pengantaran Minggu Pagi · Tutup PO Sabtu 18.00',
+    po_quota = 20,
+    po_booked_count = 7
+WHERE slug LIKE '%kue-basah%'
+  AND COALESCE(is_open_po, false) = false;

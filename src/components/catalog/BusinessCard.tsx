@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { inferBusinessType } from '../../lib/commerce';
+import { getOpenPoRemaining } from '../../lib/communityAnalytics';
 import type { Business } from '../../types/database';
 import { SolarIcon } from '../ui/SolarIcon';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
@@ -36,6 +37,8 @@ export function BusinessCard({
   const hasRating = (business.rating_count ?? 0) > 0 && typeof business.rating_avg === 'number';
   const isOpen = business.is_open !== false;
   const hasQris = Boolean(business.qris_image_url);
+  const isOpenPo = Boolean(business.is_open_po);
+  const poRemaining = getOpenPoRemaining(business);
   const supportsDelivery = business.supports_local_delivery !== false;
   const prepMinutes = business.estimated_prep_minutes ?? 15;
 
@@ -164,9 +167,17 @@ export function BusinessCard({
                   QRIS
                 </span>
               )}
+
+              {isOpenPo && (
+                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] leading-none font-extrabold text-amber-900">
+                  {poRemaining !== null ? `OPEN PO · Sisa ${poRemaining}` : 'OPEN PO'}
+                </span>
+              )}
             </div>
 
-            <p className="mt-1 truncate text-xs text-slate-500">{business.address_landmark}</p>
+            <p className="mt-1 truncate text-xs text-slate-500">
+              {isOpenPo && business.po_schedule ? business.po_schedule : business.address_landmark}
+            </p>
           </Link>
         </div>
 
@@ -200,7 +211,13 @@ export function BusinessCard({
               ].join(' ')}
             >
               <span>
-                {!isOpen ? 'Lihat' : businessType === 'service' ? 'Pesan Jasa' : 'Pesan'}
+                {!isOpen
+                  ? 'Lihat'
+                  : isOpenPo
+                    ? 'Ikut PO'
+                    : businessType === 'service'
+                      ? 'Pesan Jasa'
+                      : 'Pesan'}
               </span>
             </Link>
           </div>

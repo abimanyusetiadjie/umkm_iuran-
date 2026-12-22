@@ -51,6 +51,43 @@ export interface BestSellerItemEntry {
   orderCount: number;
 }
 
+export interface CommunitySavingsSummary {
+  totalGmv: number;
+  estimatedCommissionSaved: number;
+  commissionRatePercent: number;
+  retainedByUmkmPercent: number;
+}
+
+/**
+ * Menghitung estimasi komisi platform yang berhasil dihemat oleh pelaku UMKM warga
+ * karena aplikasi menerapkan 0% komisi (dibanding rata-rata potongan 25% aplikator besar).
+ */
+export function computeCommunitySavings(
+  totalGmv: number,
+  commercialCommissionRate = 0.25
+): CommunitySavingsSummary {
+  const safeGmv = Math.max(0, Math.round(totalGmv));
+  const safeRate = Math.max(0, Math.min(1, commercialCommissionRate));
+  return {
+    totalGmv: safeGmv,
+    estimatedCommissionSaved: Math.round(safeGmv * safeRate),
+    commissionRatePercent: Math.round(safeRate * 100),
+    retainedByUmkmPercent: 100,
+  };
+}
+
+/**
+ * Menghitung sisa kuota Open PO Tetangga (mengembalikan null jika tanpa batas kuota / bukan Open PO).
+ */
+export function getOpenPoRemaining(
+  business: Pick<Business, 'is_open_po' | 'po_quota' | 'po_booked_count'>
+): number | null {
+  if (!business.is_open_po) return null;
+  if (typeof business.po_quota !== 'number' || business.po_quota <= 0) return null;
+  const booked = Math.max(0, business.po_booked_count ?? 0);
+  return Math.max(0, business.po_quota - booked);
+}
+
 /**
  * Menyaring daftar pesanan berdasarkan rentang waktu Community Dashboard.
  */

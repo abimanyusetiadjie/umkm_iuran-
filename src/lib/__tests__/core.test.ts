@@ -8,14 +8,18 @@ import {
 } from '../commerce';
 import {
   computeBestSellerItems,
+  computeCommunitySavings,
   computeProductVsServiceStats,
   computeTopTransactions,
   filterOrdersByPeriod,
+  getOpenPoRemaining,
 } from '../communityAnalytics';
 import { getRtOptionsForRw, KELURAHAN_PROFILE, RW_OPTIONS } from '../kelurahan';
 import { slugify } from '../slugify';
 import {
+  buildMerchantGroupPromoMessage,
   buildOrderWhatsAppUrl,
+  buildWhatsAppShareUrl,
   buildWhatsAppUrl,
   isValidWhatsAppNumber,
   normalizeWhatsAppNumber,
@@ -344,5 +348,47 @@ describe('Analitik Community Dashboard (Produk vs Jasa, Transaksi Terbesar & Bes
     expect(filterOrdersByPeriod(sampleOrders, 'all', now)).toHaveLength(4);
     expect(filterOrdersByPeriod(sampleOrders, 'today', now)).toHaveLength(2);
     expect(filterOrdersByPeriod(sampleOrders, '7d', now)).toHaveLength(4);
+  });
+
+  it('menghitung penghematan komisi 0% warga, sisa kuota Open PO, dan pesan Grup WA RT', () => {
+    const savings = computeCommunitySavings(1000000, 0.25);
+    expect(savings.estimatedCommissionSaved).toBe(250000);
+    expect(savings.commissionRatePercent).toBe(25);
+    expect(savings.retainedByUmkmPercent).toBe(100);
+
+    expect(
+      getOpenPoRemaining({ is_open_po: true, po_quota: 20, po_booked_count: 7 })
+    ).toBe(13);
+    expect(
+      getOpenPoRemaining({ is_open_po: true, po_quota: 10, po_booked_count: 15 })
+    ).toBe(0);
+    expect(
+      getOpenPoRemaining({ is_open_po: false, po_quota: 20, po_booked_count: 7 })
+    ).toBeNull();
+
+    const promo = buildMerchantGroupPromoMessage({
+      businessName: 'Kue Basah Ibu Wati',
+      rt: '03',
+      rw: '04',
+      addressLandmark: 'Jl. Meruya Utara Raya No. 12',
+      isOpen: true,
+      isOpenPo: true,
+      poSchedule: 'Pengantaran Minggu Pagi · Tutup PO Sabtu 18.00',
+      poQuota: 20,
+      poBookedCount: 7,
+      hasQris: true,
+      supportsLocalDelivery: true,
+      storeUrl: 'https://layanan-warga-meruya-utara.vercel.app/usaha/kue-basah-dm03',
+      items: [
+        { name: 'Risoles Mayo (Isi 5)', price: 15000, unit_label: 'kotak', is_available: true },
+        { name: 'Kue Lumpur (Habis)', price: 12000, unit_label: 'kotak', is_available: false },
+      ],
+    });
+    expect(promo).toContain('[OPEN PO TETANGGA] Kue Basah Ibu Wati');
+    expect(promo).toContain('13 dari 20 slot');
+    expect(promo).toContain('Risoles Mayo (Isi 5)');
+    expect(promo).not.toContain('Kue Lumpur (Habis)');
+    expect(promo).toContain('0% Komisi');
+    expect(buildWhatsAppShareUrl(promo).startsWith('https://wa.me/?text=')).toBe(true);
   });
 });

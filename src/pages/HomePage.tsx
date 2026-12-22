@@ -84,6 +84,7 @@ export function HomePage() {
     return jenis === 'product' || jenis === 'service' ? jenis : 'all';
   });
   const [onlyQris, setOnlyQris] = useState<boolean>(() => searchParams.get('qris') === '1');
+  const [onlyOpenPo, setOnlyOpenPo] = useState<boolean>(() => searchParams.get('po') === '1');
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => getFavoriteBusinessIds());
   const [recentSearches, setRecentSearches] = useState<string[]>(() => getRecentSearches());
 
@@ -111,6 +112,7 @@ export function HomePage() {
     if (onlyOpen) nextParams.set('buka', '1');
     if (selectedBusinessType !== 'all') nextParams.set('jenis', selectedBusinessType);
     if (onlyQris) nextParams.set('qris', '1');
+    if (onlyOpenPo) nextParams.set('po', '1');
 
     if (nextParams.toString() !== searchParams.toString()) {
       setSearchParams(nextParams, { replace: true });
@@ -124,6 +126,7 @@ export function HomePage() {
     onlyOpen,
     selectedBusinessType,
     onlyQris,
+    onlyOpenPo,
     searchParams,
     setSearchParams,
   ]);
@@ -191,10 +194,11 @@ export function HomePage() {
       selectedRt ||
       onlyOpen ||
       selectedBusinessType !== 'all' ||
-      onlyQris
+      onlyQris ||
+      onlyOpenPo
   );
 
-  // Filter buka/jenis/QRIS & urutkan toko BUKA terlebih dahulu agar warga tidak kecewa
+  // Filter buka/jenis/QRIS/Open PO & urutkan toko BUKA terlebih dahulu agar warga tidak kecewa
   const displayedBusinesses = useMemo(() => {
     const filtered = businesses.filter((item) => {
       if (onlyOpen && item.is_open === false) return false;
@@ -202,6 +206,7 @@ export function HomePage() {
         return false;
       }
       if (onlyQris && !item.qris_image_url) return false;
+      if (onlyOpenPo && !item.is_open_po) return false;
       return true;
     });
 
@@ -212,7 +217,7 @@ export function HomePage() {
       if (sortMode === 'popular') return b.wa_clicks - a.wa_clicks;
       return 0;
     });
-  }, [businesses, sortMode, onlyOpen, selectedBusinessType, onlyQris]);
+  }, [businesses, sortMode, onlyOpen, selectedBusinessType, onlyQris, onlyOpenPo]);
 
   const openStoreCount = useMemo(
     () => businesses.filter((b) => b.is_open !== false).length,
@@ -246,6 +251,7 @@ export function HomePage() {
     setOnlyOpen(false);
     setSelectedBusinessType('all');
     setOnlyQris(false);
+    setOnlyOpenPo(false);
   }, []);
 
   const handleToggleFavorite = useCallback(
@@ -500,6 +506,21 @@ export function HomePage() {
             >
               <SolarIcon name="settings-bold-duotone" size={16} />
               <span>Jasa</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOnlyOpenPo((prev) => !prev)}
+              aria-pressed={onlyOpenPo}
+              className={[
+                'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+                onlyOpenPo
+                  ? 'bg-amber-500 text-white'
+                  : 'bg-amber-50 text-amber-900 hover:bg-amber-100',
+              ].join(' ')}
+            >
+              <SolarIcon name="clock-circle-bold-duotone" size={16} />
+              <span>Open PO</span>
             </button>
 
             <button
