@@ -1147,29 +1147,18 @@ export function MerchantDashboardPage() {
     <MobileShell>
       <div className="animate-page-enter flex min-h-dvh flex-col bg-canvas">
         {merchant ? (
-          /* Header Mode Penjual / Seller Center yang kontras & terpisah dari Mode Pembeli */
-          <header className="sticky top-0 z-20 border-b border-emerald-700/30 bg-brand-700 px-4 pt-[max(0.65rem,env(safe-area-inset-top))] pb-3 text-white">
-            <div className="flex items-center justify-between gap-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
-                  <SolarIcon name="shop-2-bold-duotone" size={23} />
+          /* Header Mode Penjual / Seller Center yang kontras & lega di layar 360px–375px */
+          <header className="sticky top-0 z-20 border-b border-emerald-700/30 bg-brand-700 px-3.5 pt-[max(0.65rem,env(safe-area-inset-top))] pb-3 text-white">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+                  <SolarIcon name="shop-2-bold-duotone" size={20} />
                 </span>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] leading-none font-extrabold tracking-wide whitespace-nowrap uppercase">
-                      Mode Penjual
-                    </span>
-                    <span
-                      className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] leading-none font-extrabold whitespace-nowrap ${
-                        merchant.is_open
-                          ? 'bg-emerald-300 text-emerald-950'
-                          : 'bg-rose-200 text-rose-950'
-                      }`}
-                    >
-                      {merchant.is_open ? 'BUKA' : 'TUTUP'}
-                    </span>
-                  </div>
-                  <h1 className="mt-1 truncate text-base font-extrabold text-white">
+                <div className="min-w-0 flex-1">
+                  <span className="inline-block rounded bg-white/20 px-1.5 py-0.5 text-[10px] leading-none font-extrabold tracking-wide whitespace-nowrap uppercase">
+                    Seller Center
+                  </span>
+                  <h1 className="mt-0.5 truncate text-sm font-extrabold text-white min-[375px]:text-[15px]">
                     {merchant.name}
                   </h1>
                 </div>
@@ -1182,7 +1171,7 @@ export function MerchantDashboardPage() {
                   aria-label={soundEnabled ? 'Senyapkan suara notifikasi' : 'Aktifkan suara notifikasi'}
                   title={soundEnabled ? 'Suara Notifikasi Aktif' : 'Suara Disenyapkan'}
                   className={[
-                    'inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors cursor-pointer',
+                    'inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors cursor-pointer',
                     soundEnabled
                       ? 'bg-emerald-300 text-emerald-950 hover:bg-emerald-200'
                       : 'bg-white/15 text-white/75 hover:bg-white/25',
@@ -1190,7 +1179,7 @@ export function MerchantDashboardPage() {
                 >
                   <SolarIcon
                     name={soundEnabled ? 'volume-loud-bold-duotone' : 'volume-cross-bold-duotone'}
-                    size={19}
+                    size={17}
                   />
                 </button>
                 <button
@@ -1199,11 +1188,11 @@ export function MerchantDashboardPage() {
                   onClick={() => void loadMerchantWorkspace(merchant, activePin, false)}
                   aria-label="Muat ulang pesanan dan menu"
                   title="Muat ulang"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 cursor-pointer"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 cursor-pointer"
                 >
                   <SolarIcon
                     name="refresh-bold-duotone"
-                    size={19}
+                    size={17}
                     className={isLoadingData ? 'animate-spin' : ''}
                   />
                 </button>
@@ -1211,18 +1200,18 @@ export function MerchantDashboardPage() {
                   to="/"
                   aria-label="Lihat Katalog Publik"
                   title="Lihat Katalog"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
                 >
-                  <SolarIcon name="square-top-down-bold-duotone" size={18} />
+                  <SolarIcon name="square-top-down-bold-duotone" size={17} />
                 </Link>
                 <button
                   type="button"
                   onClick={() => void handleLogout()}
                   aria-label="Keluar dari Seller Center"
                   title="Keluar Toko"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-rose-500/90 text-white transition-colors hover:bg-rose-600 cursor-pointer"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-rose-500/90 text-white transition-colors hover:bg-rose-600 cursor-pointer"
                 >
-                  <SolarIcon name="logout-2-bold-duotone" size={19} />
+                  <SolarIcon name="logout-2-bold-duotone" size={17} />
                 </button>
               </div>
             </div>
