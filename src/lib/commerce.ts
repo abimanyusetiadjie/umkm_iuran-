@@ -1,10 +1,59 @@
 import type {
+  BusinessType,
   DeliveryTariff,
   FulfillmentType,
   OrderPaymentMethod,
   OrderPaymentStatus,
   OrderStatus,
 } from '../types/database';
+
+const SERVICE_CATEGORY_SLUGS = new Set(['jasa-servis', 'jahit-fashion', 'kesehatan-les']);
+
+export const BUSINESS_TYPE_META: Record<
+  BusinessType,
+  { label: string; fullLabel: string; badgeClass: string }
+> = {
+  product: {
+    label: 'Produk',
+    fullLabel: 'Produk (Makanan / Barang)',
+    badgeClass: 'bg-brand-50 text-brand-700',
+  },
+  service: {
+    label: 'Jasa',
+    fullLabel: 'Jasa (Servis / Layanan)',
+    badgeClass: 'bg-indigo-50 text-indigo-700',
+  },
+};
+
+export function inferBusinessTypeByCategorySlug(slug?: string | null): BusinessType {
+  if (slug && SERVICE_CATEGORY_SLUGS.has(slug.toLowerCase())) {
+    return 'service';
+  }
+  return 'product';
+}
+
+export function inferBusinessType(business: {
+  business_type?: BusinessType | null;
+  categories?: { slug?: string | null; name?: string | null } | null;
+}): BusinessType {
+  if (business.business_type === 'product' || business.business_type === 'service') {
+    return business.business_type;
+  }
+  if (business.categories?.slug) {
+    return inferBusinessTypeByCategorySlug(business.categories.slug);
+  }
+  const catName = (business.categories?.name ?? '').toLowerCase();
+  if (
+    catName.includes('jasa') ||
+    catName.includes('servis') ||
+    catName.includes('jahit') ||
+    catName.includes('les') ||
+    catName.includes('bimbel')
+  ) {
+    return 'service';
+  }
+  return 'product';
+}
 
 export function formatRupiah(amount: number): string {
   const abs = Math.abs(Math.round(amount));

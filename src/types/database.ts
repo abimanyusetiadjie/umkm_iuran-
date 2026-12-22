@@ -1,4 +1,5 @@
 export type BusinessStatus = 'pending' | 'approved' | 'rejected';
+export type BusinessType = 'product' | 'service';
 
 export interface Category {
   id: string;
@@ -29,6 +30,7 @@ export interface Business {
   created_at: string;
   updated_at: string;
   // Kolom Commerce UMKM (optional di type agar tetap aman bila SQL migrasi belum dijalankan)
+  business_type?: BusinessType;
   is_open?: boolean;
   qris_image_url?: string | null;
   qris_image_path?: string | null;
@@ -57,6 +59,7 @@ export interface NewBusinessPayload {
   image_path: string;
   status: 'pending';
   wa_clicks: 0;
+  business_type?: BusinessType;
   is_open?: boolean;
   qris_image_url?: string | null;
   qris_image_path?: string | null;
@@ -77,6 +80,8 @@ export interface BusinessItem {
   image_path: string | null;
   is_available: boolean;
   sort_order: number;
+  rating_avg?: number | null;
+  rating_count?: number;
   created_at: string;
   updated_at: string;
 }
@@ -139,6 +144,18 @@ export interface OrderReview {
   created_at: string;
 }
 
+export interface ItemReview {
+  id: string;
+  order_id: string;
+  business_id: string;
+  business_item_id: string | null;
+  item_name: string;
+  reviewer_name: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+}
+
 export interface OrderRecord {
   id: string;
   order_code: string;
@@ -166,6 +183,7 @@ export interface OrderRecord {
   business?: OrderBusinessSummary;
   items: OrderItem[];
   review?: OrderReview | null;
+  item_reviews?: ItemReview[];
 }
 
 export interface MerchantSessionProfile {
@@ -180,6 +198,7 @@ export interface MerchantSessionProfile {
   open_hours: string | null;
   price_range?: string | null;
   description?: string | null;
+  business_type?: BusinessType;
   image_url: string;
   image_path?: string | null;
   status: BusinessStatus;

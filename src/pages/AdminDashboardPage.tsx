@@ -132,7 +132,9 @@ export function AdminDashboardPage() {
   usePageTitle('Panel Pengurus RT/RW');
   const { categories } = useCategories();
 
-  const [adminModule, setAdminModule] = useState<'umkm' | 'orders' | 'tariffs' | 'analytics'>('umkm');
+  const [adminModule, setAdminModule] = useState<'analytics' | 'umkm' | 'orders' | 'tariffs'>(
+    'analytics'
+  );
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [activeTab, setActiveTab] = useState<BusinessStatus>('pending');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -392,12 +394,26 @@ export function AdminDashboardPage() {
           qrisPatch = { qris_image_url: qrisPub.publicUrl, qris_image_path: nextQrisPath };
         }
 
-        const { data, error: updateError } = await supabase
+        let { data, error: updateError } = await supabase
           .from('businesses')
           .update({ ...textFields, ...imagePatch, ...qrisPatch })
           .eq('id', businessId)
           .select('*, categories(id, name, slug, icon)')
           .single();
+
+        // Fallback aman jika kolom business_type (v1.1) belum dimigrasi di database
+        if (updateError && updateError.message.toLowerCase().includes('business_type')) {
+          const { business_type: _omitType, ...legacyFields } = textFields;
+          void _omitType;
+          const retry = await supabase
+            .from('businesses')
+            .update({ ...legacyFields, ...imagePatch, ...qrisPatch })
+            .eq('id', businessId)
+            .select('*, categories(id, name, slug, icon)')
+            .single();
+          data = retry.data;
+          updateError = retry.error;
+        }
 
         if (updateError || !data) {
           throw new Error(updateError?.message || 'Gagal menyimpan perubahan.');
@@ -541,7 +557,7 @@ export function AdminDashboardPage() {
                 </span>
               </div>
               <h1 className="mt-0.5 truncate text-sm font-extrabold tracking-tight text-white min-[375px]:text-base sm:text-lg">
-                Panel Tata Kelola UMKM
+                Community Dashboard Admin
               </h1>
               <p className="truncate text-xs font-medium text-slate-300">
                 {KELURAHAN_PROFILE.name}
@@ -592,12 +608,28 @@ export function AdminDashboardPage() {
       </header>
 
       <main className="flex-1 space-y-5 px-4 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))]">
-        {/* Switcher 4 Modul Utama Admin UMKM: UMKM · Pesanan · Tarif · Laporan */}
+        {/* Switcher 4 Modul Utama Admin Pengelola: Community · UMKM · Pesanan · Tarif */}
         <div
           role="tablist"
           aria-label="Pilih modul pengelolaan admin UMKM"
           className="grid grid-cols-4 gap-1 rounded-2xl border border-slate-200 bg-surface p-1.5 shadow-xs"
         >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={adminModule === 'analytics'}
+            onClick={() => setAdminModule('analytics')}
+            className={[
+              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-bold transition-colors sm:px-2 sm:text-sm cursor-pointer',
+              adminModule === 'analytics'
+                ? 'bg-brand-600 text-white shadow-xs'
+                : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
+            ].join(' ')}
+          >
+            <BarChart3 className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
+            <span className="truncate">Community</span>
+          </button>
+
           <button
             type="button"
             role="tab"
@@ -656,22 +688,6 @@ export function AdminDashboardPage() {
           >
             <Bike className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
             <span className="truncate">Tarif</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={adminModule === 'analytics'}
-            onClick={() => setAdminModule('analytics')}
-            className={[
-              'inline-flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-bold transition-colors sm:px-2 sm:text-sm cursor-pointer',
-              adminModule === 'analytics'
-                ? 'bg-brand-600 text-white shadow-xs'
-                : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary',
-            ].join(' ')}
-          >
-            <BarChart3 className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
-            <span className="truncate">Laporan</span>
           </button>
         </div>
 

@@ -25,6 +25,7 @@ import { SolarIcon } from '../components/ui/SolarIcon';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { usePageTitle } from '../hooks/usePageTitle';
 import {
+  BUSINESS_TYPE_META,
   clearMerchantCredentials,
   formatDateTimeShort,
   formatRupiah,
@@ -52,8 +53,11 @@ import { supabase, UMKM_IMAGES_BUCKET } from '../lib/supabase';
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '../lib/whatsapp';
 import type {
   BusinessItem,
+  BusinessType,
+  ItemReview,
   MerchantSessionProfile,
   OrderRecord,
+  OrderReview,
   OrderStatus,
 } from '../types/database';
 
@@ -88,6 +92,9 @@ export function MerchantDashboardPage() {
   const [cancelTargetOrder, setCancelTargetOrder] = useState<OrderRecord | null>(null);
   const [cancelReasonText, setCancelReasonText] = useState('');
   const [items, setItems] = useState<BusinessItem[]>([]);
+  const [storeReviews, setStoreReviews] = useState<OrderReview[]>([]);
+  const [storeItemReviews, setStoreItemReviews] = useState<ItemReview[]>([]);
+  const [showAllReviews, setShowAllReviews] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [isTogglingOpen, setIsTogglingOpen] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
@@ -125,6 +132,7 @@ export function MerchantDashboardPage() {
   // State edit profil & foto sampul toko oleh penjual
   const [profileName, setProfileName] = useState('');
   const [profileOwner, setProfileOwner] = useState('');
+  const [profileBusinessType, setProfileBusinessType] = useState<BusinessType>('product');
   const [profileLandmark, setProfileLandmark] = useState('');
   const [profilePriceRange, setProfilePriceRange] = useState('');
   const [profileDescription, setProfileDescription] = useState('');
@@ -163,7 +171,7 @@ export function MerchantDashboardPage() {
         setIsLoadingData(true);
       }
       try {
-        const [ordersRes, itemsRes] = await Promise.all([
+        const [ordersRes, itemsRes, reviewsRes, itemReviewsRes] = await Promise.all([
           supabase.rpc('merchant_get_orders', {
             p_business_id: profile.id,
             p_pin: pin,
@@ -174,6 +182,20 @@ export function MerchantDashboardPage() {
             .eq('business_id', profile.id)
             .order('sort_order', { ascending: true })
             .order('created_at', { ascending: true }),
+          supabase
+            .from('business_reviews')
+            .select('id, order_id, business_id, reviewer_name, rating, comment, created_at')
+            .eq('business_id', profile.id)
+            .order('created_at', { ascending: false })
+            .limit(12),
+          supabase
+            .from('business_item_reviews')
+            .select(
+              'id, order_id, business_id, business_item_id, item_name, reviewer_name, rating, comment, created_at'
+            )
+            .eq('business_id', profile.id)
+            .order('created_at', { ascending: false })
+            .limit(15),
         ]);
 
         if (!ordersRes.error && Array.isArray(ordersRes.data)) {
@@ -224,6 +246,12 @@ export function MerchantDashboardPage() {
         if (!itemsRes.error && Array.isArray(itemsRes.data)) {
           setItems(itemsRes.data as BusinessItem[]);
         }
+        if (!reviewsRes.error && Array.isArray(reviewsRes.data)) {
+          setStoreReviews(reviewsRes.data as OrderReview[]);
+        }
+        if (!itemReviewsRes.error && Array.isArray(itemReviewsRes.data)) {
+          setStoreItemReviews(itemReviewsRes.data as ItemReview[]);
+        }
       } finally {
         isFetchingRef.current = false;
         if (!silent) {
@@ -244,6 +272,7 @@ export function MerchantDashboardPage() {
     setOpenHours(profile.open_hours ?? '');
     setProfileName(profile.name);
     setProfileOwner(profile.owner_name);
+    setProfileBusinessType(profile.business_type === 'service' ? 'service' : 'product');
     setProfileLandmark(profile.address_landmark);
     setProfilePriceRange(profile.price_range ?? '');
     setProfileDescription(profile.description ?? '');
@@ -384,6 +413,8 @@ export function MerchantDashboardPage() {
     setPinInput('');
     setOrders([]);
     setItems([]);
+    setStoreReviews([]);
+    setStoreItemReviews([]);
     toast.success('Anda keluar dari Dashboard Kelola Toko.');
   };
 
@@ -794,7 +825,7 @@ export function MerchantDashboardPage() {
         nextImagePath = path;
       }
 
-      const { error: rpcError } = await supabase.rpc('merchant_update_store_profile', {
+      const baseProfileParams = {
         p_business_id: merchant.id,
         p_pin: activePin,
         p_name: cleanName,
@@ -804,7 +835,22 @@ export function MerchantDashboardPage() {
         p_description: profileDescription.trim() || null,
         p_image_url: nextImageUrl,
         p_image_path: nextImagePath,
+      };
+
+      let { error: rpcError } = await supabase.rpc('merchant_update_store_profile', {
+        ...baseProfileParams,
+        p_business_type: profileBusinessType,
       });
+
+      // Fallback ke signature 9 argumen jika SQL v1.1 belum dimigrasi di Supabase
+      if (
+        rpcError &&
+        (rpcError.code === 'PGRST202' ||
+          rpcError.message.toLowerCase().includes('could not find'))
+      ) {
+        const legacy = await supabase.rpc('merchant_update_store_profile', baseProfileParams);
+        rpcError = legacy.error;
+      }
 
       if (rpcError) {
         if (
@@ -812,7 +858,7 @@ export function MerchantDashboardPage() {
           rpcError.message.toLowerCase().includes('could not find')
         ) {
           throw new Error(
-            'Jalankan docs/schema_umkm_upgrade_v2.sql di Supabase untuk mengaktifkan edit profil & foto sampul mandiri.'
+            'Jalankan docs/schema_umkm_community_v1_1.sql di Supabase untuk mengaktifkan edit profil & foto sampul mandiri.'
           );
         }
         throw new Error(rpcError.message);
@@ -824,6 +870,7 @@ export function MerchantDashboardPage() {
               ...prev,
               name: cleanName,
               owner_name: cleanOwner,
+              business_type: profileBusinessType,
               address_landmark: cleanLandmark,
               price_range: profilePriceRange.trim() || null,
               description: profileDescription.trim() || prev.description,
@@ -978,6 +1025,26 @@ export function MerchantDashboardPage() {
       toast.error('Gagal membuat gambar poster warung.');
     }
   };
+
+  const myBestSellers = useMemo(() => {
+    const map = new Map<string, { name: string; qty: number; revenue: number }>();
+    for (const o of orders) {
+      if (o.status === 'cancelled') continue;
+      for (const it of o.items) {
+        const key = it.business_item_id ?? it.item_name.trim().toLowerCase();
+        const cur = map.get(key) ?? { name: it.item_name, qty: 0, revenue: 0 };
+        cur.qty += it.quantity;
+        cur.revenue += it.line_total;
+        map.set(key, cur);
+      }
+    }
+    return [...map.values()].sort((a, b) => b.qty - a.qty || b.revenue - a.revenue).slice(0, 3);
+  }, [orders]);
+
+  const avgStoreRating = useMemo(() => {
+    if (storeReviews.length === 0) return null;
+    return storeReviews.reduce((s, r) => s + r.rating, 0) / storeReviews.length;
+  }, [storeReviews]);
 
   const pendingOrdersCount = orderStats.processCount;
   const availableItemsCount = items.filter((it) => it.is_available).length;
@@ -1404,6 +1471,124 @@ export function MerchantDashboardPage() {
                 </div>
               </section>
 
+              {/* 2C. Ringkasan Menu Terlaris & Ulasan Pelanggan Toko */}
+              {(myBestSellers.length > 0 ||
+                storeReviews.length > 0 ||
+                storeItemReviews.length > 0) && (
+                <section className="space-y-3 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs">
+                  {myBestSellers.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="flex items-center gap-1.5 text-xs font-extrabold text-ink-primary uppercase">
+                          <SolarIcon
+                            name="cup-star-bold-duotone"
+                            size={16}
+                            className="text-amber-500"
+                          />
+                          <span>Menu Terlaris Toko Anda</span>
+                        </h2>
+                        <span className="text-[11px] font-bold text-slate-500">Top 3</span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {myBestSellers.map((bs, idx) => (
+                          <div
+                            key={`${bs.name}-${idx}`}
+                            className="flex items-center justify-between gap-2 rounded-xl bg-canvas px-3 py-2 text-xs"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-600 text-[11px] font-extrabold text-white">
+                                {idx + 1}
+                              </span>
+                              <span className="truncate font-extrabold text-ink-primary">
+                                {bs.name}
+                              </span>
+                            </div>
+                            <span className="shrink-0 font-extrabold text-brand-700 tabular-nums">
+                              {bs.qty}× · {formatRupiah(bs.revenue)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {(storeReviews.length > 0 || storeItemReviews.length > 0) && (
+                    <div
+                      className={
+                        myBestSellers.length > 0 ? 'space-y-2 border-t border-slate-100 pt-3' : 'space-y-2'
+                      }
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="flex items-center gap-1.5 text-xs font-extrabold text-ink-primary uppercase">
+                          <SolarIcon name="star-bold-duotone" size={16} className="text-amber-500" />
+                          <span>Ulasan Pelanggan</span>
+                        </h2>
+                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-extrabold text-amber-700">
+                          {avgStoreRating !== null ? `★ ${avgStoreRating.toFixed(1)}` : '★'}{' '}
+                          ({storeReviews.length} transaksi
+                          {storeItemReviews.length > 0 ? ` · ${storeItemReviews.length} item` : ''})
+                        </span>
+                      </div>
+
+                      <div className="space-y-2">
+                        {(showAllReviews ? storeReviews : storeReviews.slice(0, 2)).map((rev) => (
+                          <div
+                            key={rev.id}
+                            className="rounded-xl border border-slate-100 bg-canvas px-3 py-2 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate font-extrabold text-ink-primary">
+                                {rev.reviewer_name}
+                              </span>
+                              <span className="shrink-0 font-extrabold text-amber-600">
+                                ★ {rev.rating}/5
+                              </span>
+                            </div>
+                            {rev.comment && (
+                              <p className="mt-0.5 text-slate-600">“{rev.comment}”</p>
+                            )}
+                          </div>
+                        ))}
+
+                        {(showAllReviews
+                          ? storeItemReviews
+                          : storeItemReviews.slice(0, 2)
+                        ).map((ir) => (
+                          <div
+                            key={ir.id}
+                            className="rounded-xl border border-emerald-100 bg-brand-50/40 px-3 py-2 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate font-extrabold text-brand-700">
+                                {ir.item_name}
+                              </span>
+                              <span className="shrink-0 font-extrabold text-amber-600">
+                                ★ {ir.rating}/5
+                              </span>
+                            </div>
+                            {ir.comment && (
+                              <p className="mt-0.5 text-slate-700">
+                                “{ir.comment}” — {ir.reviewer_name}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {(storeReviews.length > 2 || storeItemReviews.length > 2) && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllReviews((prev) => !prev)}
+                          className="text-xs font-extrabold text-brand-700 hover:underline cursor-pointer"
+                        >
+                          {showAllReviews ? 'Ringkas ulasan' : 'Lihat semua ulasan →'}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
+
               {/* TAB 1: PESANAN MASUK */}
               {activeTab === 'orders' && (
                 <div className="space-y-3">
@@ -1698,9 +1883,22 @@ export function MerchantDashboardPage() {
                                 </span>
                               )}
                               <div className="min-w-0 flex-1">
-                                <p className="text-base font-extrabold text-ink-primary">
-                                  {item.name}
-                                </p>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <p className="text-base font-extrabold text-ink-primary">
+                                    {item.name}
+                                  </p>
+                                  {(item.rating_count ?? 0) > 0 &&
+                                    typeof item.rating_avg === 'number' && (
+                                      <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-extrabold text-amber-700">
+                                        <SolarIcon
+                                          name="star-bold-duotone"
+                                          size={12}
+                                          className="text-amber-500"
+                                        />
+                                        {item.rating_avg.toFixed(1)} ({item.rating_count})
+                                      </span>
+                                    )}
+                                </div>
                                 {item.description && (
                                   <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
                                     {item.description}
@@ -1943,6 +2141,37 @@ export function MerchantDashboardPage() {
                         onChange={(e) => setProfileName(e.target.value)}
                         className="h-12 w-full rounded-xl border border-slate-300 px-3 text-base text-ink-primary focus:border-brand-600 focus:outline-none"
                       />
+                    </div>
+
+                    <div className="space-y-1">
+                      <p className="block text-xs font-bold text-ink-primary">
+                        Jenis Usaha (Produk / Jasa)
+                      </p>
+                      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Jenis usaha">
+                        {(['product', 'service'] as const).map((typeKey) => {
+                          const isSelected = profileBusinessType === typeKey;
+                          const meta = BUSINESS_TYPE_META[typeKey];
+                          return (
+                            <button
+                              key={typeKey}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              onClick={() => setProfileBusinessType(typeKey)}
+                              className={[
+                                'min-h-11 rounded-xl border px-3 py-2 text-left text-xs font-extrabold transition-colors cursor-pointer',
+                                isSelected
+                                  ? typeKey === 'service'
+                                    ? 'border-indigo-500 bg-indigo-50 text-indigo-900'
+                                    : 'border-brand-600 bg-brand-50 text-emerald-950'
+                                  : 'border-slate-300 bg-canvas text-ink-primary hover:bg-slate-100',
+                              ].join(' ')}
+                            >
+                              {meta.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">

@@ -19,7 +19,12 @@ import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
 import { useBusinessItems } from '../hooks/useBusinessItems';
 import { useDeliveryTariffs } from '../hooks/useDeliveryTariffs';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { formatDateTimeShort, formatRupiah } from '../lib/commerce';
+import {
+  BUSINESS_TYPE_META,
+  formatDateTimeShort,
+  formatRupiah,
+  inferBusinessType,
+} from '../lib/commerce';
 import {
   buildGoogleMapsSearchUrl,
   getRwAreaHint,
@@ -33,7 +38,7 @@ import {
   toggleFavoriteBusinessId,
 } from '../lib/preferences';
 import { supabase } from '../lib/supabase';
-import type { Business, Category, OrderReview } from '../types/database';
+import type { Business, Category, ItemReview, OrderReview } from '../types/database';
 
 type CategorySummary = Pick<Category, 'id' | 'name' | 'slug' | 'icon'>;
 
@@ -97,6 +102,7 @@ export function BusinessDetailPage() {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState<boolean>(false);
   const [isFavorite, setIsFavorite] = useState<boolean>(false);
   const [reviews, setReviews] = useState<OrderReview[]>([]);
+  const [itemReviews, setItemReviews] = useState<ItemReview[]>([]);
 
   const cameFromCatalog =
     typeof location.state === 'object' &&
@@ -151,11 +157,12 @@ export function BusinessDetailPage() {
     void fetchBusinessDetail();
   }, [fetchBusinessDetail]);
 
-  // Pulihkan keranjang tersimpan, status favorit & muat ulasan warga begitu profil toko hadir
+  // Pulihkan keranjang tersimpan, status favorit & muat ulasan warga (toko + per item) begitu profil toko hadir
   useEffect(() => {
     if (!business?.id) {
       setCartQuantities({});
       setReviews([]);
+      setItemReviews([]);
       return;
     }
 
@@ -168,10 +175,24 @@ export function BusinessDetailPage() {
       .select('id, order_id, business_id, reviewer_name, rating, comment, created_at')
       .eq('business_id', business.id)
       .order('created_at', { ascending: false })
-      .limit(5)
+      .limit(6)
       .then(({ data, error: reviewErr }) => {
         if (!cancelled && !reviewErr && Array.isArray(data)) {
           setReviews(data as OrderReview[]);
+        }
+      });
+
+    void supabase
+      .from('business_item_reviews')
+      .select(
+        'id, order_id, business_id, business_item_id, item_name, reviewer_name, rating, comment, created_at'
+      )
+      .eq('business_id', business.id)
+      .order('created_at', { ascending: false })
+      .limit(12)
+      .then(({ data, error: itemRevErr }) => {
+        if (!cancelled && !itemRevErr && Array.isArray(data)) {
+          setItemReviews(data as ItemReview[]);
         }
       });
 
@@ -180,8 +201,22 @@ export function BusinessDetailPage() {
     };
   }, [business?.id]);
 
+  const itemRatingFallback = useMemo(() => {
+    const map = new Map<string, { sum: number; count: number }>();
+    for (const r of itemReviews) {
+      if (!r.business_item_id) continue;
+      const cur = map.get(r.business_item_id) ?? { sum: 0, count: 0 };
+      cur.sum += r.rating;
+      cur.count += 1;
+      map.set(r.business_item_id, cur);
+    }
+    return map;
+  }, [itemReviews]);
+
   const CategoryIcon = getCategoryIcon(business?.categories?.icon);
   const categoryName = business?.categories?.name ?? 'UMKM Warga';
+  const businessType = business ? inferBusinessType(business) : 'product';
+  const businessTypeMeta = BUSINESS_TYPE_META[businessType];
   const rwAreaHint = getRwAreaHint(business?.rw);
   const isStoreOpen = business?.is_open !== false;
   const prepMinutes = business?.estimated_prep_minutes ?? 15;
@@ -465,6 +500,15 @@ export function BusinessDetailPage() {
                   >
                     {categoryName}
                   </Badge>
+                  <span
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                      businessType === 'service'
+                        ? 'bg-indigo-50 text-indigo-700'
+                        : 'bg-brand-50 text-brand-700'
+                    }`}
+                  >
+                    {businessTypeMeta.label}
+                  </span>
                   <Badge variant="location">
                     RT {business.rt}/RW {business.rw}
                   </Badge>
@@ -611,6 +655,14 @@ export function BusinessDetailPage() {
                     {menuItems.map((item) => {
                       const qty = cartQuantities[item.id] ?? 0;
                       const canOrderItem = isStoreOpen && item.is_available;
+                      const fallbackStat = itemRatingFallback.get(item.id);
+                      const itemRatingCount = item.rating_count ?? fallbackStat?.count ?? 0;
+                      const itemRatingAvg =
+                        typeof item.rating_avg === 'number' && item.rating_avg > 0
+                          ? item.rating_avg
+                          : fallbackStat && fallbackStat.count > 0
+                            ? fallbackStat.sum / fallbackStat.count
+                            : 0;
 
                       return (
                         <div
@@ -647,6 +699,18 @@ export function BusinessDetailPage() {
                               <h3 className="break-words text-[15px] font-extrabold text-ink-primary">
                                 {item.name}
                               </h3>
+                              {itemRatingCount > 0 && itemRatingAvg > 0 && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-extrabold text-amber-700">
+                                  <SolarIcon
+                                    name="star-bold-duotone"
+                                    size={12}
+                                    className="text-amber-500"
+                                  />
+                                  <span>
+                                    {itemRatingAvg.toFixed(1)} ({itemRatingCount})
+                                  </span>
+                                </span>
+                              )}
                               {!item.is_available && (
                                 <span className="rounded-md bg-red-100 px-1.5 py-0.5 text-xs font-bold text-red-700">
                                   Habis
@@ -752,8 +816,8 @@ export function BusinessDetailPage() {
               {/* QRIS Pembayaran Asli UMKM */}
               <RealQrisCard business={business} />
 
-              {/* Ulasan & Rating Warga (tampil jika sudah ada ulasan) */}
-              {reviews.length > 0 && (
+              {/* Ulasan & Rating Warga — Transaksi & Per Produk/Jasa */}
+              {(reviews.length > 0 || itemReviews.length > 0) && (
                 <section
                   aria-labelledby="ulasan-warga-heading"
                   className="space-y-3 rounded-3xl border border-slate-200 bg-surface p-4 shadow-xs"
@@ -767,41 +831,90 @@ export function BusinessDetailPage() {
                       <span>
                         {(
                           business.rating_avg ??
-                          reviews.reduce((s, r) => s + r.rating, 0) / reviews.length
+                          (reviews.length > 0
+                            ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length
+                            : itemReviews.reduce((s, r) => s + r.rating, 0) / itemReviews.length)
                         ).toFixed(1)}{' '}
-                        ({business.rating_count ?? reviews.length})
+                        ({business.rating_count ?? (reviews.length || itemReviews.length)})
                       </span>
                     </span>
                   </div>
 
-                  <div className="divide-y divide-slate-100">
-                    {reviews.map((rev) => (
-                      <article key={rev.id} className="py-2.5 first:pt-0 last:pb-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-sm font-extrabold text-ink-primary">
-                            {rev.reviewer_name}
+                  {reviews.length > 0 && (
+                    <div className="divide-y divide-slate-100">
+                      {reviews.map((rev) => (
+                        <article key={rev.id} className="py-2.5 first:pt-0 last:pb-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate text-sm font-extrabold text-ink-primary">
+                              {rev.reviewer_name}
+                            </p>
+                            <span className="inline-flex shrink-0 items-center gap-0.5 text-amber-500">
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <SolarIcon
+                                  key={star}
+                                  name={star <= rev.rating ? 'star-bold-duotone' : 'star-linear'}
+                                  size={14}
+                                />
+                              ))}
+                            </span>
+                          </div>
+                          {rev.comment && (
+                            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                              “{rev.comment}”
+                            </p>
+                          )}
+                          <p className="mt-1 text-[11px] font-medium text-slate-400">
+                            {formatDateTimeShort(rev.created_at)}
                           </p>
-                          <span className="inline-flex shrink-0 items-center gap-0.5 text-amber-500">
-                            {[1, 2, 3, 4, 5].map((star) => (
-                              <SolarIcon
-                                key={star}
-                                name={star <= rev.rating ? 'star-bold-duotone' : 'star-linear'}
-                                size={14}
-                              />
-                            ))}
-                          </span>
-                        </div>
-                        {rev.comment && (
-                          <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                            “{rev.comment}”
-                          </p>
-                        )}
-                        <p className="mt-1 text-[11px] font-medium text-slate-400">
-                          {formatDateTimeShort(rev.created_at)}
-                        </p>
-                      </article>
-                    ))}
-                  </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+
+                  {itemReviews.length > 0 && (
+                    <div className="space-y-2 border-t border-slate-100 pt-3">
+                      <p className="text-xs font-extrabold text-slate-600">
+                        Ulasan Produk &amp; Jasa ({itemReviews.length})
+                      </p>
+                      <div className="space-y-2">
+                        {itemReviews.slice(0, 6).map((ir) => (
+                          <article
+                            key={ir.id}
+                            className="rounded-xl border border-slate-100 bg-canvas p-2.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`inline-flex max-w-[65%] items-center truncate rounded-full px-2 py-0.5 text-xs font-extrabold ${
+                                  businessType === 'service'
+                                    ? 'bg-indigo-50 text-indigo-700'
+                                    : 'bg-brand-50 text-brand-700'
+                                }`}
+                              >
+                                {ir.item_name}
+                              </span>
+                              <span className="inline-flex shrink-0 items-center gap-0.5 text-amber-500">
+                                {[1, 2, 3, 4, 5].map((star) => (
+                                  <SolarIcon
+                                    key={star}
+                                    name={star <= ir.rating ? 'star-bold-duotone' : 'star-linear'}
+                                    size={13}
+                                  />
+                                ))}
+                              </span>
+                            </div>
+                            {ir.comment && (
+                              <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                                “{ir.comment}”
+                              </p>
+                            )}
+                            <p className="mt-1 text-[11px] font-medium text-slate-500">
+                              {ir.reviewer_name} · {formatDateTimeShort(ir.created_at)}
+                            </p>
+                          </article>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </section>
               )}
             </div>

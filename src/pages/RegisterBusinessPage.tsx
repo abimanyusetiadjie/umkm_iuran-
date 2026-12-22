@@ -29,6 +29,7 @@ import { MobileShell } from '../components/layout/MobileShell';
 import { Button } from '../components/ui/Button';
 import { useCategories } from '../hooks/useCategories';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { BUSINESS_TYPE_META, inferBusinessTypeByCategorySlug } from '../lib/commerce';
 import {
   compressBusinessImage,
   generateUploadImagePath,
@@ -44,7 +45,7 @@ import { getSavedRtRw } from '../lib/preferences';
 import { slugify } from '../lib/slugify';
 import { supabase, UMKM_IMAGES_BUCKET } from '../lib/supabase';
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '../lib/whatsapp';
-import type { NewBusinessPayload } from '../types/database';
+import type { BusinessType, NewBusinessPayload } from '../types/database';
 
 const MAX_SERVER_IMAGE_BYTES = 524288; // 512 KB
 const DRAFT_STORAGE_KEY = 'lw_meruya_register_draft_v2';
@@ -61,6 +62,7 @@ interface FormValues {
   name: string;
   ownerName: string;
   categoryId: string;
+  businessType: BusinessType;
   rw: string;
   rt: string;
   addressLandmark: string;
@@ -97,6 +99,7 @@ const INITIAL_FORM_VALUES: FormValues = {
   name: '',
   ownerName: '',
   categoryId: '',
+  businessType: 'product',
   rw: '',
   rt: '',
   addressLandmark: '',
@@ -127,6 +130,7 @@ function readInitialDraft(): { values: FormValues; restored: boolean } {
           name: typeof obj.name === 'string' ? obj.name : '',
           ownerName: typeof obj.ownerName === 'string' ? obj.ownerName : '',
           categoryId: typeof obj.categoryId === 'string' ? obj.categoryId : '',
+          businessType: obj.businessType === 'service' ? 'service' : 'product',
           rw: typeof obj.rw === 'string' && RW_OPTIONS.includes(obj.rw) ? obj.rw : '',
           rt: typeof obj.rt === 'string' && /^\d{2}$/.test(obj.rt) ? obj.rt : '',
           addressLandmark: typeof obj.addressLandmark === 'string' ? obj.addressLandmark : '',
@@ -486,7 +490,7 @@ export function RegisterBusinessPage() {
         wa_clicks: 0,
       };
 
-      const extendedPayload: NewBusinessPayload = {
+      const extendedWithoutType: NewBusinessPayload = {
         ...basePayload,
         is_open: true,
         qris_image_url: qrisUrl,
@@ -497,13 +501,22 @@ export function RegisterBusinessPage() {
         estimated_prep_minutes: prepMinutes,
       };
 
+      const extendedPayload: NewBusinessPayload = {
+        ...extendedWithoutType,
+        business_type: values.businessType,
+      };
+
       // KRITIS RLS: Jangan memanggil .select() setelah .insert() karena role anon tidak boleh membaca baris 'pending'.
       let { error: insertError } = await supabase.from('businesses').insert(extendedPayload);
 
-      // Graceful fallback bila kolom commerce belum dijalankan di SQL Supabase
+      // Graceful fallback bila kolom business_type (v1.1) atau kolom commerce belum dijalankan di SQL Supabase
       if (insertError && insertError.message.toLowerCase().includes('column')) {
-        const retry = await supabase.from('businesses').insert(basePayload);
-        insertError = retry.error;
+        const retryWithoutType = await supabase.from('businesses').insert(extendedWithoutType);
+        insertError = retryWithoutType.error;
+        if (insertError && insertError.message.toLowerCase().includes('column')) {
+          const retryBase = await supabase.from('businesses').insert(basePayload);
+          insertError = retryBase.error;
+        }
       }
 
       if (insertError) {
@@ -757,7 +770,14 @@ export function RegisterBusinessPage() {
                     id="business-category"
                     disabled={isBusy || isCategoriesLoading}
                     value={values.categoryId}
-                    onChange={(e) => updateField('categoryId', e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      updateField('categoryId', nextId);
+                      const matchedCat = categories.find((cat) => cat.id === nextId);
+                      if (matchedCat) {
+                        updateField('businessType', inferBusinessTypeByCategorySlug(matchedCat.slug));
+                      }
+                    }}
                     className={`${selectBaseClass} ${errors.categoryId ? 'border-red-500' : 'border-slate-300'}`}
                   >
                     <option value="">
@@ -781,6 +801,42 @@ export function RegisterBusinessPage() {
                   </button>
                 )}
                 {errors.categoryId && <p className="text-sm font-medium text-red-600">{errors.categoryId}</p>}
+              </div>
+
+              {/* 3b. Klasifikasi Produk vs Jasa */}
+              <div className="space-y-1.5">
+                <p className="block text-base font-semibold text-ink-primary">
+                  Jenis Usaha <span className="text-red-600">*</span>
+                </p>
+                <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Pilih jenis usaha">
+                  {(['product', 'service'] as const).map((typeKey) => {
+                    const meta = BUSINESS_TYPE_META[typeKey];
+                    const isSelected = values.businessType === typeKey;
+                    return (
+                      <button
+                        key={typeKey}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        disabled={isBusy}
+                        onClick={() => updateField('businessType', typeKey)}
+                        className={[
+                          'flex min-h-14 flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer disabled:opacity-60',
+                          isSelected
+                            ? typeKey === 'service'
+                              ? 'border-indigo-500 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-500/30'
+                              : 'border-brand-600 bg-brand-50 text-emerald-950 ring-1 ring-brand-600/30'
+                            : 'border-slate-300 bg-surface text-ink-primary hover:bg-slate-50',
+                        ].join(' ')}
+                      >
+                        <span className="text-sm font-extrabold">{meta.label}</span>
+                        <span className="mt-0.5 text-xs font-medium text-slate-600">
+                          {typeKey === 'product' ? 'Makanan · Sembako · Barang' : 'Servis · Jahit · Les · Jasa'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* 4. RW & RT */}

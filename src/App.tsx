@@ -14,6 +14,9 @@ const BusinessDetailPage = lazy(() =>
 const OrderTrackingPage = lazy(() =>
   import('./pages/OrderTrackingPage').then((mod) => ({ default: mod.OrderTrackingPage }))
 );
+const BuyerDashboardPage = lazy(() =>
+  import('./pages/BuyerDashboardPage').then((mod) => ({ default: mod.BuyerDashboardPage }))
+);
 const PartnerHubPage = lazy(() =>
   import('./pages/PartnerHubPage').then((mod) => ({ default: mod.PartnerHubPage }))
 );
@@ -112,6 +115,14 @@ export function App() {
             element={
               <Suspense fallback={<RouteLoadingFallback />}>
                 <OrderTrackingPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/pembeli"
+            element={
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <BuyerDashboardPage />
               </Suspense>
             }
           />

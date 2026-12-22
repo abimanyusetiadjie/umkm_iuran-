@@ -12,18 +12,24 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
+  BUSINESS_TYPE_META,
+  inferBusinessType,
+  inferBusinessTypeByCategorySlug,
+} from '../../lib/commerce';
+import {
   compressBusinessImage,
   type CompressedImageResult,
 } from '../../lib/imageCompressor';
 import { getRtOptionsForRw, getRwAreaHint, RW_OPTIONS } from '../../lib/kelurahan';
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '../../lib/whatsapp';
-import type { Business, Category } from '../../types/database';
+import type { Business, BusinessType, Category } from '../../types/database';
 import { Button } from '../ui/Button';
 
 export interface EditBusinessFields {
   name: string;
   owner_name: string;
   category_id: string;
+  business_type: BusinessType;
   rw: string;
   rt: string;
   address_landmark: string;
@@ -53,6 +59,7 @@ interface EditFormState {
   name: string;
   ownerName: string;
   categoryId: string;
+  businessType: BusinessType;
   rw: string;
   rt: string;
   addressLandmark: string;
@@ -75,6 +82,7 @@ function toFormState(business: Business): EditFormState {
     name: business.name,
     ownerName: business.owner_name,
     categoryId: business.category_id,
+    businessType: inferBusinessType(business),
     rw: business.rw,
     rt: business.rt,
     addressLandmark: business.address_landmark,
@@ -159,6 +167,7 @@ export function EditBusinessModal({
           name: '',
           ownerName: '',
           categoryId: '',
+          businessType: 'product',
           rw: '',
           rt: '',
           addressLandmark: '',
@@ -325,6 +334,7 @@ export function EditBusinessModal({
       name: form.name.trim(),
       owner_name: form.ownerName.trim(),
       category_id: form.categoryId,
+      business_type: form.businessType,
       rw: form.rw,
       rt: form.rt,
       address_landmark: form.addressLandmark.trim(),
@@ -489,7 +499,14 @@ export function EditBusinessModal({
                 id="edit-category"
                 disabled={isSaving}
                 value={form.categoryId}
-                onChange={(e) => updateField('categoryId', e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  updateField('categoryId', nextId);
+                  const matchedCat = categories.find((cat) => cat.id === nextId);
+                  if (matchedCat) {
+                    updateField('businessType', inferBusinessTypeByCategorySlug(matchedCat.slug));
+                  }
+                }}
                 className={`${inputBaseClass} appearance-none pr-10 ${errors.categoryId ? 'border-red-500' : 'border-slate-300'}`}
               >
                 <option value="">Pilih kategori</option>
@@ -507,6 +524,41 @@ export function EditBusinessModal({
             {errors.categoryId && (
               <p className="text-sm font-medium text-red-600">{errors.categoryId}</p>
             )}
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="block text-base font-semibold text-ink-primary">
+              Jenis Usaha <span className="text-red-600">*</span>
+            </p>
+            <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Jenis usaha">
+              {(['product', 'service'] as const).map((typeKey) => {
+                const isSelected = form.businessType === typeKey;
+                const meta = BUSINESS_TYPE_META[typeKey];
+                return (
+                  <button
+                    key={typeKey}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    disabled={isSaving}
+                    onClick={() => updateField('businessType', typeKey)}
+                    className={[
+                      'min-h-12 rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer disabled:opacity-60',
+                      isSelected
+                        ? typeKey === 'service'
+                          ? 'border-indigo-500 bg-indigo-50 text-indigo-900'
+                          : 'border-brand-600 bg-brand-50 text-emerald-950'
+                        : 'border-slate-300 bg-surface text-ink-primary hover:bg-slate-50',
+                    ].join(' ')}
+                  >
+                    <span className="block text-sm font-extrabold">{meta.label}</span>
+                    <span className="block text-xs text-slate-600">
+                      {typeKey === 'product' ? 'Makanan / Barang' : 'Servis / Layanan'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="space-y-2">

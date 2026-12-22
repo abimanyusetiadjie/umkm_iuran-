@@ -17,6 +17,7 @@ import {
   UtensilsCrossed,
   XCircle,
 } from 'lucide-react';
+import { BUSINESS_TYPE_META, inferBusinessType } from '../../lib/commerce';
 import type { Business, BusinessStatus } from '../../types/database';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -71,6 +72,8 @@ export function ModerationCard({
   const isBusy = activeAction !== null;
   const isStoreOpen = business.is_open !== false;
   const categoryName = business.categories?.name ?? 'UMKM Warga';
+  const businessType = inferBusinessType(business);
+  const businessTypeMeta = BUSINESS_TYPE_META[businessType];
 
   const handleConfirmDelete = async () => {
     await onDelete(business);
@@ -116,6 +119,15 @@ export function ModerationCard({
                 </span>
               )}
               <Badge variant="category">{categoryName}</Badge>
+              <span
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-extrabold ${
+                  businessType === 'service'
+                    ? 'bg-indigo-50 text-indigo-800'
+                    : 'bg-emerald-50 text-emerald-800'
+                }`}
+              >
+                {businessTypeMeta.label}
+              </span>
               <Badge variant="location">
                 RT {business.rt} / RW {business.rw}
               </Badge>

@@ -1,25 +1,50 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Award,
   CheckCircle2,
   Copy,
   Download,
   FileSpreadsheet,
+  Package,
   QrCode,
   RefreshCw,
   Star,
   Store,
+  Trash2,
   TrendingUp,
+  Trophy,
+  Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatRupiah } from '../../lib/commerce';
+import {
+  BUSINESS_TYPE_META,
+  formatDateTimeShort,
+  formatRupiah,
+  ORDER_STATUS_META,
+} from '../../lib/commerce';
+import {
+  computeBestSellerItems,
+  computeProductVsServiceStats,
+  computeTopTransactions,
+  filterOrdersByPeriod,
+  type AnalyticsPeriod,
+} from '../../lib/communityAnalytics';
 import {
   buildRwSummary,
+  exportBestSellersToCsv,
   exportBusinessesToCsv,
   exportRwSummaryToCsv,
+  exportTopTransactionsToCsv,
 } from '../../lib/csvExport';
 import { KELURAHAN_PROFILE } from '../../lib/kelurahan';
 import { supabase } from '../../lib/supabase';
-import type { Business } from '../../types/database';
+import type {
+  Business,
+  BusinessType,
+  ItemReview,
+  OrderRecord,
+  OrderReview,
+} from '../../types/database';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
 
@@ -27,33 +52,94 @@ export interface AdminAnalyticsPanelProps {
   businesses: Business[];
 }
 
-interface LightOrderRow {
-  id: string;
-  business_id: string;
-  total_amount: number;
-  status: string;
+interface RawAdminOrderRow extends Omit<OrderRecord, 'items' | 'business'> {
+  order_items?: OrderRecord['items'] | null;
 }
 
+const PERIOD_LABELS: Record<AnalyticsPeriod, string> = {
+  all: 'Semua Waktu',
+  '30d': '30 Hari',
+  '7d': '7 Hari',
+  today: 'Hari Ini',
+};
+
 /**
- * Panel Laporan Dampak Pengabdian Masyarakat & Kesiapan Rilis RW 01–11
- * untuk evaluasi Kelurahan Meruya Utara dan pelaporan kampus.
+ * Community Dashboard Khusus Admin Pengelola (/admin)
+ * Menampilkan statistik terpusat aktivitas UMKM warga:
+ * 1. Statistik pelaku usaha dipisah eksplisit antara kategori Produk dan Jasa.
+ * 2. Laporan transaksi dengan nominal terbesar (Top 10 + CSV).
+ * 3. Laporan item/produk & jasa yang paling banyak terjual (Best Seller + CSV).
+ * 4. Moderasi ulasan terbaru, sebaran RW 01–11, dan checklist kesiapan rilis.
  */
 export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
-  const [orders, setOrders] = useState<LightOrderRow[]>([]);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [storeReviews, setStoreReviews] = useState<OrderReview[]>([]);
+  const [itemReviews, setItemReviews] = useState<ItemReview[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [deletingReviewId, setDeletingReviewId] = useState<string | null>(null);
+
+  const [period, setPeriod] = useState<AnalyticsPeriod>('all');
+  const [bestSellerType, setBestSellerType] = useState<'all' | BusinessType>('all');
+  const [bestSellerSort, setBestSellerSort] = useState<'qty' | 'revenue'>('qty');
+
+  const businessById = useMemo(
+    () => new Map(businesses.map((b) => [b.id, b])),
+    [businesses]
+  );
 
   const loadAnalytics = useCallback(async () => {
     setIsLoading(true);
     try {
-      const { data } = await supabase
-        .from('orders')
-        .select('id, business_id, total_amount, status')
-        .limit(500);
-      if (Array.isArray(data)) {
-        setOrders(data as LightOrderRow[]);
+      const [ordersRes, revRes, itemRevRes] = await Promise.all([
+        supabase
+          .from('orders')
+          .select('*, order_items(*)')
+          .order('created_at', { ascending: false })
+          .limit(1000),
+        supabase
+          .from('business_reviews')
+          .select('id, order_id, business_id, reviewer_name, rating, comment, created_at')
+          .order('created_at', { ascending: false })
+          .limit(20),
+        supabase
+          .from('business_item_reviews')
+          .select(
+            'id, order_id, business_id, business_item_id, item_name, reviewer_name, rating, comment, created_at'
+          )
+          .order('created_at', { ascending: false })
+          .limit(20),
+      ]);
+
+      if (!ordersRes.error && Array.isArray(ordersRes.data)) {
+        const normalized: OrderRecord[] = (ordersRes.data as RawAdminOrderRow[]).map((row) => {
+          const { order_items: rawItems, ...rest } = row;
+          return {
+            ...rest,
+            total_amount: Number(rest.total_amount) || 0,
+            subtotal: Number(rest.subtotal) || 0,
+            delivery_fee: Number(rest.delivery_fee) || 0,
+            items: Array.isArray(rawItems)
+              ? rawItems.map((it) => ({
+                  ...it,
+                  unit_price: Number(it.unit_price) || 0,
+                  quantity: Number(it.quantity) || 0,
+                  line_total: Number(it.line_total) || 0,
+                }))
+              : [],
+          };
+        });
+        setOrders(normalized);
+      }
+
+      if (!revRes.error && Array.isArray(revRes.data)) {
+        setStoreReviews(revRes.data as OrderReview[]);
+      }
+
+      if (!itemRevRes.error && Array.isArray(itemRevRes.data)) {
+        setItemReviews(itemRevRes.data as ItemReview[]);
       }
     } catch {
-      // Abaikan jika tabel orders belum siap
+      // Abaikan jika skema belum siap
     } finally {
       setIsLoading(false);
     }
@@ -67,6 +153,41 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
     () => businesses.filter((b) => b.status === 'approved'),
     [businesses]
   );
+
+  const periodOrders = useMemo(
+    () => filterOrdersByPeriod(orders, period),
+    [orders, period]
+  );
+
+  const productVsService = useMemo(
+    () => computeProductVsServiceStats(businesses, periodOrders),
+    [businesses, periodOrders]
+  );
+
+  const topTransactions = useMemo(
+    () => computeTopTransactions(periodOrders, businesses, 10),
+    [periodOrders, businesses]
+  );
+
+  const bestSellers = useMemo(
+    () =>
+      computeBestSellerItems(periodOrders, businesses, {
+        typeFilter: bestSellerType,
+        sortBy: bestSellerSort,
+        limit: 10,
+      }),
+    [periodOrders, businesses, bestSellerType, bestSellerSort]
+  );
+
+  const maxBestSellerMetric = useMemo(() => {
+    if (bestSellers.length === 0) return 1;
+    return Math.max(
+      1,
+      ...bestSellers.map((it) =>
+        bestSellerSort === 'revenue' ? it.totalRevenue : it.totalQtySold
+      )
+    );
+  }, [bestSellers, bestSellerSort]);
 
   const rwSummary = useMemo(() => buildRwSummary(businesses), [businesses]);
   const maxRwCount = useMemo(
@@ -85,12 +206,12 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
 
     let completedOrders = 0;
     let totalGmv = 0;
-    const orderCountByBiz = new Map<string, number>();
+    let activeOrders = 0;
 
-    for (const o of orders) {
+    for (const o of periodOrders) {
       if (o.status !== 'cancelled') {
         totalGmv += o.total_amount;
-        orderCountByBiz.set(o.business_id, (orderCountByBiz.get(o.business_id) ?? 0) + 1);
+        activeOrders += 1;
       }
       if (o.status === 'completed') completedOrders += 1;
     }
@@ -101,16 +222,9 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
     const avgRating =
       ratedStores.length > 0
         ? ratedStores.reduce((s, b) => s + Number(b.rating_avg ?? 0), 0) / ratedStores.length
-        : null;
-
-    const topStores = [...approvedBusinesses]
-      .map((b) => ({
-        business: b,
-        ordersCount: orderCountByBiz.get(b.id) ?? 0,
-        score: (orderCountByBiz.get(b.id) ?? 0) * 5 + b.wa_clicks,
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 5);
+        : storeReviews.length > 0
+          ? storeReviews.reduce((s, r) => s + r.rating, 0) / storeReviews.length
+          : null;
 
     return {
       coveredRw,
@@ -118,30 +232,50 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
       qrisPercent,
       demoCount,
       completedOrders,
-      totalOrders: orders.filter((o) => o.status !== 'cancelled').length,
+      totalOrders: activeOrders,
       totalGmv,
       avgRating,
-      ratedCount: ratedStores.length,
-      topStores,
+      reviewTotalCount: storeReviews.length + itemReviews.length,
     };
-  }, [approvedBusinesses, businesses, orders, rwSummary]);
+  }, [approvedBusinesses, businesses, periodOrders, rwSummary, storeReviews, itemReviews]);
+
+  const handleDeleteReview = async (kind: 'store' | 'item', reviewId: string) => {
+    if (deletingReviewId) return;
+    if (!window.confirm('Hapus ulasan ini secara permanen dari tampilan publik?')) return;
+    setDeletingReviewId(reviewId);
+    try {
+      const table = kind === 'store' ? 'business_reviews' : 'business_item_reviews';
+      const { error } = await supabase.from(table).delete().eq('id', reviewId);
+      if (error) throw new Error(error.message);
+
+      if (kind === 'store') {
+        setStoreReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      } else {
+        setItemReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      }
+      toast.success('Ulasan berhasil dihapus.');
+    } catch {
+      toast.error('Gagal menghapus ulasan.');
+    } finally {
+      setDeletingReviewId(null);
+    }
+  };
 
   const handleCopyRoleLinks = async () => {
     const origin = window.location.origin;
     const text = [
-      `*Peta Link Resmi UMKM Warga — ${KELURAHAN_PROFILE.name}*`,
+      `*Peta Link Resmi 3 Role UMKM Warga — ${KELURAHAN_PROFILE.name}*`,
       ``,
-      `1. *Warga / Pembeli (Belanja 0-Login):*`,
-      `${origin}/`,
+      `1. *Warga / Pembeli (Belanja & Dashboard 0-Login):*`,
+      `• Katalog: ${origin}/`,
+      `• Dashboard Pembeli: ${origin}/pembeli`,
       ``,
-      `2. *Pemilik Toko (Kelola Buka/Tutup, Menu, QRIS, Pesanan):*`,
-      `${origin}/toko`,
+      `2. *Penjual / Pelaku Usaha (Kelola Toko, Menu & Pesanan):*`,
+      `• Dashboard Penjual: ${origin}/toko`,
+      `• Daftar UMKM Baru: ${origin}/daftar`,
       ``,
-      `3. *Pendaftaran UMKM Baru (Gratis):*`,
-      `${origin}/daftar`,
-      ``,
-      `4. *Panel Pengurus RT/RW:*`,
-      `${origin}/admin`,
+      `3. *Admin Pengelola / Pengurus RT-RW (Community Dashboard):*`,
+      `• Panel Admin: ${origin}/admin`,
     ].join('\n');
 
     try {
@@ -154,12 +288,13 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
 
   if (isLoading) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-3" role="status" aria-label="Memuat Community Dashboard">
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-24 w-full rounded-2xl" />
           ))}
         </div>
+        <Skeleton className="h-52 w-full rounded-2xl" />
         <Skeleton className="h-64 w-full rounded-2xl" />
       </div>
     );
@@ -167,7 +302,78 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
 
   return (
     <div className="space-y-4">
-      {/* 1. 4 KPI Dampak Pengabdian Masyarakat */}
+      {/* Header Community Dashboard + Filter Periode */}
+      <section className="space-y-3 rounded-2xl border border-emerald-200 bg-surface p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-extrabold text-brand-700">
+              Community Dashboard · Admin Pengelola
+            </span>
+            <h2 className="mt-1 text-lg font-extrabold tracking-tight text-ink-primary">
+              Statistik Terpusat UMKM {KELURAHAN_PROFILE.name}
+            </h2>
+          </div>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadAnalytics()}
+            leftIcon={<RefreshCw className="h-4 w-4" />}
+          >
+            Segarkan
+          </Button>
+        </div>
+
+        {/* Filter Periode Analisis Transaksi */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Filter periode statistik"
+          >
+            {(['all', '30d', '7d', 'today'] as const).map((pKey) => (
+              <button
+                key={pKey}
+                type="button"
+                onClick={() => setPeriod(pKey)}
+                aria-pressed={period === pKey}
+                className={[
+                  'inline-flex min-h-10 items-center rounded-full px-3 text-xs font-extrabold transition-colors cursor-pointer',
+                  period === pKey
+                    ? 'bg-brand-600 text-white shadow-xs'
+                    : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
+                ].join(' ')}
+              >
+                {PERIOD_LABELS[pKey]}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void handleCopyRoleLinks()}
+              leftIcon={<Copy className="h-4 w-4" />}
+            >
+              Link 3 Role (WA)
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                exportBusinessesToCsv(businesses, 'community-umkm');
+                toast.success('CSV seluruh UMKM (dengan jenis Produk/Jasa) diunduh!');
+              }}
+              leftIcon={<FileSpreadsheet className="h-4 w-4 text-brand-600" />}
+            >
+              CSV UMKM
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* 1. 4 KPI Ringkas Ekosistem */}
       <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 shadow-xs">
           <Store className="h-5 w-5 text-brand-600" aria-hidden="true" />
@@ -175,7 +381,7 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
             {approvedBusinesses.length}
           </p>
           <p className="text-xs font-semibold text-slate-600">
-            UMKM · {metrics.coveredRw}/{KELURAHAN_PROFILE.totalRw} RW
+            UMKM Tayang · {metrics.coveredRw}/{KELURAHAN_PROFILE.totalRw} RW
           </p>
         </div>
 
@@ -185,7 +391,7 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
             {formatRupiah(metrics.totalGmv)}
           </p>
           <p className="text-xs font-semibold text-slate-600">
-            {metrics.totalOrders} pesanan ({metrics.completedOrders} selesai)
+            {metrics.totalOrders} transaksi ({metrics.completedOrders} selesai)
           </p>
         </div>
 
@@ -205,33 +411,497 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
             {metrics.avgRating !== null ? metrics.avgRating.toFixed(1) : '—'}
           </p>
           <p className="text-xs font-semibold text-slate-600">
-            {metrics.ratedCount > 0 ? `Rating (${metrics.ratedCount} toko)` : 'Belum ada ulasan'}
+            {metrics.reviewTotalCount > 0
+              ? `${metrics.reviewTotalCount} ulasan warga`
+              : 'Belum ada ulasan'}
           </p>
         </div>
       </section>
 
-      {/* 2. Bar Aksi Laporan Ekspor & Salin Link Grup WA */}
-      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border-subtle bg-surface p-3.5 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => void handleCopyRoleLinks()}
-            leftIcon={<Copy className="h-4 w-4" />}
-          >
-            Salin Link 3 Role (WA)
-          </Button>
+      {/* 2. WAJIB #1: STATISTIK PELAKU USAHA — PRODUK vs JASA */}
+      <section
+        aria-labelledby="produk-vs-jasa-heading"
+        className="space-y-4 rounded-2xl border border-border-subtle bg-surface p-4 shadow-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="produk-vs-jasa-heading" className="text-base font-extrabold text-ink-primary">
+              Statistik Pelaku Usaha: Produk vs Jasa
+            </h3>
+            <p className="text-xs text-slate-600">
+              Pemisahan jumlah UMKM, pesanan, dan perputaran omzet ({PERIOD_LABELS[period]})
+            </p>
+          </div>
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-extrabold text-slate-700 tabular-nums">
+            Total {productVsService.product.total + productVsService.service.total} Terdaftar
+          </span>
+        </div>
+
+        {/* Visual Split Bar Produk vs Jasa */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-extrabold">
+            <span className="text-brand-700">
+              Produk {productVsService.product.percent}% ({productVsService.product.total})
+            </span>
+            <span className="text-indigo-700">
+              Jasa {productVsService.service.percent}% ({productVsService.service.total})
+            </span>
+          </div>
+          <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full bg-brand-600 transition-all"
+              style={{ width: `${productVsService.product.percent}%` }}
+            />
+            <div
+              className="h-full bg-indigo-600 transition-all"
+              style={{ width: `${productVsService.service.percent}%` }}
+            />
+          </div>
+        </div>
+
+        {/* 2 Kartu Rincian Terpisah: Kategori Produk & Kategori Jasa */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-2.5 rounded-2xl border border-emerald-200 bg-brand-50/40 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-emerald-950">
+                <Package className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                <span>Kategori Produk</span>
+              </span>
+              <span className="rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-extrabold text-white tabular-nums">
+                {productVsService.product.percent}%
+              </span>
+            </div>
+            <p className="text-xs text-slate-600">Makanan, Jajanan, Warung Sembako &amp; Barang</p>
+            <div className="grid grid-cols-2 gap-2 border-t border-emerald-200/70 pt-2.5">
+              <div>
+                <p className="text-2xl font-extrabold text-brand-700 tabular-nums">
+                  {productVsService.product.approved}
+                </p>
+                <p className="text-xs font-semibold text-slate-600">
+                  UMKM Tayang
+                  {productVsService.product.pending > 0
+                    ? ` (+${productVsService.product.pending} antre)`
+                    : ''}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="truncate text-base font-extrabold text-ink-primary tabular-nums">
+                  {formatRupiah(productVsService.product.revenue)}
+                </p>
+                <p className="text-xs font-semibold text-slate-600">
+                  {productVsService.product.ordersCount} transaksi
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-indigo-950">
+                <Wrench className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                <span>Kategori Jasa</span>
+              </span>
+              <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-xs font-extrabold text-white tabular-nums">
+                {productVsService.service.percent}%
+              </span>
+            </div>
+            <p className="text-xs text-slate-600">Servis AC/Elektronik, Jahit, Kesehatan &amp; Les</p>
+            <div className="grid grid-cols-2 gap-2 border-t border-indigo-200/70 pt-2.5">
+              <div>
+                <p className="text-2xl font-extrabold text-indigo-700 tabular-nums">
+                  {productVsService.service.approved}
+                </p>
+                <p className="text-xs font-semibold text-slate-600">
+                  UMKM Tayang
+                  {productVsService.service.pending > 0
+                    ? ` (+${productVsService.service.pending} antre)`
+                    : ''}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="truncate text-base font-extrabold text-ink-primary tabular-nums">
+                  {formatRupiah(productVsService.service.revenue)}
+                </p>
+                <p className="text-xs font-semibold text-slate-600">
+                  {productVsService.service.ordersCount} transaksi
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Rincian Sub-Kategori */}
+        {productVsService.byCategory.length > 0 && (
+          <div className="space-y-1.5 border-t border-slate-100 pt-3">
+            <p className="text-xs font-bold text-slate-500">Rincian per Sub-Kategori:</p>
+            <div className="flex flex-wrap gap-1.5">
+              {productVsService.byCategory.map((sub) => (
+                <span
+                  key={`${sub.businessType}-${sub.name}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
+                    sub.businessType === 'service'
+                      ? 'bg-indigo-50 text-indigo-800'
+                      : 'bg-emerald-50 text-emerald-800'
+                  }`}
+                >
+                  <span>{sub.name}</span>
+                  <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums">
+                    {sub.approved}/{sub.total}
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 3. WAJIB #2: LAPORAN TRANSAKSI DENGAN NOMINAL TERBESAR */}
+      <section
+        aria-labelledby="top-transactions-heading"
+        className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 shadow-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3
+              id="top-transactions-heading"
+              className="flex items-center gap-1.5 text-base font-extrabold text-ink-primary"
+            >
+              <Trophy className="h-5 w-5 text-amber-500" aria-hidden="true" />
+              <span>Laporan Transaksi Nominal Terbesar</span>
+            </h3>
+            <p className="text-xs text-slate-600">
+              Top 10 pesanan dengan nilai rupiah tertinggi ({PERIOD_LABELS[period]})
+            </p>
+          </div>
+
           <Button
             variant="secondary"
             size="sm"
+            disabled={topTransactions.length === 0}
             onClick={() => {
-              exportBusinessesToCsv(businesses, 'laporan-pengmas');
-              toast.success('CSV daftar seluruh UMKM berhasil diunduh!');
+              exportTopTransactionsToCsv(topTransactions);
+              toast.success('Laporan CSV Transaksi Terbesar berhasil diunduh!');
             }}
-            leftIcon={<FileSpreadsheet className="h-4 w-4 text-brand-600" />}
+            leftIcon={<Download className="h-4 w-4 text-brand-600" />}
           >
-            CSV UMKM
+            CSV Transaksi
           </Button>
+        </div>
+
+        {topTransactions.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-canvas p-5 text-center text-xs font-semibold text-slate-500">
+            Belum ada transaksi tercatat pada periode {PERIOD_LABELS[period]}.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {topTransactions.map((tx) => {
+              const stMeta = ORDER_STATUS_META[tx.order.status];
+              const rankBg =
+                tx.rank === 1
+                  ? 'bg-amber-400 text-amber-950'
+                  : tx.rank === 2
+                    ? 'bg-slate-300 text-slate-800'
+                    : tx.rank === 3
+                      ? 'bg-orange-300 text-orange-950'
+                      : 'bg-slate-100 text-slate-600';
+
+              return (
+                <article
+                  key={tx.order.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-canvas p-3"
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    <span
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${rankBg}`}
+                    >
+                      #{tx.rank}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-extrabold text-brand-700">
+                          {tx.order.order_code}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                            tx.businessType === 'service'
+                              ? 'bg-indigo-100 text-indigo-800'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          {BUSINESS_TYPE_META[tx.businessType].label}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${stMeta.badgeClass}`}
+                        >
+                          {stMeta.label}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-sm font-extrabold text-ink-primary">
+                        {tx.businessName}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-slate-600">
+                        Pembeli: {tx.order.customer_name} · {tx.itemCount} pcs ·{' '}
+                        {formatDateTimeShort(tx.order.created_at)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 text-right">
+                    <p className="text-sm font-extrabold text-brand-700 tabular-nums sm:text-base">
+                      {formatRupiah(tx.order.total_amount)}
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* 4. WAJIB #3: LAPORAN ITEM / PRODUK & JASA PALING BANYAK TERJUAL (BEST SELLER) */}
+      <section
+        aria-labelledby="best-seller-heading"
+        className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 shadow-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3
+              id="best-seller-heading"
+              className="flex items-center gap-1.5 text-base font-extrabold text-ink-primary"
+            >
+              <Award className="h-5 w-5 text-brand-600" aria-hidden="true" />
+              <span>Laporan Item Paling Banyak Terjual (Best Seller)</span>
+            </h3>
+            <p className="text-xs text-slate-600">
+              Peringkat produk makanan &amp; jasa warga berdasarkan jumlah unit terjual
+            </p>
+          </div>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={bestSellers.length === 0}
+            onClick={() => {
+              exportBestSellersToCsv(bestSellers);
+              toast.success('Laporan CSV Item Best Seller berhasil diunduh!');
+            }}
+            leftIcon={<Download className="h-4 w-4 text-brand-600" />}
+          >
+            CSV Best Seller
+          </Button>
+        </div>
+
+        {/* Filter Produk/Jasa & Urutan */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { key: 'all', label: 'Semua' },
+                { key: 'product', label: 'Produk' },
+                { key: 'service', label: 'Jasa' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setBestSellerType(opt.key)}
+                className={[
+                  'inline-flex min-h-9 items-center rounded-full px-3 text-xs font-extrabold transition-colors cursor-pointer',
+                  bestSellerType === opt.key
+                    ? opt.key === 'service'
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-brand-600 text-white'
+                    : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
+                ].join(' ')}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 rounded-full bg-slate-100 p-1 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setBestSellerSort('qty')}
+              className={`min-h-8 rounded-full px-2.5 cursor-pointer ${
+                bestSellerSort === 'qty'
+                  ? 'bg-surface text-brand-700 shadow-xs'
+                  : 'text-slate-600'
+              }`}
+            >
+              Terbanyak
+            </button>
+            <button
+              type="button"
+              onClick={() => setBestSellerSort('revenue')}
+              className={`min-h-8 rounded-full px-2.5 cursor-pointer ${
+                bestSellerSort === 'revenue'
+                  ? 'bg-surface text-brand-700 shadow-xs'
+                  : 'text-slate-600'
+              }`}
+            >
+              Omzet
+            </button>
+          </div>
+        </div>
+
+        {bestSellers.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-canvas p-5 text-center text-xs font-semibold text-slate-500">
+            Belum ada penjualan item tercatat pada filter ini.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {bestSellers.map((item) => {
+              const metricVal =
+                bestSellerSort === 'revenue' ? item.totalRevenue : item.totalQtySold;
+              const widthPct = Math.max(8, Math.round((metricVal / maxBestSellerMetric) * 100));
+
+              return (
+                <div
+                  key={item.key}
+                  className="space-y-1.5 rounded-xl border border-slate-200 bg-canvas p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-extrabold text-white">
+                        {item.rank}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-sm font-extrabold text-ink-primary">
+                            {item.itemName}
+                          </p>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                              item.businessType === 'service'
+                                ? 'bg-indigo-100 text-indigo-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {BUSINESS_TYPE_META[item.businessType].label}
+                          </span>
+                        </div>
+                        <p className="truncate text-xs text-slate-600">
+                          {item.businessName} · RW {item.businessRw} · {item.orderCount} transaksi
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-extrabold text-brand-700 tabular-nums">
+                        {item.totalQtySold}× terjual
+                      </p>
+                      <p className="text-xs font-bold text-slate-600 tabular-nums">
+                        {formatRupiah(item.totalRevenue)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
+                    <div
+                      className={`h-full rounded-full ${
+                        item.businessType === 'service' ? 'bg-indigo-600' : 'bg-brand-600'
+                      }`}
+                      style={{ width: `${widthPct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* 5. Moderasi Rating & Ulasan Terbaru Warga */}
+      {(storeReviews.length > 0 || itemReviews.length > 0) && (
+        <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 text-base font-extrabold text-ink-primary">
+              <Star className="h-5 w-5 text-amber-500" aria-hidden="true" />
+              <span>Ulasan &amp; Rating Terbaru Warga</span>
+            </h3>
+            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-extrabold text-amber-800">
+              {storeReviews.length} transaksi · {itemReviews.length} item
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {storeReviews.slice(0, 5).map((rev) => (
+              <div
+                key={`sr-${rev.id}`}
+                className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-canvas p-3 text-xs"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-extrabold text-amber-600">★ {rev.rating}/5</span>
+                    <span className="truncate font-extrabold text-ink-primary">
+                      {businessById.get(rev.business_id)?.name ?? 'UMKM Warga'}
+                    </span>
+                    <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                      Transaksi
+                    </span>
+                  </div>
+                  {rev.comment && <p className="mt-1 text-slate-700">“{rev.comment}”</p>}
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {rev.reviewer_name} · {formatDateTimeShort(rev.created_at)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={deletingReviewId === rev.id}
+                  onClick={() => void handleDeleteReview('store', rev.id)}
+                  aria-label="Hapus ulasan"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+
+            {itemReviews.slice(0, 5).map((ir) => (
+              <div
+                key={`ir-${ir.id}`}
+                className="flex items-start justify-between gap-2 rounded-xl border border-emerald-200/70 bg-brand-50/30 p-3 text-xs"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-extrabold text-amber-600">★ {ir.rating}/5</span>
+                    <span className="truncate font-extrabold text-brand-700">{ir.item_name}</span>
+                    <span className="truncate text-slate-600">
+                      ({businessById.get(ir.business_id)?.name ?? 'UMKM'})
+                    </span>
+                  </div>
+                  {ir.comment && <p className="mt-1 text-slate-700">“{ir.comment}”</p>}
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {ir.reviewer_name} · {formatDateTimeShort(ir.created_at)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={deletingReviewId === ir.id}
+                  onClick={() => void handleDeleteReview('item', ir.id)}
+                  aria-label="Hapus ulasan item"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 6. Grafik Batang Sebaran UMKM RW 01–11 */}
+      <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-extrabold text-ink-primary">
+              Sebaran UMKM per RW ({KELURAHAN_PROFILE.name})
+            </h3>
+            <p className="text-xs font-bold text-brand-700">
+              {metrics.coveredRw} / {KELURAHAN_PROFILE.totalRw} RW Terisi
+            </p>
+          </div>
           <Button
             variant="secondary"
             size="sm"
@@ -243,26 +913,6 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
           >
             CSV RW 01–11
           </Button>
-        </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void loadAnalytics()}
-          leftIcon={<RefreshCw className="h-4 w-4" />}
-        >
-          Segarkan
-        </Button>
-      </section>
-
-      {/* 3. Grafik Batang Sebaran UMKM RW 01–11 */}
-      <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 shadow-xs">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-extrabold text-ink-primary">
-            Sebaran UMKM per RW ({KELURAHAN_PROFILE.name})
-          </h2>
-          <span className="text-xs font-bold text-brand-700">
-            {metrics.coveredRw} / {KELURAHAN_PROFILE.totalRw} RW Terisi
-          </span>
         </div>
 
         <div className="space-y-2">
@@ -293,77 +943,47 @@ export function AdminAnalyticsPanel({ businesses }: AdminAnalyticsPanelProps) {
         </div>
       </section>
 
-      {/* 4. Top 5 UMKM Paling Aktif & Checklist Kesiapan Rilis */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <section className="space-y-2.5 rounded-2xl border border-border-subtle bg-surface p-4 shadow-xs">
-          <h3 className="text-sm font-extrabold text-ink-primary">Top 5 UMKM Paling Aktif</h3>
-          {metrics.topStores.length === 0 ? (
-            <p className="text-xs text-slate-500">Belum ada data aktivitas.</p>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {metrics.topStores.map((entry, index) => (
-                <div key={entry.business.id} className="flex items-center justify-between gap-2 py-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-extrabold text-brand-700">
-                      {index + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-extrabold text-ink-primary">
-                        {entry.business.name}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        RW {entry.business.rw} / RT {entry.business.rt}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="shrink-0 text-right text-xs font-bold text-brand-700 tabular-nums">
-                    {entry.ordersCount} order · {entry.business.wa_clicks} WA
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="space-y-2.5 rounded-2xl border border-emerald-200 bg-brand-50/40 p-4 shadow-xs">
-          <h3 className="text-sm font-extrabold text-ink-primary">Checklist Kesiapan Rilis Lapangan</h3>
-          <ul className="space-y-2 text-xs">
-            <li className="flex items-start gap-2">
-              <CheckCircle2
-                className={`mt-0.5 h-4 w-4 shrink-0 ${
-                  approvedBusinesses.length >= 5 ? 'text-brand-600' : 'text-amber-600'
-                }`}
-              />
-              <span>
-                <strong>Minimal 5 UMKM tayang:</strong> Saat ini {approvedBusinesses.length} toko aktif.
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <CheckCircle2
-                className={`mt-0.5 h-4 w-4 shrink-0 ${
-                  metrics.qrisCount > 0 ? 'text-brand-600' : 'text-amber-600'
-                }`}
-              />
-              <span>
-                <strong>Adopsi QRIS Toko:</strong> {metrics.qrisCount} toko sudah memasang QRIS.
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <CheckCircle2
-                className={`mt-0.5 h-4 w-4 shrink-0 ${
-                  metrics.demoCount === 0 ? 'text-brand-600' : 'text-amber-600'
-                }`}
-              />
-              <span>
-                <strong>Pembersihan Data Demo:</strong>{' '}
-                {metrics.demoCount === 0
-                  ? 'Seluruh data adalah UMKM asli!'
-                  : `Masih ada ${metrics.demoCount} toko demo (hapus saat peluncuran memakai docs/cleanup_demo_data.sql).`}
-              </span>
-            </li>
-          </ul>
-        </section>
-      </div>
+      {/* 7. Checklist Kesiapan Rilis Lapangan */}
+      <section className="space-y-2.5 rounded-2xl border border-emerald-200 bg-brand-50/40 p-4 shadow-xs">
+        <h3 className="text-sm font-extrabold text-ink-primary">Checklist Kesiapan Rilis Lapangan</h3>
+        <ul className="space-y-2 text-xs">
+          <li className="flex items-start gap-2">
+            <CheckCircle2
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                approvedBusinesses.length >= 5 ? 'text-brand-600' : 'text-amber-600'
+              }`}
+            />
+            <span>
+              <strong>Minimal 5 UMKM tayang:</strong> Saat ini {approvedBusinesses.length} toko
+              aktif ({productVsService.product.approved} Produk, {productVsService.service.approved}{' '}
+              Jasa).
+            </span>
+          </li>
+          <li className="flex items-start gap-2">
+            <CheckCircle2
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                metrics.qrisCount > 0 ? 'text-brand-600' : 'text-amber-600'
+              }`}
+            />
+            <span>
+              <strong>Adopsi QRIS Toko:</strong> {metrics.qrisCount} toko sudah memasang QRIS.
+            </span>
+          </li>
+          <li className="flex items-start gap-2">
+            <CheckCircle2
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                metrics.demoCount === 0 ? 'text-brand-600' : 'text-amber-600'
+              }`}
+            />
+            <span>
+              <strong>Pembersihan Data Demo:</strong>{' '}
+              {metrics.demoCount === 0
+                ? 'Seluruh data adalah UMKM asli!'
+                : `Masih ada ${metrics.demoCount} toko demo (hapus saat peluncuran memakai docs/cleanup_demo_data.sql).`}
+            </span>
+          </li>
+        </ul>
+      </section>
     </div>
   );
 }

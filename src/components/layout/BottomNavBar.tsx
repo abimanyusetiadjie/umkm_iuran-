@@ -2,13 +2,13 @@ import { Link } from 'react-router-dom';
 import { SolarIcon, type SolarIconName } from '../ui/SolarIcon';
 
 export interface BottomNavBarProps {
-  activeTab: 'beranda' | 'pesanan' | 'mitra';
+  activeTab: 'beranda' | 'pesanan' | 'pembeli' | 'mitra';
   isVisible?: boolean;
   onSameTabClick?: () => void;
 }
 
 const BUYER_TABS: Array<{
-  key: 'beranda' | 'pesanan' | 'mitra';
+  key: 'beranda' | 'pesanan' | 'pembeli' | 'mitra';
   label: string;
   to: string;
   activeIcon: SolarIconName;
@@ -27,6 +27,13 @@ const BUYER_TABS: Array<{
     to: '/pesanan',
     activeIcon: 'bill-list-bold-duotone',
     inactiveIcon: 'bill-list-linear',
+  },
+  {
+    key: 'pembeli',
+    label: 'Pembeli',
+    to: '/pembeli',
+    activeIcon: 'user-rounded-bold-duotone',
+    inactiveIcon: 'user-rounded-linear',
   },
   {
     key: 'mitra',
@@ -55,7 +62,7 @@ export function BottomNavBar({
         isVisible ? 'translate-y-0' : 'pointer-events-none translate-y-full',
       ].join(' ')}
     >
-      <div className="grid grid-cols-3 items-stretch">
+      <div className="grid grid-cols-4 items-stretch">
         {BUYER_TABS.map((tab) => {
           const isActive = activeTab === tab.key;
           return (

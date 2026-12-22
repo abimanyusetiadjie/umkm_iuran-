@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ImagePlus, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -52,11 +52,31 @@ export function OrderTrackingPage() {
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [historyLiveStatuses, setHistoryLiveStatuses] = useState<Record<string, OrderStatus>>({});
 
-  // State Form Rating & Ulasan Warga (saat pesanan sudah Selesai)
+  // State Form Rating & Ulasan Warga (Transaksi + Per Item Produk/Jasa saat pesanan Selesai)
   const [reviewRating, setReviewRating] = useState<number>(5);
   const [reviewComment, setReviewComment] = useState<string>('');
+  const [itemReviewDrafts, setItemReviewDrafts] = useState<
+    Record<string, { rating: number; comment: string }>
+  >({});
   const [isSubmittingReview, setIsSubmittingReview] = useState<boolean>(false);
   const [reviewSubmittedLocal, setReviewSubmittedLocal] = useState<boolean>(false);
+
+  const ratableItems = useMemo(() => {
+    if (!order?.items) return [];
+    const seen = new Set<string>();
+    const list: Array<{ business_item_id: string; item_name: string; quantity: number }> = [];
+    for (const item of order.items) {
+      if (item.business_item_id && !seen.has(item.business_item_id)) {
+        seen.add(item.business_item_id);
+        list.push({
+          business_item_id: item.business_item_id,
+          item_name: item.item_name,
+          quantity: item.quantity,
+        });
+      }
+    }
+    return list;
+  }, [order?.items]);
 
   const proofInputRef = useRef<HTMLInputElement>(null);
   const prevStatusRef = useRef<{ status: string; paymentStatus: string } | null>(null);
@@ -141,6 +161,7 @@ export function OrderTrackingPage() {
     setLastSyncedAt(null);
     setReviewRating(5);
     setReviewComment('');
+    setItemReviewDrafts({});
     setReviewSubmittedLocal(false);
     if (code) {
       setSearchCode(code.toUpperCase());
@@ -284,17 +305,78 @@ export function OrderTrackingPage() {
     }
   };
 
+  const handleSetItemRating = (businessItemId: string, star: number) => {
+    setItemReviewDrafts((prev) => ({
+      ...prev,
+      [businessItemId]: {
+        rating: star,
+        comment: prev[businessItemId]?.comment ?? '',
+      },
+    }));
+  };
+
+  const handleSetItemComment = (businessItemId: string, comment: string) => {
+    setItemReviewDrafts((prev) => ({
+      ...prev,
+      [businessItemId]: {
+        rating: prev[businessItemId]?.rating ?? 5,
+        comment,
+      },
+    }));
+  };
+
+  const handleQuickRateAllItems = () => {
+    const next: Record<string, { rating: number; comment: string }> = {};
+    for (const item of ratableItems) {
+      next[item.business_item_id] = {
+        rating: reviewRating,
+        comment: itemReviewDrafts[item.business_item_id]?.comment ?? '',
+      };
+    }
+    setItemReviewDrafts(next);
+  };
+
   const handleSubmitReview = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!order || isSubmittingReview) return;
 
     setIsSubmittingReview(true);
     try {
-      const { error: rpcError } = await supabase.rpc('submit_order_review', {
+      const itemReviewsPayload = ratableItems
+        .map((item) => {
+          const draft = itemReviewDrafts[item.business_item_id];
+          if (!draft || draft.rating < 1 || draft.rating > 5) return null;
+          return {
+            business_item_id: item.business_item_id,
+            rating: draft.rating,
+            comment: draft.comment.trim() || null,
+          };
+        })
+        .filter(
+          (entry): entry is { business_item_id: string; rating: number; comment: string | null } =>
+            entry !== null
+        );
+
+      let { error: rpcError } = await supabase.rpc('submit_order_review', {
         p_order_code: order.order_code,
         p_rating: reviewRating,
         p_comment: reviewComment.trim() || null,
+        p_item_reviews: itemReviewsPayload,
       });
+
+      // Graceful fallback ke signature 3 argumen jika migrasi SQL v1.1 belum dijalankan di Supabase
+      if (
+        rpcError &&
+        (rpcError.code === 'PGRST202' ||
+          rpcError.message.toLowerCase().includes('could not find'))
+      ) {
+        const legacyRes = await supabase.rpc('submit_order_review', {
+          p_order_code: order.order_code,
+          p_rating: reviewRating,
+          p_comment: reviewComment.trim() || null,
+        });
+        rpcError = legacyRes.error;
+      }
 
       if (rpcError) {
         if (
@@ -302,14 +384,18 @@ export function OrderTrackingPage() {
           rpcError.message.toLowerCase().includes('could not find')
         ) {
           throw new Error(
-            'Fitur ulasan belum diaktifkan di database. Jalankan docs/schema_umkm_release_1_0.sql di Supabase.'
+            'Fitur ulasan belum diaktifkan di database. Jalankan docs/schema_umkm_community_v1_1.sql di Supabase.'
           );
         }
         throw new Error(rpcError.message);
       }
 
       setReviewSubmittedLocal(true);
-      toast.success('Terima kasih! Rating & ulasan Anda berhasil dikirim.');
+      toast.success(
+        itemReviewsPayload.length > 0
+          ? `Terima kasih! Rating transaksi & ${itemReviewsPayload.length} item berhasil dikirim.`
+          : 'Terima kasih! Rating & ulasan Anda berhasil dikirim.'
+      );
       await fetchOrder(order.order_code, true);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal mengirim ulasan.');
@@ -653,46 +739,82 @@ export function OrderTrackingPage() {
                     </div>
                   </section>
 
-                  {/* 1B. Rating & Ulasan Warga (tampil begitu pesanan Selesai) */}
+                  {/* 1B. Rating & Ulasan Warga — Transaksi + Per Item Produk/Jasa (tampil begitu Selesai) */}
                   {order.status === 'completed' && (
                     <section className="space-y-3 rounded-2xl border border-amber-200 bg-surface p-4 shadow-xs">
                       {order.review || reviewSubmittedLocal ? (
-                        <div className="flex items-start gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-500">
-                            <SolarIcon name="star-bold-duotone" size={22} />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-extrabold text-ink-primary">
-                              Ulasan Anda Terkirim — Terima Kasih!
-                            </p>
-                            <div className="mt-1 flex items-center gap-0.5 text-amber-500">
-                              {[1, 2, 3, 4, 5].map((star) => (
-                                <SolarIcon
-                                  key={star}
-                                  name={
-                                    star <= (order.review?.rating ?? reviewRating)
-                                      ? 'star-bold-duotone'
-                                      : 'star-linear'
-                                  }
-                                  size={16}
-                                />
-                              ))}
-                            </div>
-                            {(order.review?.comment || reviewComment.trim()) && (
-                              <p className="mt-1 text-xs text-slate-600">
-                                “{order.review?.comment ?? reviewComment.trim()}”
+                        <div className="space-y-3">
+                          <div className="flex items-start gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-500">
+                              <SolarIcon name="star-bold-duotone" size={22} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-extrabold text-ink-primary">
+                                Ulasan Anda Terkirim — Terima Kasih!
                               </p>
-                            )}
+                              <div className="mt-1 flex items-center gap-0.5 text-amber-500">
+                                {[1, 2, 3, 4, 5].map((star) => (
+                                  <SolarIcon
+                                    key={star}
+                                    name={
+                                      star <= (order.review?.rating ?? reviewRating)
+                                        ? 'star-bold-duotone'
+                                        : 'star-linear'
+                                    }
+                                    size={16}
+                                  />
+                                ))}
+                              </div>
+                              {(order.review?.comment || reviewComment.trim()) && (
+                                <p className="mt-1 text-xs text-slate-600">
+                                  “{order.review?.comment ?? reviewComment.trim()}”
+                                </p>
+                              )}
+                            </div>
                           </div>
+
+                          {order.item_reviews && order.item_reviews.length > 0 && (
+                            <div className="space-y-2 border-t border-amber-100 pt-2.5">
+                              <p className="text-xs font-extrabold text-slate-600">
+                                Penilaian Produk / Jasa ({order.item_reviews.length})
+                              </p>
+                              <div className="space-y-2">
+                                {order.item_reviews.map((ir) => (
+                                  <div
+                                    key={ir.id}
+                                    className="rounded-xl border border-slate-100 bg-canvas px-3 py-2"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="truncate text-xs font-extrabold text-ink-primary">
+                                        {ir.item_name}
+                                      </span>
+                                      <span className="inline-flex shrink-0 items-center gap-0.5 text-amber-500">
+                                        {[1, 2, 3, 4, 5].map((s) => (
+                                          <SolarIcon
+                                            key={s}
+                                            name={s <= ir.rating ? 'star-bold-duotone' : 'star-linear'}
+                                            size={13}
+                                          />
+                                        ))}
+                                      </span>
+                                    </div>
+                                    {ir.comment && (
+                                      <p className="mt-0.5 text-xs text-slate-600">“{ir.comment}”</p>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       ) : (
-                        <form onSubmit={(e) => void handleSubmitReview(e)} className="space-y-3">
+                        <form onSubmit={(e) => void handleSubmitReview(e)} className="space-y-3.5">
                           <div className="flex items-center justify-between gap-2">
                             <h2 className="text-sm font-extrabold text-ink-primary">
-                              Puas dengan pesanan ini? Beri Rating
+                              Nilai Transaksi &amp; Toko
                             </h2>
-                            <span className="text-xs font-extrabold text-amber-600">
-                              {reviewRating}/5
+                            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-extrabold text-amber-700">
+                              ★ {reviewRating}/5
                             </span>
                           </div>
                           <div className="flex items-center justify-center gap-2 py-1">
@@ -701,7 +823,7 @@ export function OrderTrackingPage() {
                                 key={star}
                                 type="button"
                                 onClick={() => setReviewRating(star)}
-                                aria-label={`Beri ${star} bintang`}
+                                aria-label={`Beri ${star} bintang untuk transaksi`}
                                 className="inline-flex h-11 w-11 items-center justify-center rounded-xl transition-transform hover:scale-110 active:scale-95 cursor-pointer"
                               >
                                 <SolarIcon
@@ -719,9 +841,90 @@ export function OrderTrackingPage() {
                             maxLength={200}
                             value={reviewComment}
                             onChange={(e) => setReviewComment(e.target.value)}
-                            placeholder="Tulis ulasan singkat (opsional, misal: Enak & cepat)"
+                            placeholder="Tulis ulasan transaksi (opsional, misal: Cepat & ramah)"
                             className="h-12 w-full rounded-xl border border-slate-300 bg-canvas px-3.5 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:bg-surface focus:outline-none"
                           />
+
+                          {/* Penilaian Spesifik per Item Produk Makanan / Jasa */}
+                          {ratableItems.length > 0 && (
+                            <div className="space-y-2.5 border-t border-slate-100 pt-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-xs font-extrabold text-ink-primary">
+                                  Nilai Produk / Jasa (Opsional)
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={handleQuickRateAllItems}
+                                  className="inline-flex min-h-8 items-center rounded-full bg-amber-50 px-2.5 text-xs font-extrabold text-amber-700 hover:bg-amber-100 cursor-pointer"
+                                >
+                                  Samakan ★{reviewRating}
+                                </button>
+                              </div>
+
+                              <div className="space-y-2">
+                                {ratableItems.map((item) => {
+                                  const draft = itemReviewDrafts[item.business_item_id];
+                                  const itemStars = draft?.rating ?? 0;
+                                  return (
+                                    <div
+                                      key={item.business_item_id}
+                                      className="space-y-2 rounded-xl border border-slate-200 bg-canvas p-3"
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="min-w-0 truncate text-xs font-extrabold text-ink-primary">
+                                          {item.quantity}× {item.item_name}
+                                        </span>
+                                        <div className="flex shrink-0 items-center gap-0.5">
+                                          {[1, 2, 3, 4, 5].map((star) => (
+                                            <button
+                                              key={star}
+                                              type="button"
+                                              onClick={() =>
+                                                handleSetItemRating(item.business_item_id, star)
+                                              }
+                                              aria-label={`Beri ${star} bintang untuk ${item.item_name}`}
+                                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-transform active:scale-90 cursor-pointer"
+                                            >
+                                              <SolarIcon
+                                                name={
+                                                  star <= itemStars
+                                                    ? 'star-bold-duotone'
+                                                    : 'star-linear'
+                                                }
+                                                size={20}
+                                                className={
+                                                  star <= itemStars
+                                                    ? 'text-amber-500'
+                                                    : 'text-slate-300'
+                                                }
+                                              />
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+
+                                      {itemStars > 0 && (
+                                        <input
+                                          type="text"
+                                          maxLength={140}
+                                          value={draft?.comment ?? ''}
+                                          onChange={(e) =>
+                                            handleSetItemComment(
+                                              item.business_item_id,
+                                              e.target.value
+                                            )
+                                          }
+                                          placeholder={`Komentar untuk ${item.item_name} (opsional)`}
+                                          className="h-11 w-full rounded-lg border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-400 focus:border-brand-600 focus:outline-none"
+                                        />
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
                           <Button
                             type="submit"
                             variant="primary"

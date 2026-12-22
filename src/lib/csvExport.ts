@@ -1,5 +1,12 @@
 import type { Business, BusinessStatus, OrderRecord } from '../types/database';
-import { FULFILLMENT_LABELS, ORDER_STATUS_META, PAYMENT_METHOD_LABELS } from './commerce';
+import {
+  BUSINESS_TYPE_META,
+  FULFILLMENT_LABELS,
+  inferBusinessType,
+  ORDER_STATUS_META,
+  PAYMENT_METHOD_LABELS,
+} from './commerce';
+import type { BestSellerItemEntry, TopTransactionEntry } from './communityAnalytics';
 import { getRwAreaHint, KELURAHAN_PROFILE, MERUYA_UTARA_RW_LIST } from './kelurahan';
 
 const STATUS_ID_LABELS: Record<BusinessStatus, string> = {
@@ -88,6 +95,7 @@ export function exportBusinessesToCsv(businesses: Business[], scopeLabel = 'semu
   const headers = [
     'No',
     'Nama Usaha',
+    'Jenis Usaha',
     'Nama Pemilik',
     'Kategori',
     'RW',
@@ -106,6 +114,7 @@ export function exportBusinessesToCsv(businesses: Business[], scopeLabel = 'semu
   const rows = businesses.map((item, index) => [
     index + 1,
     item.name,
+    BUSINESS_TYPE_META[inferBusinessType(item)].label,
     item.owner_name,
     item.categories?.name ?? 'Lainnya',
     `RW ${item.rw}`,
@@ -270,5 +279,87 @@ export function exportOrdersToCsv(orders: OrderRecord[], businessNameMap: Map<st
   triggerCsvDownload(
     lines.join('\r\n'),
     `rekap-pesanan-umkm-meruya-utara-${getTodayStamp()}.csv`
+  );
+}
+
+/**
+ * Mengunduh Laporan Transaksi dengan Nominal Terbesar dari Community Dashboard ke CSV.
+ */
+export function exportTopTransactionsToCsv(entries: TopTransactionEntry[]): void {
+  const headers = [
+    'Peringkat',
+    'Kode Pesanan',
+    'Tanggal',
+    'Nama UMKM',
+    'Jenis Usaha',
+    'RW UMKM',
+    'Nama Pembeli',
+    'Jumlah Item',
+    'Nominal Total (Rp)',
+    'Metode Bayar',
+    'Status Pesanan',
+    'Rincian Item',
+  ];
+
+  const rows = entries.map((e) => [
+    e.rank,
+    e.order.order_code,
+    formatDateForCsv(e.order.created_at),
+    e.businessName,
+    BUSINESS_TYPE_META[e.businessType].label,
+    `RW ${e.businessRw}`,
+    e.order.customer_name,
+    e.itemCount,
+    e.order.total_amount,
+    PAYMENT_METHOD_LABELS[e.order.payment_method],
+    ORDER_STATUS_META[e.order.status].label,
+    e.order.items.map((it) => `${it.item_name} x${it.quantity}`).join('; '),
+  ]);
+
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => row.map(escapeCsvCell).join(',')),
+  ];
+
+  triggerCsvDownload(
+    lines.join('\r\n'),
+    `laporan-transaksi-terbesar-meruya-utara-${getTodayStamp()}.csv`
+  );
+}
+
+/**
+ * Mengunduh Laporan Item / Produk & Jasa Terlaris (Best Seller) ke CSV.
+ */
+export function exportBestSellersToCsv(entries: BestSellerItemEntry[]): void {
+  const headers = [
+    'Peringkat',
+    'Nama Produk / Jasa',
+    'Nama UMKM',
+    'Jenis Usaha',
+    'RW UMKM',
+    'Total Terjual (Qty)',
+    'Jumlah Transaksi',
+    'Total Omzet Item (Rp)',
+  ];
+
+  const rows = entries.map((e) => [
+    e.rank,
+    e.itemName,
+    e.businessName,
+    BUSINESS_TYPE_META[e.businessType].label,
+    `RW ${e.businessRw}`,
+    e.totalQtySold,
+    e.orderCount,
+    e.totalRevenue,
+  ]);
+
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => row.map(escapeCsvCell).join(',')),
+  ];
+
+  triggerCsvDownload(
+    lines.join('\r\n'),
+    `laporan-best-seller-meruya-utara-${getTodayStamp()}.csv`
   );
 }

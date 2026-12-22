@@ -90,10 +90,10 @@ export function PartnerHubPage() {
                   RT / RW
                 </span>
                 <h2 className="mt-1 truncate text-base font-extrabold text-ink-primary">
-                  Panel Pengurus
+                  Community Dashboard Admin
                 </h2>
                 <p className="truncate text-xs font-semibold text-slate-500">
-                  ACC UMKM · Pesanan · Tarif
+                  Produk/Jasa · Best Seller · ACC
                 </p>
               </div>
             </div>
@@ -137,17 +137,26 @@ export function PartnerHubPage() {
             </div>
           </section>
 
-          {/* 4. Pill Ringkas 3 Role */}
+          {/* 4. Pill Ringkas 3 Role (Bisa Langsung Diketik / Diketuk) */}
           <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 text-xs font-bold">
-            <span className="rounded-full bg-brand-50 px-3 py-1 text-brand-700">
-              Pembeli: 0-Login
-            </span>
-            <span className="rounded-full bg-amber-50 px-3 py-1 text-amber-800">
-              Toko: PIN 6 Angka
-            </span>
-            <span className="rounded-full bg-slate-200/80 px-3 py-1 text-slate-700">
-              RT/RW: Panel Khusus
-            </span>
+            <Link
+              to="/pembeli"
+              className="rounded-full bg-brand-50 px-3 py-1 text-brand-700 hover:bg-brand-100"
+            >
+              Pembeli: Dashboard
+            </Link>
+            <Link
+              to="/toko"
+              className="rounded-full bg-amber-50 px-3 py-1 text-amber-800 hover:bg-amber-100"
+            >
+              Penjual: PIN 6 Angka
+            </Link>
+            <Link
+              to="/admin"
+              className="rounded-full bg-slate-200/80 px-3 py-1 text-slate-700 hover:bg-slate-200"
+            >
+              Admin: Community
+            </Link>
           </div>
         </main>
       </div>

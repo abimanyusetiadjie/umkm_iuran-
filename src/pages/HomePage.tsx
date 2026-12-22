@@ -26,7 +26,7 @@ import { useDebounce } from '../hooks/useDebounce';
 import { useDeliveryTariffs } from '../hooks/useDeliveryTariffs';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useScrollVisibility } from '../hooks/useScrollDirection';
-import { formatRupiah } from '../lib/commerce';
+import { formatRupiah, inferBusinessType } from '../lib/commerce';
 import { getRwAreaHint, KELURAHAN_PROFILE, RW_OPTIONS } from '../lib/kelurahan';
 import {
   addRecentSearch,
@@ -38,7 +38,7 @@ import {
 } from '../lib/preferences';
 import { supabase } from '../lib/supabase';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
-import type { Business } from '../types/database';
+import type { Business, BusinessType } from '../types/database';
 
 type SortMode = 'newest' | 'popular';
 
@@ -77,6 +77,10 @@ export function HomePage() {
     searchParams.get('sort') === 'popular' ? 'popular' : 'newest'
   );
   const [onlyOpen, setOnlyOpen] = useState<boolean>(() => searchParams.get('buka') === '1');
+  const [selectedBusinessType, setSelectedBusinessType] = useState<'all' | BusinessType>(() => {
+    const jenis = searchParams.get('jenis');
+    return jenis === 'product' || jenis === 'service' ? jenis : 'all';
+  });
   const [onlyQris, setOnlyQris] = useState<boolean>(() => searchParams.get('qris') === '1');
   const [onlyFavorites, setOnlyFavorites] = useState<boolean>(
     () => searchParams.get('fav') === '1'
@@ -106,6 +110,7 @@ export function HomePage() {
     if (selectedRt) nextParams.set('rt', selectedRt);
     if (sortMode === 'popular') nextParams.set('sort', 'popular');
     if (onlyOpen) nextParams.set('buka', '1');
+    if (selectedBusinessType !== 'all') nextParams.set('jenis', selectedBusinessType);
     if (onlyQris) nextParams.set('qris', '1');
     if (onlyFavorites) nextParams.set('fav', '1');
 
@@ -119,6 +124,7 @@ export function HomePage() {
     selectedRt,
     sortMode,
     onlyOpen,
+    selectedBusinessType,
     onlyQris,
     onlyFavorites,
     searchParams,
@@ -187,14 +193,18 @@ export function HomePage() {
       selectedRw ||
       selectedRt ||
       onlyOpen ||
+      selectedBusinessType !== 'all' ||
       onlyQris ||
       onlyFavorites
   );
 
-  // Filter buka/QRIS/favorit & urutkan toko BUKA terlebih dahulu agar warga tidak kecewa
+  // Filter buka/jenis/QRIS/favorit & urutkan toko BUKA terlebih dahulu agar warga tidak kecewa
   const displayedBusinesses = useMemo(() => {
     const filtered = businesses.filter((item) => {
       if (onlyOpen && item.is_open === false) return false;
+      if (selectedBusinessType !== 'all' && inferBusinessType(item) !== selectedBusinessType) {
+        return false;
+      }
       if (onlyQris && !item.qris_image_url) return false;
       if (onlyFavorites && !favoriteIds.includes(item.id)) return false;
       return true;
@@ -207,7 +217,7 @@ export function HomePage() {
       if (sortMode === 'popular') return b.wa_clicks - a.wa_clicks;
       return 0;
     });
-  }, [businesses, sortMode, onlyOpen, onlyQris, onlyFavorites, favoriteIds]);
+  }, [businesses, sortMode, onlyOpen, selectedBusinessType, onlyQris, onlyFavorites, favoriteIds]);
 
   const openStoreCount = useMemo(
     () => businesses.filter((b) => b.is_open !== false).length,
@@ -239,6 +249,7 @@ export function HomePage() {
     setSelectedRt(null);
     setSortMode('newest');
     setOnlyOpen(false);
+    setSelectedBusinessType('all');
     setOnlyQris(false);
     setOnlyFavorites(false);
   }, []);
@@ -426,6 +437,40 @@ export function HomePage() {
 
             <button
               type="button"
+              onClick={() =>
+                setSelectedBusinessType((prev) => (prev === 'product' ? 'all' : 'product'))
+              }
+              aria-pressed={selectedBusinessType === 'product'}
+              className={[
+                'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+                selectedBusinessType === 'product'
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
+              ].join(' ')}
+            >
+              <SolarIcon name="bag-4-bold-duotone" size={16} />
+              <span>Produk</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedBusinessType((prev) => (prev === 'service' ? 'all' : 'service'))
+              }
+              aria-pressed={selectedBusinessType === 'service'}
+              className={[
+                'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+                selectedBusinessType === 'service'
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-slate-100 text-ink-primary hover:bg-slate-200/70',
+              ].join(' ')}
+            >
+              <SolarIcon name="settings-bold-duotone" size={16} />
+              <span>Jasa</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsWilayahOpen(true)}
               className={[
                 'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
@@ -589,6 +634,7 @@ export function HomePage() {
                           setSelectedRw(null);
                           setSelectedRt(null);
                           setOnlyOpen(false);
+                          setSelectedBusinessType('all');
                           setOnlyQris(false);
                           setSearchInput(keyword);
                         }}
