@@ -274,7 +274,7 @@ export function BuyerDashboardPage() {
                   {profile?.full_name || buyerName || 'Warga Meruya Utara'}
                 </h1>
                 <p className="truncate text-xs text-emerald-50/90">
-                  {user?.email ?? `${KELURAHAN_PROFILE.name} · Masuk untuk sinkron lintas HP`}
+                  {user?.email ?? `${KELURAHAN_PROFILE.name} · Belum masuk akun`}
                 </p>
               </div>
             </div>
@@ -317,16 +317,16 @@ export function BuyerDashboardPage() {
             </section>
           )}
 
-          {/* Jika belum login, tampilkan kartu Pintu Masuk & Daftar Akun 3 Role */}
+          {/* Jika belum login, tampilkan kartu Pintu Masuk & Daftar Akun Warga */}
           {!user && (
             <section className="space-y-3 rounded-3xl border border-slate-200 bg-surface p-5 shadow-xs">
               <div>
                 <h2 className="text-base font-extrabold text-ink-primary">
-                  Masuk atau Daftar Akun Warga
+                  Masuk atau Buat Akun
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  Simpan riwayat pesanan, favorit, dan ulasan lintas perangkat — atau kelola toko
-                  UMKM &amp; panel pengelola dalam 1 pintu akun.
+                  Agar riwayat pesanan, toko favorit, dan ulasan Anda aman tersimpan walau berganti
+                  HP. Penjual UMKM juga masuk dari sini.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
@@ -347,30 +347,30 @@ export function BuyerDashboardPage() {
             </section>
           )}
 
-          {/* 1. Ringkasan Aktivitas Belanja (3 KPI Ringkas + Pintasan ke /pesanan) */}
+          {/* 1. Ringkasan Aktivitas Belanja (Jelas mana yang tombol, mana yang info statis) */}
           <section className="grid grid-cols-3 gap-2">
             <Link
               to="/pesanan"
-              className="rounded-2xl border border-slate-200 bg-surface p-3 text-center shadow-xs hover:border-brand-600/40"
+              className="rounded-2xl border border-brand-600/30 bg-surface p-3 text-center shadow-xs transition-colors hover:bg-brand-50/40"
             >
               <p className="text-xl font-extrabold text-ink-primary tabular-nums">
                 {summary.totalOrders}
               </p>
-              <p className="mt-0.5 text-[11px] font-bold text-slate-500">Pesanan</p>
+              <p className="mt-0.5 text-[11px] font-extrabold text-brand-700">Pesanan ›</p>
             </Link>
 
-            <div className="rounded-2xl border border-emerald-200 bg-brand-50/50 p-3 text-center shadow-xs">
-              <p className="truncate text-sm font-extrabold text-brand-700 tabular-nums leading-7">
+            <div className="rounded-2xl bg-slate-100/80 p-3 text-center">
+              <p className="truncate text-sm leading-7 font-extrabold text-ink-primary tabular-nums">
                 {formatRupiah(summary.totalSpent)}
               </p>
-              <p className="mt-0.5 text-[11px] font-bold text-emerald-800">Total Belanja</p>
+              <p className="mt-0.5 text-[11px] font-semibold text-slate-600">Total Belanja</p>
             </div>
 
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-3 text-center shadow-xs">
-              <p className="text-xl font-extrabold text-amber-700 tabular-nums">
+            <div className="rounded-2xl bg-amber-50/80 p-3 text-center">
+              <p className="text-xl font-extrabold text-amber-800 tabular-nums">
                 {summary.myReviews.length}
               </p>
-              <p className="mt-0.5 text-[11px] font-bold text-amber-800">Ulasan Saya</p>
+              <p className="mt-0.5 text-[11px] font-semibold text-amber-800">Ulasan</p>
             </div>
           </section>
 
@@ -460,10 +460,14 @@ export function BuyerDashboardPage() {
           >
             <div>
               <h2 className="text-sm font-extrabold text-ink-primary">
-                Profil &amp; Alamat Pengiriman
+                {user
+                  ? 'Profil & Alamat Pengiriman'
+                  : 'Alamat Pengiriman Cepat (Di HP Ini)'}
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Otomatis terisi saat Anda memesan makanan atau jasa UMKM.
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                {user
+                  ? 'Tersinkron ke akun Anda dan otomatis terisi saat memesan.'
+                  : 'Tersimpan lokal di HP ini saja (bukan pendaftaran akun) agar saat pesan tidak perlu mengetik ulang alamat.'}
               </p>
             </div>
 
@@ -574,31 +578,41 @@ export function BuyerDashboardPage() {
               isLoading={isSavingProfile}
               disabled={isSavingProfile}
             >
-              Simpan Profil
+              {user ? 'Simpan Profil Akun' : 'Simpan Alamat di HP Ini'}
             </Button>
           </form>
 
-          {/* 4. Pintu Mitra Usaha Ringkas */}
+          {/* 4. Pintu Khusus Pelaku UMKM / Pemilik Warung */}
           {(!user || role === 'buyer') && (
-            <Link
-              to="/masuk?tab=daftar&role=seller"
-              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs hover:border-brand-600/40"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+            <section className="space-y-2.5 rounded-3xl border border-amber-200/80 bg-amber-50/40 p-4 shadow-xs">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
                   <SolarIcon name="shop-2-bold-duotone" size={22} />
                 </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-extrabold text-ink-primary">
-                    Punya Usaha di Meruya Utara?
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-extrabold text-ink-primary">
+                    Punya Usaha atau Warung?
                   </p>
-                  <p className="truncate text-xs text-slate-500">
-                    Daftar akun Penjual UMKM gratis &amp; kelola toko Anda
+                  <p className="text-xs text-slate-600">
+                    0% komisi · kelola pesanan, menu &amp; Open PO gratis
                   </p>
                 </div>
               </div>
-              <SolarIcon name="alt-arrow-right-linear" size={18} className="shrink-0 text-slate-400" />
-            </Link>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  to="/daftar"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-3 text-xs font-extrabold text-white hover:bg-brand-700"
+                >
+                  Daftarkan Usaha
+                </Link>
+                <Link
+                  to="/toko"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-surface px-3 text-xs font-extrabold text-ink-primary hover:bg-slate-50"
+                >
+                  Masuk Toko Saya
+                </Link>
+              </div>
+            </section>
           )}
         </main>
       </div>

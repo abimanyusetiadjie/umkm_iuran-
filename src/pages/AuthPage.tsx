@@ -11,6 +11,7 @@ import { getHomePathForRole, useAuth, USER_ROLE_LABELS } from '../hooks/useAuth'
 import { usePageTitle } from '../hooks/usePageTitle';
 import { getRtOptionsForRw, KELURAHAN_PROFILE, RW_OPTIONS } from '../lib/kelurahan';
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from '../lib/whatsapp';
+import { supabase } from '../lib/supabase';
 
 type AuthMode = 'login' | 'register';
 
@@ -37,10 +38,12 @@ export function AuthPage() {
   const [rt, setRt] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSendingReset, setIsSendingReset] = useState(false);
+  const [resetSentEmail, setResetSentEmail] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pendingConfirmEmail, setPendingConfirmEmail] = useState<string | null>(null);
 
-  usePageTitle(mode === 'login' ? 'Masuk Akun 3 Role' : 'Daftar Akun Warga');
+  usePageTitle(mode === 'login' ? 'Masuk Akun Warga' : 'Daftar Akun Warga');
 
   const fromPath =
     typeof location.state === 'object' &&
@@ -72,6 +75,30 @@ export function AuthPage() {
 
   const rtOptions = getRtOptionsForRw(rw);
 
+  const handleForgotPassword = async () => {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setErrorMessage('Masukkan alamat email Anda terlebih dahulu, lalu ketuk Lupa Kata Sandi.');
+      return;
+    }
+    setErrorMessage(null);
+    setResetSentEmail(null);
+    setIsSendingReset(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: `${window.location.origin}/masuk`,
+      });
+      if (error) {
+        setErrorMessage('Gagal mengirim tautan atur ulang sandi. Coba beberapa saat lagi.');
+        return;
+      }
+      setResetSentEmail(cleanEmail);
+      toast.success('Tautan atur ulang kata sandi dikirim ke email Anda!');
+    } finally {
+      setIsSendingReset(false);
+    }
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSubmitting) return;
@@ -89,6 +116,10 @@ export function AuthPage() {
       }
       if (password.length < 6) {
         setErrorMessage('Kata sandi minimal 6 karakter.');
+        return;
+      }
+      if (registerRole === 'seller' && !phoneInput.trim()) {
+        setErrorMessage('Nomor WhatsApp aktif wajib diisi untuk akun Penjual UMKM.');
         return;
       }
       if (phoneInput.trim() && !isValidWhatsAppNumber(phoneInput)) {
@@ -162,10 +193,10 @@ export function AuthPage() {
             className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-bold text-ink-primary hover:bg-slate-100"
           >
             <SolarIcon name="arrow-left-linear" size={20} />
-            <span>Katalog</span>
+            <span>Beranda</span>
           </Link>
           <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-extrabold text-brand-700">
-            Portal 3 Role
+            Akun Warga
           </span>
         </header>
 
@@ -178,7 +209,9 @@ export function AuthPage() {
                 {mode === 'login' ? 'Masuk ke UMKM Warga' : 'Buat Akun Baru'}
               </h1>
               <p className="mt-1 text-xs font-medium text-slate-600">
-                {KELURAHAN_PROFILE.name} · 1 Pintu Akun untuk Pembeli, Penjual &amp; Admin
+                {mode === 'login'
+                  ? 'Gunakan email akun Pembeli, Penjual UMKM, atau Pengurus — sistem otomatis membuka halaman sesuai peran Anda.'
+                  : `${KELURAHAN_PROFILE.name} · Gratis untuk warga dan pelaku usaha`}
               </p>
             </div>
 
@@ -226,20 +259,16 @@ export function AuthPage() {
               </button>
             </div>
 
-            {/* Indikator 3 Role (saat mode Masuk) */}
-            {mode === 'login' && (
-              <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] font-extrabold">
-                <span className="rounded-full bg-brand-50 px-2.5 py-1 text-brand-700">
-                  Pembeli
-                </span>
-                <span className="text-slate-300">·</span>
-                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-800">
-                  Penjual UMKM
-                </span>
-                <span className="text-slate-300">·</span>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">
-                  Admin Pengelola
-                </span>
+            {resetSentEmail && (
+              <div
+                role="status"
+                className="mt-4 rounded-2xl border border-emerald-200 bg-brand-50 p-3.5 text-xs text-emerald-950"
+              >
+                <p className="font-extrabold">Tautan Atur Ulang Sandi Terkirim!</p>
+                <p className="mt-0.5 leading-relaxed">
+                  Periksa kotak masuk email <strong>{resetSentEmail}</strong> untuk membuat kata
+                  sandi baru.
+                </p>
               </div>
             )}
 
@@ -369,18 +398,29 @@ export function AuthPage() {
                 <div className="space-y-1">
                   <label htmlFor="auth-phone" className="block text-sm font-bold text-ink-primary">
                     Nomor WhatsApp{' '}
-                    <span className="text-xs font-normal text-slate-500">(Opsional)</span>
+                    {registerRole === 'seller' ? (
+                      <span className="text-red-600">*</span>
+                    ) : (
+                      <span className="text-xs font-normal text-slate-500">(Opsional)</span>
+                    )}
                   </label>
                   <input
                     id="auth-phone"
                     type="tel"
                     inputMode="tel"
+                    required={registerRole === 'seller'}
                     disabled={isSubmitting}
                     value={phoneInput}
                     onChange={(e) => setPhoneInput(e.target.value)}
                     placeholder="081234567890"
                     className="h-12 w-full rounded-xl border border-slate-300 bg-canvas px-3.5 text-base text-ink-primary placeholder:text-slate-400 focus:border-brand-600 focus:bg-surface focus:outline-none"
                   />
+                  {registerRole === 'seller' && (
+                    <p className="text-xs text-slate-500">
+                      Setelah akun dibuat, Anda langsung bisa mendaftarkan warung baru atau
+                      menautkan toko yang sudah terdaftar.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -436,9 +476,21 @@ export function AuthPage() {
               )}
 
               <div className="space-y-1">
-                <label htmlFor="auth-password" className="block text-sm font-bold text-ink-primary">
-                  Kata Sandi
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="auth-password" className="block text-sm font-bold text-ink-primary">
+                    Kata Sandi
+                  </label>
+                  {mode === 'login' && (
+                    <button
+                      type="button"
+                      disabled={isSendingReset || isSubmitting}
+                      onClick={() => void handleForgotPassword()}
+                      className="text-xs font-bold text-brand-700 hover:underline disabled:opacity-60 cursor-pointer"
+                    >
+                      {isSendingReset ? 'Mengirim...' : 'Lupa Kata Sandi?'}
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <input
                     id="auth-password"
@@ -490,14 +542,14 @@ export function AuthPage() {
 
             {/* Akses Sekunder untuk Warung Tanpa Email (PIN 6 Angka) */}
             <div className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-center text-xs">
-              <p className="text-slate-500">
-                Pemilik warung tanpa email?{' '}
+              <p className="text-slate-600">
+                Pemilik warung belum punya email?{' '}
                 <Link to="/toko?mode=pin" className="font-extrabold text-brand-700 hover:underline">
                   Masuk via No. WA + PIN 6 Angka →
                 </Link>
               </p>
               <p className="text-[11px] text-slate-400">
-                Hak akses Admin Pengelola dikelola khusus melalui sistem kelurahan.
+                Akun Pengurus RT/RW &amp; Admin Kelurahan diterbitkan langsung oleh panitia.
               </p>
             </div>
           </section>

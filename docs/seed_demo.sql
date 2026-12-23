@@ -46,7 +46,7 @@ VALUES
     'Menyediakan nasi uduk Betawi, lontong sayur labu, semur jengkol, bihun goreng, dan aneka gorengan hangat setiap pagi. Terima pesanan sarapan rapat warga atau antar sekitar Meruya Utara.',
     'Mulai Rp 12.000',
     'Setiap hari, 05.30 - 11.00',
-    'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&h=600&q=70&fm=webp',
+    '/images/demo/nasi-uduk.jpg',
     'seed/demo-1.webp',
     'approved',
     14
@@ -65,7 +65,7 @@ VALUES
     'Melayani cuci AC rutin, isi freon, bongkar pasang AC, serta perbaikan mesin cuci dan kulkas panggilan ke rumah area Meruya Utara, Taman Aries, dan Kavling DKI. Pengerjaan rapi dan bergaransi.',
     'Cuci AC mulai Rp 70.000',
     'Senin - Sabtu, 08.00 - 18.00',
-    'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=800&h=600&q=70&fm=webp',
+    '/images/demo/servis-ac.jpg',
     'seed/demo-2.webp',
     'approved',
     9
@@ -141,7 +141,7 @@ VALUES
     'Ayam bakar madu dan ayam penyet sambal terasi dadakan dengan lalapan segar. Menerima pesanan nasi kotak untuk pengajian, arisan RT/RW, syukuran, dan kegiatan kelurahan mulai 15 porsi.',
     'Mulai Rp 20.000 / porsi',
     'Selasa - Minggu, 11.00 - 21.00',
-    'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=800&h=600&q=70&fm=webp',
+    '/images/demo/ayam-bakar.jpg',
     'seed/demo-6.webp',
     'approved',
     6
@@ -161,7 +161,7 @@ VALUES
     'Produksi risoles mayo, lemper ayam, pastel, donat kentang, dan snack box binaan Jakpreneur Meruya Utara tanpa bahan pengawet. Cocok untuk pengajian, arisan, atau suguhan tamu.',
     'Mulai Rp 3.500 / pcs',
     'Setiap hari, 06.00 - 16.00',
-    'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&h=600&q=70&fm=webp',
+    '/images/demo/kue-basah.jpg',
     'seed/demo-7.webp',
     'pending',
     0

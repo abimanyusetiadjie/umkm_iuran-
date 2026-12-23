@@ -523,28 +523,34 @@ export function OrderTrackingPage() {
         <main className="flex-1 space-y-4 px-4 pt-4 pb-[calc(6.25rem+env(safe-area-inset-bottom))]">
           {!code ? (
             <>
-              {/* Cari Pesanan dengan Kode — Pill Bar Ringkas Tanpa Paragraf */}
-              <form
-                onSubmit={handleSearchSubmit}
-                className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-surface p-2 shadow-xs"
-              >
-                <div className="relative min-w-0 flex-1">
-                  <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
-                    <SolarIcon name="magnifer-bold-duotone" size={19} />
-                  </span>
-                  <input
-                    type="text"
-                    value={searchCode}
-                    onChange={(e) => setSearchCode(e.target.value.toUpperCase())}
-                    placeholder="Kode MU-4821"
-                    aria-label="Masukkan kode pesanan"
-                    className="h-11 w-full rounded-xl bg-canvas pr-3 pl-9 text-base font-bold tracking-wider text-ink-primary uppercase placeholder:font-medium placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-500 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none"
-                  />
-                </div>
-                <Button type="submit" variant="primary" size="sm" className="min-h-11 px-4">
-                  Lacak
-                </Button>
-              </form>
+              {/* Cari Pesanan dengan Kode */}
+              <div className="space-y-1.5">
+                <form
+                  onSubmit={handleSearchSubmit}
+                  className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-surface p-2 shadow-xs"
+                >
+                  <div className="relative min-w-0 flex-1">
+                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+                      <SolarIcon name="magnifer-bold-duotone" size={19} />
+                    </span>
+                    <input
+                      type="text"
+                      value={searchCode}
+                      onChange={(e) => setSearchCode(e.target.value.toUpperCase())}
+                      placeholder="Ketik kode pesanan (contoh: MU-8010)"
+                      aria-label="Masukkan kode pesanan"
+                      className="h-11 w-full rounded-xl bg-canvas pr-3 pl-9 text-base font-bold tracking-wider text-ink-primary uppercase placeholder:font-medium placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-500 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none"
+                    />
+                  </div>
+                  <Button type="submit" variant="primary" size="sm" className="min-h-11 px-4">
+                    Lacak
+                  </Button>
+                </form>
+                <p className="px-1 text-[11px] font-medium text-slate-500">
+                  Kode pesanan <strong>MU-XXXX</strong> otomatis muncul setelah Anda menekan{' '}
+                  <strong>Buat Pesanan</strong> dari keranjang toko.
+                </p>
+              </div>
 
               {/* Riwayat Pesanan Tersimpan di HP Warga */}
               <section className="space-y-2.5">
@@ -561,8 +567,9 @@ export function OrderTrackingPage() {
                     <p className="mt-3 text-base font-extrabold text-ink-primary">
                       Belum Ada Pesanan
                     </p>
-                    <p className="mt-1 text-xs font-medium text-slate-500">
-                      Otomatis tersimpan di HP · 0-Login
+                    <p className="mt-1.5 text-xs leading-relaxed font-medium text-slate-500">
+                      Pesanan yang dibuat lewat keranjang toko otomatis tercatat di sini (chat WA
+                      biasa tidak masuk daftar ini).
                     </p>
                     <div className="mt-4">
                       <Link

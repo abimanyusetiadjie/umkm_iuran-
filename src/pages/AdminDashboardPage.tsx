@@ -524,8 +524,8 @@ export function AdminDashboardPage() {
         return;
       }
 
-      toast.success('Anda telah keluar dari Panel Moderasi.');
-      navigate('/admin/login', { replace: true });
+      toast.success('Anda telah keluar dari Panel Pengelola.');
+      navigate('/masuk', { replace: true });
     } finally {
       setIsSigningOut(false);
     }

@@ -98,7 +98,7 @@ function buildFallbackProfile(user: User): UserProfile {
   const inferredRole: UserRole =
     metaRole === 'buyer' || metaRole === 'seller' || metaRole === 'admin'
       ? metaRole
-      : 'admin';
+      : 'buyer';
 
   return {
     id: user.id,

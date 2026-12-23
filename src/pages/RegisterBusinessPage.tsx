@@ -220,7 +220,7 @@ function validateForm(
 export function RegisterBusinessPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, profile, role } = useAuth();
   const cameFromInternal =
     typeof location.state === 'object' &&
     location.state !== null &&
@@ -238,6 +238,7 @@ export function RegisterBusinessPage() {
   const initialDraft = useMemo(() => readInitialDraft(), []);
   const [values, setValues] = useState<FormValues>(initialDraft.values);
   const [hasRestoredDraft, setHasRestoredDraft] = useState<boolean>(initialDraft.restored);
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitStage, setSubmitStage] = useState<SubmitStage>('idle');
@@ -268,6 +269,18 @@ export function RegisterBusinessPage() {
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, []);
+
+  // Isi otomatis data pemilik bila user sudah login sebagai akun Penjual/Warga
+  useEffect(() => {
+    if (!profile) return;
+    setValues((prev) => ({
+      ...prev,
+      ownerName: prev.ownerName || profile.full_name || '',
+      whatsappInput: prev.whatsappInput || profile.phone || '',
+      rw: prev.rw || (profile.rw && RW_OPTIONS.includes(profile.rw) ? profile.rw : ''),
+      rt: prev.rt || (profile.rt && /^\d{2}$/.test(profile.rt) ? profile.rt : ''),
+    }));
+  }, [profile]);
 
   useEffect(() => {
     return () => {
@@ -399,8 +412,41 @@ export function RegisterBusinessPage() {
       return null;
     });
     setSubmittedBusiness(null);
+    setWizardStep(1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
+
+  const handleNextStep = () => {
+    const allErrors = validateForm(values, compressedImage);
+    const stepKeys: FormFieldKey[] =
+      wizardStep === 1
+        ? ['name', 'ownerName', 'categoryId', 'rw', 'rt', 'addressLandmark', 'description']
+        : ['whatsappInput', 'merchantPin'];
+
+    const stepErrors: FormErrors = {};
+    for (const k of stepKeys) {
+      if (allErrors[k]) stepErrors[k] = allErrors[k];
+    }
+
+    if (Object.keys(stepErrors).length > 0) {
+      setErrors((prev) => ({ ...prev, ...stepErrors }));
+      toast.error('Mohon lengkapi kolom wajib yang ditandai merah di langkah ini.');
+      for (const [fieldKey, elementId] of ORDERED_FIELD_IDS) {
+        if (stepErrors[fieldKey]) {
+          const el = document.getElementById(elementId);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            window.setTimeout(() => el.focus({ preventScroll: true }), 220);
+          }
+          break;
+        }
+      }
+      return;
+    }
+
+    setWizardStep((prev) => (prev === 1 ? 2 : 3));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -411,16 +457,36 @@ export function RegisterBusinessPage() {
       setErrors(validationErrors);
       toast.error('Mohon lengkapi kolom yang ditandai merah.');
 
-      for (const [fieldKey, elementId] of ORDERED_FIELD_IDS) {
-        if (validationErrors[fieldKey]) {
-          const targetEl = document.getElementById(elementId);
-          if (targetEl) {
-            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            window.setTimeout(() => targetEl.focus({ preventScroll: true }), 250);
-          }
-          break;
-        }
+      const step1Fields: FormFieldKey[] = [
+        'name',
+        'ownerName',
+        'categoryId',
+        'rw',
+        'rt',
+        'addressLandmark',
+        'description',
+      ];
+      const step2Fields: FormFieldKey[] = ['whatsappInput', 'merchantPin'];
+      if (step1Fields.some((k) => Boolean(validationErrors[k]))) {
+        setWizardStep(1);
+      } else if (step2Fields.some((k) => Boolean(validationErrors[k]))) {
+        setWizardStep(2);
+      } else {
+        setWizardStep(3);
       }
+
+      window.setTimeout(() => {
+        for (const [fieldKey, elementId] of ORDERED_FIELD_IDS) {
+          if (validationErrors[fieldKey]) {
+            const targetEl = document.getElementById(elementId);
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              window.setTimeout(() => targetEl.focus({ preventScroll: true }), 220);
+            }
+            break;
+          }
+        }
+      }, 60);
       return;
     }
 
@@ -641,7 +707,11 @@ export function RegisterBusinessPage() {
                 RT {submittedBusiness.rt} / RW {submittedBusiness.rw} · {KELURAHAN_PROFILE.name}
               </p>
               <div className="border-t border-emerald-200 pt-2 text-xs text-emerald-900">
-                <p className="font-bold">Catat Kunci Toko Anda (masuk lewat menu Mitra → Pemilik Toko):</p>
+                <p className="font-bold">
+                  {user && role === 'seller'
+                    ? 'Toko otomatis terhubung ke Akun Penjual Anda! Catat juga PIN cadangan:'
+                    : 'Catat Kunci Toko Anda (untuk masuk ke Dashboard Penjual di /toko):'}
+                </p>
                 <p className="mt-0.5">
                   No. WA: <strong>+{submittedBusiness.whatsapp}</strong> · PIN Toko:{' '}
                   <strong>{submittedBusiness.pin}</strong>
@@ -651,19 +721,19 @@ export function RegisterBusinessPage() {
 
             <div className="mt-6 space-y-3">
               <Link
-                to="/"
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-base font-semibold text-white transition-colors hover:bg-brand-700"
+                to="/toko"
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-base font-bold text-white transition-colors hover:bg-brand-700"
               >
-                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-                <span>Kembali ke Beranda</span>
+                <KeyRound className="h-5 w-5" aria-hidden="true" />
+                <span>Buka Dashboard Penjual</span>
               </Link>
 
               <Link
-                to="/toko"
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-brand-50 px-4 py-2.5 text-base font-bold text-brand-700 hover:bg-brand-100"
+                to="/"
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-brand-50 px-4 py-2.5 text-base font-semibold text-brand-700 transition-colors hover:bg-brand-100"
               >
-                <KeyRound className="h-5 w-5" aria-hidden="true" />
-                <span>Buka Dashboard Kelola Toko</span>
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                <span>Kembali ke Beranda</span>
               </Link>
 
               <Button
@@ -677,33 +747,76 @@ export function RegisterBusinessPage() {
             </div>
           </section>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <div className="space-y-1">
               <h1 className="text-2xl font-bold tracking-tight text-ink-primary">
                 Daftarkan Usaha Warga
               </h1>
-              <p className="text-base leading-relaxed text-ink-secondary">
-                Gratis tanpa akun email. Atur menu, QRIS pembayaran asli, dan layanan jemput/antar
-                untuk warga {KELURAHAN_PROFILE.name}.
+              <p className="text-sm leading-relaxed text-ink-secondary">
+                Gratis · 0% komisi untuk pelaku usaha {KELURAHAN_PROFILE.name}. Cukup 3 langkah
+                ringkas.
               </p>
+              {user && role === 'seller' && (
+                <p className="inline-flex items-center gap-1.5 rounded-xl bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Otomatis terhubung ke akun Penjual ({user.email})</span>
+                </p>
+              )}
             </div>
 
-            {/* Indikator Progres Kelengkapan */}
-            <div className="space-y-2 rounded-2xl border border-emerald-200/80 bg-surface p-3.5 shadow-xs">
+            {/* Stepper 3 Langkah Ringan (Bebas Form Panjang di HP!) */}
+            <div className="space-y-2.5 rounded-2xl border border-emerald-200/80 bg-surface p-3.5 shadow-xs">
+              <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Langkah pendaftaran usaha">
+                {(
+                  [
+                    { num: 1, title: '1. Info Usaha' },
+                    { num: 2, title: '2. Akses & Menu' },
+                    { num: 3, title: '3. Foto & Kirim' },
+                  ] as const
+                ).map((st) => {
+                  const isCurrent = wizardStep === st.num;
+                  const isDone = wizardStep > st.num;
+                  return (
+                    <button
+                      key={st.num}
+                      type="button"
+                      role="tab"
+                      aria-selected={isCurrent}
+                      onClick={() => {
+                        if (st.num <= wizardStep) {
+                          setWizardStep(st.num);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
+                      }}
+                      className={[
+                        'min-h-10 rounded-xl px-2 py-1.5 text-center text-xs font-extrabold transition-colors',
+                        isCurrent
+                          ? 'bg-brand-600 text-white shadow-xs'
+                          : isDone
+                            ? 'bg-brand-50 text-brand-700 hover:bg-brand-100 cursor-pointer'
+                            : 'bg-slate-100 text-slate-500',
+                      ].join(' ')}
+                    >
+                      {st.title}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                <span className="text-ink-primary">
+                <span className="text-slate-600">
                   Kelengkapan Data Wajib: {completedRequiredCount} / 9
                 </span>
                 <span className="text-brand-700">{completionPercent}%</span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                 <div
                   className="h-full rounded-full bg-brand-600 transition-all duration-300"
                   style={{ width: `${completionPercent}%` }}
                 />
               </div>
               {hasRestoredDraft && (
-                <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
                   <span className="font-medium text-emerald-800">
                     Draf ketikan sebelumnya dipulihkan otomatis.
                   </span>
@@ -734,6 +847,9 @@ export function RegisterBusinessPage() {
               noValidate
               className="space-y-5 rounded-2xl border border-border-subtle bg-surface p-4 shadow-xs"
             >
+              {/* ============ LANGKAH 1: INFO USAHA & LOKASI ============ */}
+              {wizardStep === 1 && (
+                <>
               {/* 1. Nama Usaha */}
               <div className="space-y-1.5">
                 <label htmlFor="business-name" className="block text-base font-semibold text-ink-primary">
@@ -927,6 +1043,44 @@ export function RegisterBusinessPage() {
                 )}
               </div>
 
+              {/* 6. Deskripsi Usaha */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="business-description" className="block text-base font-semibold text-ink-primary">
+                    Deskripsi Usaha <span className="text-red-600">*</span>
+                  </label>
+                  <span className="text-xs font-semibold text-slate-600">
+                    {values.description.length} / 350
+                  </span>
+                </div>
+                <textarea
+                  id="business-description"
+                  rows={3}
+                  maxLength={350}
+                  disabled={isBusy}
+                  value={values.description}
+                  onChange={(e) => updateField('description', e.target.value)}
+                  placeholder="Jelaskan menu andalan, jenis jasa, atau keunggulan usaha Anda..."
+                  className={`w-full rounded-xl border bg-surface px-3.5 py-3 text-base leading-relaxed text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none ${
+                    errors.description ? 'border-red-500' : 'border-slate-300'
+                  }`}
+                />
+                {errors.description && (
+                  <p className="text-sm font-medium text-red-600">{errors.description}</p>
+                )}
+              </div>
+
+              <div className="pt-1">
+                <Button type="button" variant="primary" fullWidth onClick={handleNextStep}>
+                  Lanjut ke Kontak &amp; Menu →
+                </Button>
+              </div>
+                </>
+              )}
+
+              {/* ============ LANGKAH 2: KONTAK WA, PIN, LAYANAN & MENU ============ */}
+              {wizardStep === 2 && (
+                <>
               {/* 6. Nomor WhatsApp Aktif */}
               <div className="space-y-1.5">
                 <label htmlFor="whatsapp-number" className="block text-base font-semibold text-ink-primary">
@@ -971,9 +1125,9 @@ export function RegisterBusinessPage() {
                   </span>
                 </label>
                 <p className="text-xs font-medium text-emerald-900">
-                  Digunakan nanti di menu <strong>Mitra → Pemilik Toko</strong> untuk Buka/Tutup
-                  toko, ubah menu, unggah QRIS, dan menerima pesanan (cukup ketik sekali, bisa
-                  disimpan di HP Anda).
+                  Kunci toko untuk masuk ke <strong>Dashboard Penjual (/toko)</strong> apabila Anda
+                  tidak memakai email — dipakai untuk Buka/Tutup toko, ubah menu, Open PO, dan
+                  terima pesanan.
                 </p>
                 <input
                   id="merchant-pin"
@@ -1063,33 +1217,6 @@ export function RegisterBusinessPage() {
                 </div>
               </div>
 
-              {/* 10. Deskripsi */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="business-description" className="block text-base font-semibold text-ink-primary">
-                    Deskripsi Usaha <span className="text-red-600">*</span>
-                  </label>
-                  <span className="text-xs font-semibold text-slate-600">
-                    {values.description.length} / 350
-                  </span>
-                </div>
-                <textarea
-                  id="business-description"
-                  rows={3}
-                  maxLength={350}
-                  disabled={isBusy}
-                  value={values.description}
-                  onChange={(e) => updateField('description', e.target.value)}
-                  placeholder="Jelaskan menu andalan, jenis jasa, atau keunggulan usaha Anda..."
-                  className={`w-full rounded-xl border bg-surface px-3.5 py-3 text-base leading-relaxed text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none ${
-                    errors.description ? 'border-red-500' : 'border-slate-300'
-                  }`}
-                />
-                {errors.description && (
-                  <p className="text-sm font-medium text-red-600">{errors.description}</p>
-                )}
-              </div>
-
               {/* 11. Daftar Menu / Produk Awal (Opsional) */}
               <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-canvas p-3.5">
                 <div className="flex items-center justify-between gap-2">
@@ -1098,7 +1225,7 @@ export function RegisterBusinessPage() {
                       Daftar Menu / Jasa Awal (Opsional)
                     </p>
                     <p className="text-xs text-slate-600">
-                      Bisa ditambah atau diubah kapan saja dari menu Kelola Toko.
+                      Bisa ditambah atau diubah kapan saja dari Dashboard Penjual.
                     </p>
                   </div>
                 </div>
@@ -1106,64 +1233,85 @@ export function RegisterBusinessPage() {
                 {menuDrafts.map((item, idx) => (
                   <div
                     key={idx}
-                    className="space-y-2 rounded-xl border border-slate-200 bg-surface p-3"
+                    className="space-y-2.5 rounded-xl border border-slate-200 bg-surface p-3"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-600">Produk #{idx + 1}</span>
+                      <span className="text-xs font-extrabold text-brand-700">
+                        {values.businessType === 'service' ? `Jasa #${idx + 1}` : `Menu #${idx + 1}`}
+                      </span>
                       {menuDrafts.length > 1 && (
                         <button
                           type="button"
                           onClick={() =>
                             setMenuDrafts((prev) => prev.filter((_, i) => i !== idx))
                           }
-                          aria-label={`Hapus produk ${idx + 1}`}
+                          aria-label={`Hapus item ${idx + 1}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       )}
                     </div>
-                    <input
-                      type="text"
-                      value={item.name}
-                      onChange={(e) =>
-                        setMenuDrafts((prev) =>
-                          prev.map((m, i) => (i === idx ? { ...m, name: e.target.value } : m))
-                        )
-                      }
-                      placeholder="Misal: Nasi Uduk"
-                      className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
-                    />
+                    <div className="space-y-1">
+                      <label className="block text-xs font-bold text-ink-primary">
+                        Nama {values.businessType === 'service' ? 'Layanan / Paket' : 'Menu / Produk'}
+                      </label>
+                      <input
+                        type="text"
+                        value={item.name}
+                        onChange={(e) =>
+                          setMenuDrafts((prev) =>
+                            prev.map((m, i) => (i === idx ? { ...m, name: e.target.value } : m))
+                          )
+                        }
+                        placeholder={
+                          values.businessType === 'service'
+                            ? 'Misal: Cuci AC 1 PK'
+                            : 'Misal: Nasi Uduk Komplit'
+                        }
+                        className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
+                      />
+                    </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={item.price}
-                        onChange={(e) =>
-                          setMenuDrafts((prev) =>
-                            prev.map((m, i) =>
-                              i === idx
-                                ? { ...m, price: e.target.value.replace(/\D/g, '') }
-                                : m
+                      <div className="space-y-1">
+                        <label className="block text-xs font-bold text-ink-primary">
+                          Harga (Angka Rp)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={item.price}
+                          onChange={(e) =>
+                            setMenuDrafts((prev) =>
+                              prev.map((m, i) =>
+                                i === idx
+                                  ? { ...m, price: e.target.value.replace(/\D/g, '') }
+                                  : m
+                              )
                             )
-                          )
-                        }
-                        placeholder="Rp 15000"
-                        className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={item.unitLabel}
-                        onChange={(e) =>
-                          setMenuDrafts((prev) =>
-                            prev.map((m, i) =>
-                              i === idx ? { ...m, unitLabel: e.target.value } : m
+                          }
+                          placeholder="15000"
+                          className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-xs font-bold text-ink-primary">
+                          Satuan
+                        </label>
+                        <input
+                          type="text"
+                          value={item.unitLabel}
+                          onChange={(e) =>
+                            setMenuDrafts((prev) =>
+                              prev.map((m, i) =>
+                                i === idx ? { ...m, unitLabel: e.target.value } : m
+                              )
                             )
-                          )
-                        }
-                        placeholder="porsi"
-                        className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
-                      />
+                          }
+                          placeholder={values.businessType === 'service' ? 'unit / sesi' : 'porsi / pcs'}
+                          className="h-11 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base text-ink-primary placeholder:text-slate-500 focus:border-brand-600 focus:outline-none"
+                        />
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1172,14 +1320,55 @@ export function RegisterBusinessPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      setMenuDrafts((prev) => [...prev, { name: '', price: '', unitLabel: 'porsi' }])
+                      setMenuDrafts((prev) => [
+                        ...prev,
+                        {
+                          name: '',
+                          price: '',
+                          unitLabel: values.businessType === 'service' ? 'unit' : 'porsi',
+                        },
+                      ])
                     }
                     className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-surface px-3 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>Tambah Baris Produk</span>
+                    <span>
+                      {values.businessType === 'service'
+                        ? 'Tambah Baris Layanan'
+                        : 'Tambah Baris Menu'}
+                    </span>
                   </button>
                 )}
+              </div>
+
+              <div className="grid grid-cols-[auto_1fr] gap-2.5 pt-1">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setWizardStep(1);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  ← Kembali
+                </Button>
+                <Button type="button" variant="primary" fullWidth onClick={handleNextStep}>
+                  Lanjut ke Foto &amp; Kirim →
+                </Button>
+              </div>
+                </>
+              )}
+
+              {/* ============ LANGKAH 3: FOTO USAHA, QRIS & KIRIM ============ */}
+              {wizardStep === 3 && (
+                <>
+              {/* Ringkasan Singkat Data yang Akan Dikirim */}
+              <div className="space-y-1 rounded-2xl border border-slate-200 bg-canvas p-3.5 text-xs">
+                <p className="font-extrabold text-ink-primary">{values.name || 'Usaha Baru'}</p>
+                <p className="text-slate-600">
+                  Pemilik: {values.ownerName || '-'} · RT {values.rt || '-'} / RW {values.rw || '-'}
+                </p>
+                <p className="text-slate-600">WA: {normalizedWaPreview || '-'}</p>
               </div>
 
               {/* 12. Foto Produk / Tempat Usaha (Wajib) */}
@@ -1315,7 +1504,18 @@ export function RegisterBusinessPage() {
                 )}
               </div>
 
-              <div className="pt-2">
+              <div className="grid grid-cols-[auto_1fr] gap-2.5 pt-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setWizardStep(2);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  ← Kembali
+                </Button>
                 <Button
                   type="submit"
                   variant="primary"
@@ -1327,6 +1527,8 @@ export function RegisterBusinessPage() {
                   {submitButtonLabel}
                 </Button>
               </div>
+                </>
+              )}
             </form>
           </div>
         )}

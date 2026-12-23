@@ -205,9 +205,9 @@ function extractSearchKeywords(lower: string): string {
 }
 
 export const INITIAL_QUICK_REPLIES = [
+  'Cari Open PO hari ini',
   'Cari kuliner & jajanan',
   'Tarif antar & ojek warga',
-  'Cara pesan & bayar QRIS',
   'Kelola buka/tutup toko',
   'Cara daftar usaha',
 ];
@@ -227,6 +227,40 @@ export async function getAssistantReply(
     return {
       text: `Halo warga ${KELURAHAN_PROFILE.name}! Ketik nama produk, jasa, atau nomor RW (misal: "nasi uduk", "servis AC", atau "usaha di RW 04") untuk saya bantu carikan.`,
       quickReplies: INITIAL_QUICK_REPLIES,
+    };
+  }
+
+  // 0A. Intent: Open PO Tetangga & 0% Komisi
+  if (/\b(open po|pre order|preorder|po tetangga|komisi|biaya aplikasi|potongan)\b/.test(lower)) {
+    try {
+      const { data: poData } = await supabase
+        .from('businesses')
+        .select('*, categories(id, name, slug, icon)')
+        .eq('status', 'approved')
+        .eq('is_open_po', true)
+        .limit(4);
+
+      const poStores = ((poData ?? []) as RawAssistantBusiness[]).map(normalizeRow);
+      if (poStores.length > 0) {
+        return {
+          text:
+            `Saat ini ada ${poStores.length} UMKM warga yang sedang membuka *Open PO Tetangga* (0% komisi, harga asli warung). Ketuk toko di bawah untuk cek jadwal & sisa kuota PO:`,
+          businesses: poStores,
+          quickReplies: ['Tarif antar & ojek warga', 'Cari kuliner & jajanan', 'Cara daftar usaha'],
+        };
+      }
+    } catch {
+      // Lanjut ke jawaban informasi umum
+    }
+
+    return {
+      text:
+        'UMKM Warga Meruya Utara bebas potongan (*0% komisi platform* — 100% harga masuk ke pelaku usaha) dan mendukung fitur *Open PO Tetangga* lengkap dengan jadwal tutup PO & sisa kuota. Ketuk chip *Open PO* di halaman Beranda untuk melihat toko yang sedang membuka Pre-Order!',
+      actionLink: {
+        label: 'Lihat Open PO di Beranda',
+        to: '/?po=1',
+      },
+      quickReplies: ['Cari kuliner & jajanan', 'Tarif antar & ojek warga', 'Cara daftar usaha'],
     };
   }
 
@@ -253,21 +287,20 @@ export async function getAssistantReply(
     };
   }
 
-  // 0B. Intent: Kelola Toko (Buka/Tutup Toko, Menu & QRIS)
-  if (/\b(buka toko|tutup toko|kelola toko|pin toko|pemilik toko|dashboard penjual|mitra)\b/.test(lower)) {
+  // 0B. Intent: Kelola Toko (Buka/Tutup Toko, Menu, Open PO & QRIS)
+  if (/\b(buka toko|tutup toko|kelola toko|pin toko|pemilik toko|dashboard penjual|mitra|sebar wa)\b/.test(lower)) {
     return {
       text:
-        'Pemilik UMKM memiliki Mode Penjual khusus tanpa perlu buat akun email! Cukup buka menu *Mitra → Masuk Pemilik Toko* dengan No. WA & PIN 6 angka:\n\n' +
-        '• Sakelar 1-ketuk *Buka Toko / Tutup Toko* secara real-time.\n' +
-        '• Tambah, ubah harga, atau tandai *Stok Habis* pada menu.\n' +
-        '• Unggah *QRIS Pembayaran Asli* toko Anda.\n' +
-        '• Terima & perbarui status pesanan masuk (Diproses → Siap/Diantar → Selesai).\n' +
-        '• Centang *Ingat di HP ini* agar besok langsung masuk otomatis.',
+        'Pemilik UMKM memiliki *Dashboard Penjual* khusus (bisa masuk pakai Akun Email Penjual, atau No. WA + PIN 6 angka untuk warung tanpa email):\n\n' +
+        '• Sakelar 1-ketuk *Buka / Tutup Toko* & tombol *Sebar Menu ke Grup WA RT*.\n' +
+        '• Kelola daftar menu, foto produk, harga, dan stok habis.\n' +
+        '• Aktifkan *Mode Open PO Tetangga* (jadwal & kuota) dan unggah *QRIS Asli*.\n' +
+        '• Terima & perbarui status pesanan masuk secara real-time.',
       actionLink: {
-        label: 'Buka Mode Pemilik Toko',
+        label: 'Buka Dashboard Penjual',
         to: '/toko',
       },
-      quickReplies: ['Cara daftar usaha', 'Tarif antar & ojek warga', 'Cari kuliner & jajanan'],
+      quickReplies: ['Cara daftar usaha', 'Cari Open PO hari ini', 'Tarif antar & ojek warga'],
     };
   }
 
@@ -279,15 +312,15 @@ export async function getAssistantReply(
   ) {
     return {
       text:
-        `Mendaftarkan usaha di ${KELURAHAN_PROFILE.appName} ${KELURAHAN_PROFILE.name} 100% GRATIS dan tanpa perlu buat akun email:\n\n` +
-        '1. Buka menu *Mitra* lalu pilih *Daftarkan Usaha Gratis*.\n' +
-        '2. Isi nama usaha, RW/RT (RW 01–11), patokan alamat, nomor WhatsApp, buat PIN 6 angka, dan unggah foto usaha + gambar QRIS asli (opsional).\n' +
-        '3. Kirim data — setelah disetujui (ACC) Pengurus RT/RW, usaha Anda langsung tayang dan siap menerima pesanan!',
+        `Mendaftarkan usaha di ${KELURAHAN_PROFILE.appName} ${KELURAHAN_PROFILE.name} 100% GRATIS dan 0% komisi:\n\n` +
+        '1. Buka halaman *Daftarkan Usaha* (atau buat Akun Penjual dulu lewat menu *Akun → Daftar Akun*).\n' +
+        '2. Isi data usaha (3 langkah ringkas): Info Usaha & RW/RT, Nomor WA + PIN 6 angka & menu awal, lalu unggah foto usaha + QRIS asli.\n' +
+        '3. Setelah diverifikasi Pengurus RT/RW, toko Anda langsung tayang dan siap menerima pesanan!',
       actionLink: {
-        label: 'Buka Form Pendaftaran Gratis',
+        label: 'Buka Formulir Daftar Usaha',
         to: '/daftar',
       },
-      quickReplies: ['Kelola buka/tutup toko', 'Cari kuliner & jajanan', 'Info Kantor Kelurahan & RPTRA'],
+      quickReplies: ['Kelola buka/tutup toko', 'Cari Open PO hari ini', 'Info Kantor Kelurahan & RPTRA'],
     };
   }
 
@@ -296,11 +329,11 @@ export async function getAssistantReply(
     return {
       text:
         'Pembayaran di UMKM Warga mendukung *QRIS Pembayaran Asli* milik masing-masing toko!\n\n' +
-        '• Pembeli dapat langsung memperbesar, mengunduh, dan scan QRIS resmi toko dari halaman detail usaha atau saat checkout, lalu mengirim bukti bayar.\n' +
-        '• Pemilik toko dapat mengunggah atau memperbarui gambar QRIS resmi kapan saja lewat menu *Mitra → Pemilik Toko → QRIS & Toko*.',
+        '• Pembeli dapat langsung memperbesar, menyimpan, dan scan QRIS resmi toko saat memesan lalu mengirim bukti bayar.\n' +
+        '• Pemilik toko dapat mengunggah gambar QRIS resmi & mencetak *Poster QR Warung* kapan saja di *Dashboard Penjual → Tab Toko*.',
       actionLink: {
-        label: 'Buka Pusat Mitra & Toko',
-        to: '/mitra',
+        label: 'Buka Dashboard Penjual',
+        to: '/toko',
       },
       quickReplies: ['Cara pesan & bayar QRIS', 'Kelola buka/tutup toko', 'Cari kuliner & jajanan'],
     };

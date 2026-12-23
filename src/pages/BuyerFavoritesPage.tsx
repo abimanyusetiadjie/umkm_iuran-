@@ -174,11 +174,13 @@ export function BuyerFavoritesPage() {
                 <SolarIcon name="heart-bold-duotone" size={28} />
               </div>
               <h2 className="mt-3 text-base font-extrabold text-ink-primary">
-                Belum Ada UMKM Langganan
+                Belum Ada UMKM Favorit
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Ketuk ikon hati (♡) pada warung atau jasa favorit Anda agar mudah dipesan kembali
-                kapan saja.
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                Ketuk ikon hati (♡) pada warung atau jasa pilihan Anda agar mudah dipesan lagi.{' '}
+                {user
+                  ? 'Daftar favorit tersimpan otomatis di akun Anda.'
+                  : 'Tersimpan di HP ini — masuk akun agar tetap aman saat berganti HP.'}
               </p>
               <div className="mt-4">
                 <Link

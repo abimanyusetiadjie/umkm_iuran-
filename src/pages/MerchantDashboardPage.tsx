@@ -1343,17 +1343,17 @@ export function MerchantDashboardPage() {
             </div>
           </header>
         ) : (
-          /* Header Pintu Masuk Seller Center */
+          /* Header Pintu Masuk Dashboard Penjual */
           <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 pt-[env(safe-area-inset-top)]">
             <Link
               to="/"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-slate-100"
             >
               <SolarIcon name="arrow-left-linear" size={20} />
-              <span>Katalog</span>
+              <span>Beranda</span>
             </Link>
             <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-extrabold text-amber-800">
-              Seller Center · Penjual
+              Dashboard Penjual
             </span>
           </header>
         )}
@@ -1495,155 +1495,195 @@ export function MerchantDashboardPage() {
             </div>
           ) : !merchant ? (
             <div className="space-y-4">
-              {/* Pintu Masuk Utama Berbasis Akun 3 Role */}
-              <section className="space-y-3 rounded-3xl border border-slate-200 bg-surface p-5 text-center shadow-xs">
-                <RoleArtwork role="merchant" className="mx-auto h-16 w-16" />
-                <h2 className="text-xl font-extrabold tracking-tight text-ink-primary">
-                  Seller Center Penjual UMKM
-                </h2>
-                <p className="text-xs leading-relaxed text-slate-600">
-                  Masuk dengan akun <strong>Penjual UMKM</strong> Anda untuk mengelola pesanan
-                  masuk, daftar produk/jasa, omzet, ulasan, dan QRIS toko.
-                </p>
-                <div className="grid grid-cols-1 gap-2 pt-1">
-                  <Link
-                    to="/masuk"
-                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 text-sm font-extrabold text-white hover:bg-brand-700"
-                  >
-                    <SolarIcon name="login-2-bold-duotone" size={19} />
-                    <span>Masuk Akun Penjual (Email)</span>
-                  </Link>
-                  <Link
-                    to="/masuk?tab=daftar&role=seller"
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-2xl border border-slate-300 bg-surface px-4 text-sm font-extrabold text-ink-primary hover:bg-slate-50"
-                  >
-                    Daftar Akun Penjual Baru
-                  </Link>
+              {/* Switcher Jelas: Masuk dengan Email vs Masuk Warung dengan No. WA + PIN */}
+              <section className="space-y-3.5 rounded-3xl border border-slate-200 bg-surface p-5 shadow-xs">
+                <div className="flex flex-col items-center text-center">
+                  <RoleArtwork role="merchant" className="h-14 w-14" />
+                  <h2 className="mt-2 text-lg font-extrabold tracking-tight text-ink-primary">
+                    Masuk ke Dashboard Penjual
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    Kelola pesanan masuk, buka/tutup toko, menu, Open PO, dan QRIS warung Anda.
+                  </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowPinLoginForm((prev) => !prev)}
-                  className="pt-1 text-xs font-extrabold text-brand-700 hover:underline cursor-pointer"
+                {/* Pilihan Jalur Login yang Transparan */}
+                <div
+                  role="tablist"
+                  aria-label="Pilih cara masuk pemilik toko"
+                  className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1"
                 >
-                  {showPinLoginForm
-                    ? 'Sembunyikan login PIN 6 angka ▲'
-                    : 'Pemilik warung tanpa email? Masuk via No. WA + PIN 6 Angka ▼'}
-                </button>
-              </section>
-
-              {showPinLoginForm && (
-                <form
-                  onSubmit={handleLoginSubmit}
-                  noValidate
-                  className="space-y-4 rounded-3xl border border-slate-200 bg-surface p-5 shadow-xs"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-extrabold text-ink-primary">
-                      Masuk Cepat via No. WA + PIN
-                    </h3>
-                    <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-700">
-                      Warung Tanpa Email
-                    </span>
-                  </div>
-
-                  {authError && (
-                    <div
-                      role="alert"
-                      className="flex items-start gap-2 rounded-xl border border-red-200 bg-status-rejected-bg p-3 text-sm font-semibold text-status-rejected-text"
-                    >
-                      <SolarIcon name="danger-circle-bold-duotone" size={19} className="mt-0.5" />
-                      <span>{authError}</span>
-                    </div>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="merchant-wa" className="block text-sm font-extrabold text-ink-primary">
-                      Nomor WhatsApp Toko
-                    </label>
-                    <input
-                      id="merchant-wa"
-                      type="tel"
-                      inputMode="tel"
-                      value={waInput}
-                      onChange={(e) => {
-                        setWaInput(e.target.value);
-                        setAuthError(null);
-                      }}
-                      placeholder="0812-3456-7890"
-                      className="h-12 w-full rounded-2xl border border-slate-300 bg-canvas px-4 text-base font-semibold text-ink-primary placeholder:font-normal placeholder:text-slate-500 focus:border-brand-600 focus:bg-surface focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label htmlFor="merchant-login-pin" className="block text-sm font-extrabold text-ink-primary">
-                        PIN 6 Angka
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => setShowPin((prev) => !prev)}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
-                      >
-                        {showPin ? (
-                          <SolarIcon name="eye-closed-bold-duotone" size={18} />
-                        ) : (
-                          <SolarIcon name="eye-bold-duotone" size={18} />
-                        )}
-                        <span>{showPin ? 'Tutup' : 'Lihat'}</span>
-                      </button>
-                    </div>
-                    <input
-                      id="merchant-login-pin"
-                      type={showPin ? 'text' : 'password'}
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={pinInput}
-                      onChange={(e) => {
-                        setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
-                        setAuthError(null);
-                      }}
-                      placeholder="••••••"
-                      className="h-12 w-full rounded-2xl border border-slate-300 bg-canvas px-4 text-center text-base font-extrabold tracking-[0.35em] text-ink-primary placeholder:tracking-[0.25em] placeholder:text-slate-400 focus:border-brand-600 focus:bg-surface focus:outline-none"
-                    />
-                  </div>
-
                   <button
                     type="button"
-                    role="switch"
-                    aria-checked={rememberDevice}
-                    onClick={() => setRememberDevice((prev) => !prev)}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-canvas px-3.5 py-2 text-left transition-colors hover:bg-slate-100 cursor-pointer"
+                    role="tab"
+                    aria-selected={!showPinLoginForm}
+                    onClick={() => setShowPinLoginForm(false)}
+                    className={[
+                      'min-h-11 rounded-xl px-2 text-xs font-extrabold transition-colors cursor-pointer',
+                      !showPinLoginForm
+                        ? 'bg-surface text-brand-700 shadow-xs'
+                        : 'text-slate-600 hover:text-ink-primary',
+                    ].join(' ')}
                   >
-                    <span className="text-sm font-bold text-ink-primary">Ingat di HP ini</span>
-                    <span
-                      aria-hidden="true"
-                      className={[
-                        'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors',
-                        rememberDevice ? 'bg-brand-600' : 'bg-slate-300',
-                      ].join(' ')}
-                    >
-                      <span
-                        className={[
-                          'inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
-                          rememberDevice ? 'translate-x-6' : 'translate-x-1',
-                        ].join(' ')}
-                      />
-                    </span>
+                    Pakai Akun Email
                   </button>
-
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    fullWidth
-                    isLoading={isLoggingIn}
-                    disabled={isLoggingIn}
-                    leftIcon={<SolarIcon name="key-bold-duotone" size={20} />}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={showPinLoginForm}
+                    onClick={() => setShowPinLoginForm(true)}
+                    className={[
+                      'min-h-11 rounded-xl px-2 text-xs font-extrabold transition-colors cursor-pointer',
+                      showPinLoginForm
+                        ? 'bg-surface text-brand-700 shadow-xs'
+                        : 'text-slate-600 hover:text-ink-primary',
+                    ].join(' ')}
                   >
-                    {isLoggingIn ? 'Memeriksa...' : 'Buka Seller Center'}
-                  </Button>
-                </form>
-              )}
+                    Pakai No. WA + PIN
+                  </button>
+                </div>
+
+                {!showPinLoginForm ? (
+                  <div className="space-y-2.5 pt-1">
+                    <Link
+                      to="/masuk"
+                      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 text-sm font-extrabold text-white hover:bg-brand-700"
+                    >
+                      <SolarIcon name="login-2-bold-duotone" size={19} />
+                      <span>Masuk dengan Email Penjual</span>
+                    </Link>
+                    <Link
+                      to="/masuk?tab=daftar&role=seller"
+                      className="inline-flex min-h-11 w-full items-center justify-center rounded-2xl border border-slate-300 bg-surface px-4 text-sm font-extrabold text-ink-primary hover:bg-slate-50"
+                    >
+                      Buat Akun Penjual Baru
+                    </Link>
+                    <p className="pt-1 text-center text-xs text-slate-500">
+                      Baru mendaftar toko lewat formulir tanpa email? Pilih tab{' '}
+                      <button
+                        type="button"
+                        onClick={() => setShowPinLoginForm(true)}
+                        className="font-extrabold text-brand-700 hover:underline cursor-pointer"
+                      >
+                        Pakai No. WA + PIN
+                      </button>
+                      .
+                    </p>
+                  </div>
+                ) : (
+                  <form onSubmit={handleLoginSubmit} noValidate className="space-y-3.5 pt-1">
+                    {authError && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-xl border border-red-200 bg-status-rejected-bg p-3 text-sm font-semibold text-status-rejected-text"
+                      >
+                        <SolarIcon name="danger-circle-bold-duotone" size={19} className="mt-0.5" />
+                        <span>{authError}</span>
+                      </div>
+                    )}
+
+                    <div className="space-y-1">
+                      <label htmlFor="merchant-wa" className="block text-sm font-extrabold text-ink-primary">
+                        Nomor WhatsApp Toko
+                      </label>
+                      <input
+                        id="merchant-wa"
+                        type="tel"
+                        inputMode="tel"
+                        value={waInput}
+                        onChange={(e) => {
+                          setWaInput(e.target.value);
+                          setAuthError(null);
+                        }}
+                        placeholder="0812-3456-7890"
+                        className="h-12 w-full rounded-2xl border border-slate-300 bg-canvas px-4 text-base font-semibold text-ink-primary placeholder:font-normal placeholder:text-slate-500 focus:border-brand-600 focus:bg-surface focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <label htmlFor="merchant-login-pin" className="block text-sm font-extrabold text-ink-primary">
+                          PIN 6 Angka Toko
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setShowPin((prev) => !prev)}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
+                        >
+                          {showPin ? (
+                            <SolarIcon name="eye-closed-bold-duotone" size={18} />
+                          ) : (
+                            <SolarIcon name="eye-bold-duotone" size={18} />
+                          )}
+                          <span>{showPin ? 'Tutup' : 'Lihat'}</span>
+                        </button>
+                      </div>
+                      <input
+                        id="merchant-login-pin"
+                        type={showPin ? 'text' : 'password'}
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={pinInput}
+                        onChange={(e) => {
+                          setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                          setAuthError(null);
+                        }}
+                        placeholder="••••••"
+                        className="h-12 w-full rounded-2xl border border-slate-300 bg-canvas px-4 text-center text-base font-extrabold tracking-[0.35em] text-ink-primary placeholder:tracking-[0.25em] placeholder:text-slate-400 focus:border-brand-600 focus:bg-surface focus:outline-none"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={rememberDevice}
+                      onClick={() => setRememberDevice((prev) => !prev)}
+                      className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl bg-canvas px-3.5 py-2 text-left transition-colors hover:bg-slate-100 cursor-pointer"
+                    >
+                      <span className="text-xs font-bold text-ink-primary">
+                        Tetap masuk di HP ini
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={[
+                          'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',
+                          rememberDevice ? 'bg-brand-600' : 'bg-slate-300',
+                        ].join(' ')}
+                      >
+                        <span
+                          className={[
+                            'inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform',
+                            rememberDevice ? 'translate-x-5.5' : 'translate-x-1',
+                          ].join(' ')}
+                        />
+                      </span>
+                    </button>
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      fullWidth
+                      isLoading={isLoggingIn}
+                      disabled={isLoggingIn}
+                      leftIcon={<SolarIcon name="key-bold-duotone" size={20} />}
+                    >
+                      {isLoggingIn ? 'Memeriksa...' : 'Buka Dashboard Toko'}
+                    </Button>
+
+                    <p className="text-center text-xs leading-relaxed text-slate-500">
+                      Lupa PIN 6 angka? Hubungi <strong>Pengurus RT/RW</strong> untuk atur ulang
+                      PIN toko Anda.
+                    </p>
+                  </form>
+                )}
+
+                <div className="border-t border-slate-100 pt-3 text-center text-xs text-slate-600">
+                  Belum pernah mendaftarkan warung/jasa?{' '}
+                  <Link to="/daftar" className="font-extrabold text-brand-700 hover:underline">
+                    Daftarkan Usaha Gratis →
+                  </Link>
+                </div>
+              </section>
             </div>
           ) : (
             <>

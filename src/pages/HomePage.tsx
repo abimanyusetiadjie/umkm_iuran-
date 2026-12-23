@@ -383,7 +383,7 @@ export function HomePage() {
           </div>
         </header>
 
-        {/* Floating Grab Search Pill (Sticky + Pintasan Filter QRIS di sisi kanan) */}
+        {/* Floating Grab Search Pill (Sticky, bersih tanpa ikon duplikat) */}
         <div className="sticky top-0 z-20 -mt-6 px-4 pb-2">
           <SearchBar
             variant="grab"
@@ -391,9 +391,7 @@ export function HomePage() {
             onChange={setSearchInput}
             onFocus={() => setIsSearchFocused(true)}
             onBlur={() => setIsSearchFocused(false)}
-            onQrisToggle={() => setOnlyQris((prev) => !prev)}
-            isQrisActive={onlyQris}
-            placeholder="Cari menu, makanan, jasa, atau toko..."
+            placeholder="Cari makanan, jasa, atau warung..."
           />
 
           {isSearchFocused && searchInput.trim() === '' && (
@@ -447,13 +445,15 @@ export function HomePage() {
             />
           </div>
 
-          {/* Banner Promo Visual Geser Khas Grab (Ojek 3rb · QRIS · Daftar Gratis) */}
+          {/* Banner Promo Visual Geser Khusus Pembeli (Ojek · Open PO · QRIS) */}
           {!hasActiveFilter && (
             <HomePromoCarousel
               lowestTariffFee={lowestTariffFee}
               onlyQris={onlyQris}
+              onlyOpenPo={onlyOpenPo}
               onOpenTariffs={() => setIsTariffInfoOpen(true)}
               onToggleQris={() => setOnlyQris((prev) => !prev)}
+              onToggleOpenPo={() => setOnlyOpenPo((prev) => !prev)}
             />
           )}
 
@@ -669,6 +669,7 @@ export function HomePage() {
                           setOnlyOpen(false);
                           setSelectedBusinessType('all');
                           setOnlyQris(false);
+                          setOnlyOpenPo(false);
                           setSearchInput(keyword);
                         }}
                         className="inline-flex min-h-10 items-center rounded-full border border-emerald-200 bg-surface px-3 py-1 text-xs font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
@@ -712,14 +713,25 @@ export function HomePage() {
               {/* Strip Horizontal "Populer & Buka di Meruya Utara" */}
               {popularCarousel.length > 0 && (
                 <>
-                  <section aria-label="UMKM populer di Meruya Utara" className="py-4">
-                    <div className="mb-3 flex items-center justify-between gap-2 px-4">
+                  <section aria-label="UMKM populer di Meruya Utara" className="py-3.5">
+                    <div className="mb-2.5 flex items-center justify-between gap-2 px-4">
                       <h2 className="text-base font-extrabold tracking-tight text-ink-primary">
                         Populer &amp; Sedang Buka
                       </h2>
-                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-ink-primary">
-                        <SolarIcon name="arrow-right-linear" size={16} />
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSortMode('popular');
+                          document
+                            .getElementById('semua-umkm-heading')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        aria-label="Urutkan semua UMKM berdasarkan paling ramai"
+                        className="inline-flex min-h-8 items-center gap-1 rounded-full bg-slate-100 px-2.5 text-xs font-extrabold text-brand-700 transition-colors hover:bg-brand-50 cursor-pointer"
+                      >
+                        <span>Lihat Semua</span>
+                        <SolarIcon name="arrow-right-linear" size={14} />
+                      </button>
                     </div>
 
                     <div className="flex scroll-pl-4 snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-1 no-scrollbar">
@@ -741,7 +753,10 @@ export function HomePage() {
               {/* Daftar Lengkap UMKM Warga */}
               <section aria-label="Daftar seluruh UMKM warga" className="px-4 pt-4">
                 <div className="mb-1 flex items-baseline justify-between gap-2">
-                  <h2 className="text-base font-extrabold tracking-tight text-ink-primary">
+                  <h2
+                    id="semua-umkm-heading"
+                    className="scroll-mt-16 text-base font-extrabold tracking-tight text-ink-primary"
+                  >
                     {hasActiveFilter
                       ? 'Hasil Pencarian'
                       : sortMode === 'popular'
@@ -778,8 +793,11 @@ export function HomePage() {
           <footer className="mt-4 border-t border-slate-100 px-4 py-4 text-center text-xs text-slate-500">
             <span className="font-semibold text-ink-primary">{KELURAHAN_PROFILE.name}</span> ·{' '}
             <span>{openStoreCount} toko buka</span> ·{' '}
-            <Link to={user && role ? getHomePathForRole(role) : '/masuk'} className="font-bold text-brand-700 hover:underline">
-              {user && role ? 'Dashboard Akun →' : 'Masuk / Daftar 3 Role →'}
+            <Link
+              to={user && role ? getHomePathForRole(role) : '/masuk'}
+              className="font-bold whitespace-nowrap text-brand-700 hover:underline"
+            >
+              {user && role ? 'Dashboard Akun →' : 'Masuk / Daftar →'}
             </Link>
           </footer>
         </main>

@@ -9,7 +9,6 @@ import {
 import { RealQrisCard } from '../components/detail/RealQrisCard';
 import { StickyWhatsAppBar } from '../components/detail/StickyWhatsAppBar';
 import { MobileShell } from '../components/layout/MobileShell';
-import { ServiceTileArtwork } from '../components/ui/AppArtwork';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ImageLightbox } from '../components/ui/ImageLightbox';
@@ -629,7 +628,7 @@ export function BusinessDetailPage() {
                         </div>
                         <p className="text-[11px] font-semibold text-amber-800">
                           {business.po_booked_count ?? 0} dari {business.po_quota} slot sudah dipesan
-                          warga · 0% komisi
+                          warga
                         </p>
                       </div>
                     )}
@@ -642,28 +641,25 @@ export function BusinessDetailPage() {
                   <span>Harga Asli Warung · 0% Komisi Platform (100% untuk UMKM Warga)</span>
                 </div>
 
-                {/* 3 Visual Mini-Badge Layanan (Ambil · Ojek · Kirim Ojek) */}
-                <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
+                {/* Info Layanan Pengambilan & Pengantaran (Teks Ringkas Non-Tombol agar Tidak Menipu) */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
                   {business.supports_pickup !== false && (
-                    <div className="flex flex-col items-center gap-1 rounded-2xl bg-canvas p-2 text-center">
-                      <ServiceTileArtwork type="pickup" className="h-8 w-8" />
-                      <span className="text-xs font-extrabold text-ink-primary">Ambil</span>
-                      <span className="text-xs font-bold text-brand-700">Rp 0</span>
-                    </div>
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      <SolarIcon name="shop-2-bold-duotone" size={15} className="text-brand-600" />
+                      <span>Ambil Sendiri (Rp 0)</span>
+                    </span>
                   )}
                   {business.supports_local_delivery !== false && (
-                    <div className="flex flex-col items-center gap-1 rounded-2xl bg-canvas p-2 text-center">
-                      <ServiceTileArtwork type="local_delivery" className="h-8 w-8" />
-                      <span className="text-xs font-extrabold text-ink-primary">Ojek</span>
-                      <span className="text-xs font-bold text-orange-700">~{prepMinutes}m</span>
-                    </div>
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      <SolarIcon name="scooter-bold-duotone" size={15} className="text-orange-600" />
+                      <span>Ojek Warga (~{prepMinutes}m)</span>
+                    </span>
                   )}
                   {business.supports_customer_courier !== false && (
-                    <div className="flex flex-col items-center gap-1 rounded-2xl bg-canvas p-2 text-center">
-                      <ServiceTileArtwork type="customer_courier" className="h-8 w-8" />
-                      <span className="text-xs font-extrabold text-ink-primary">Kurir</span>
-                      <span className="text-xs font-bold text-indigo-700">Driver</span>
-                    </div>
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      <SolarIcon name="routing-2-bold-duotone" size={15} className="text-indigo-600" />
+                      <span>Kirim Kurir</span>
+                    </span>
                   )}
                 </div>
 
@@ -739,7 +735,7 @@ export function BusinessDetailPage() {
                         <div
                           key={item.id}
                           className={[
-                            'flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1',
+                            'flex items-start gap-3 py-3 first:pt-1 last:pb-1',
                             !item.is_available ? 'opacity-60' : '',
                           ].join(' ')}
                         >
@@ -754,7 +750,7 @@ export function BusinessDetailPage() {
                                 })
                               }
                               aria-label={`Perbesar foto ${item.name}`}
-                              className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl bg-slate-100 cursor-zoom-in"
+                              className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100 cursor-zoom-in"
                             >
                               <img
                                 src={item.image_url}
@@ -767,7 +763,7 @@ export function BusinessDetailPage() {
 
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <h3 className="break-words text-[15px] font-extrabold text-ink-primary">
+                              <h3 className="break-words text-[15px] leading-snug font-extrabold text-ink-primary">
                                 {item.name}
                               </h3>
                               {itemRatingCount > 0 && itemRatingAvg > 0 && (
@@ -790,57 +786,59 @@ export function BusinessDetailPage() {
                             </div>
 
                             {item.description && (
-                              <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                              <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-500">
                                 {item.description}
                               </p>
                             )}
 
-                            <p className="mt-1 text-sm font-extrabold text-brand-700 tabular-nums">
-                              {formatRupiah(item.price)}{' '}
-                              <span className="text-xs font-semibold text-slate-500">
-                                / {item.unit_label}
-                              </span>
-                            </p>
-                          </div>
-
-                          <div className="shrink-0">
-                            {!canOrderItem ? (
-                              <span className="inline-flex min-h-11 items-center rounded-full bg-slate-100 px-3 text-xs font-bold text-slate-500">
-                                {!item.is_available ? 'Habis' : 'Tutup'}
-                              </span>
-                            ) : qty === 0 ? (
-                              <button
-                                type="button"
-                                onClick={() => handleChangeCartQty(item.id, 1)}
-                                aria-label={`Tambah ${item.name}`}
-                                className="inline-flex h-11 items-center gap-1 rounded-full bg-brand-600 px-4 text-xs font-extrabold text-white shadow-xs transition-transform hover:bg-brand-700 active:scale-95 cursor-pointer"
-                              >
-                                <SolarIcon name="add-circle-bold-duotone" size={18} />
-                                <span>Tambah</span>
-                              </button>
-                            ) : (
-                              <div className="inline-flex items-center gap-1 rounded-full border border-brand-600/30 bg-brand-50 p-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleChangeCartQty(item.id, -1)}
-                                  aria-label={`Kurangi ${item.name}`}
-                                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-primary shadow-xs hover:bg-slate-100 cursor-pointer"
-                                >
-                                  <SolarIcon name="minus-circle-bold-duotone" size={20} />
-                                </button>
-                                <span className="min-w-6 text-center text-sm font-extrabold text-brand-700 tabular-nums">
-                                  {qty}
+                            <div className="mt-2 flex items-center justify-between gap-2">
+                              <p className="text-sm font-extrabold text-brand-700 tabular-nums">
+                                {formatRupiah(item.price)}{' '}
+                                <span className="text-xs font-semibold text-slate-500">
+                                  / {item.unit_label}
                                 </span>
-                                <button
-                                  type="button"
-                                  onClick={() => handleChangeCartQty(item.id, 1)}
-                                  aria-label={`Tambah ${item.name}`}
-                                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-white hover:bg-brand-700 cursor-pointer"
-                                >
-                                  <SolarIcon name="add-circle-bold-duotone" size={20} />
-                                </button>
+                              </p>
+
+                              <div className="shrink-0">
+                                {!canOrderItem ? (
+                                  <span className="inline-flex min-h-9 items-center rounded-full bg-slate-100 px-3 text-xs font-bold text-slate-500">
+                                    {!item.is_available ? 'Habis' : 'Tutup'}
+                                  </span>
+                                ) : qty === 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleChangeCartQty(item.id, 1)}
+                                    aria-label={`Tambah ${item.name}`}
+                                    className="inline-flex h-9 items-center gap-1 rounded-full bg-brand-600 px-3.5 text-xs font-extrabold text-white shadow-xs transition-transform hover:bg-brand-700 active:scale-95 cursor-pointer"
+                                  >
+                                    <SolarIcon name="add-circle-bold-duotone" size={16} />
+                                    <span>Tambah</span>
+                                  </button>
+                                ) : (
+                                  <div className="inline-flex items-center gap-1 rounded-full border border-brand-600/30 bg-brand-50 p-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleChangeCartQty(item.id, -1)}
+                                      aria-label={`Kurangi ${item.name}`}
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-surface text-ink-primary shadow-xs hover:bg-slate-100 cursor-pointer"
+                                    >
+                                      <SolarIcon name="minus-circle-bold-duotone" size={19} />
+                                    </button>
+                                    <span className="min-w-6 text-center text-sm font-extrabold text-brand-700 tabular-nums">
+                                      {qty}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleChangeCartQty(item.id, 1)}
+                                      aria-label={`Tambah ${item.name}`}
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-white hover:bg-brand-700 cursor-pointer"
+                                    >
+                                      <SolarIcon name="add-circle-bold-duotone" size={19} />
+                                    </button>
+                                  </div>
+                                )}
                               </div>
-                            )}
+                            </div>
                           </div>
                         </div>
                       );
@@ -991,7 +989,7 @@ export function BusinessDetailPage() {
             </div>
           </main>
 
-          {/* Sticky Bottom Bar: Keranjang Pesanan (jika ada item) ATAU Tombol WhatsApp */}
+          {/* Sticky Bottom Bar: Keranjang Pesanan (ada item) | Pilih Menu + Chat WA (ada menu, belum pilih) | Chat WA penuh */}
           {cartTotalCount > 0 && isStoreOpen ? (
             <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-slate-200 bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,0.08)]">
               <button
@@ -1017,6 +1015,43 @@ export function BusinessDetailPage() {
                   <span>{businessType === 'service' ? 'Pesan Jasa →' : 'Lanjut Pesan →'}</span>
                 </span>
               </button>
+            </div>
+          ) : menuItems.length > 0 && isStoreOpen ? (
+            <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-slate-200 bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    document
+                      .getElementById('katalog-menu-heading')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 px-3.5 text-sm font-extrabold text-white transition-colors hover:bg-brand-700 active:scale-[0.99] cursor-pointer"
+                >
+                  <SolarIcon name="bag-4-bold-duotone" size={19} />
+                  <span>
+                    {businessType === 'service' ? 'Pilih Layanan di Atas' : 'Pilih Menu & Pesan'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const waUrl = `https://wa.me/${business.whatsapp_number}?text=${encodeURIComponent(
+                      `Halo ${business.name}, saya melihat toko Anda di UMKM Warga ${KELURAHAN_PROFILE.name}. Mau tanya dulu ya.`
+                    )}`;
+                    void supabase.rpc('increment_wa_clicks', { target_id: business.id }).then(
+                      () => undefined,
+                      () => undefined
+                    );
+                    window.open(waUrl, '_blank', 'noopener,noreferrer');
+                  }}
+                  aria-label={`Tanya ${business.name} lewat WhatsApp`}
+                  className="inline-flex min-h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-wa-500 px-4 text-sm font-extrabold text-white transition-colors hover:bg-wa-600 cursor-pointer"
+                >
+                  <WhatsAppIcon className="h-4 w-4" />
+                  <span>Tanya WA</span>
+                </button>
+              </div>
             </div>
           ) : (
             <StickyWhatsAppBar business={business} />

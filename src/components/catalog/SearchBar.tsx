@@ -9,20 +9,16 @@ export interface SearchBarProps {
   variant?: 'default' | 'grab';
   onFocus?: () => void;
   onBlur?: () => void;
-  onQrisToggle?: () => void;
-  isQrisActive?: boolean;
 }
 
 export function SearchBar({
   value,
   onChange,
-  placeholder = 'Cari makanan, servis, warung...',
+  placeholder = 'Cari makanan, jasa, atau warung...',
   elevated = false,
   variant = 'default',
   onFocus,
   onBlur,
-  onQrisToggle,
-  isQrisActive = false,
 }: SearchBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -52,8 +48,7 @@ export function SearchBar({
         placeholder={placeholder}
         aria-label="Cari UMKM, jasa, atau patokan alamat"
         className={[
-          'w-full pl-11 text-base text-ink-primary placeholder:text-slate-400 transition-all',
-          onQrisToggle && value.length === 0 ? 'pr-14' : 'pr-11',
+          'w-full pr-11 pl-11 text-base text-ink-primary placeholder:text-slate-400 transition-all',
           'focus:border-brand-600 focus:bg-surface focus:ring-2 focus:ring-brand-600/20 focus:outline-none',
           variant === 'grab' || elevated
             ? 'h-12 rounded-full border border-slate-100 bg-surface shadow-[0_4px_16px_rgba(15,23,42,0.09)]'
@@ -61,7 +56,7 @@ export function SearchBar({
         ].join(' ')}
       />
 
-      {value.length > 0 ? (
+      {value.length > 0 && (
         <button
           type="button"
           onClick={handleClear}
@@ -70,24 +65,6 @@ export function SearchBar({
         >
           <SolarIcon name="close-circle-bold-duotone" size={21} />
         </button>
-      ) : (
-        onQrisToggle && (
-          <button
-            type="button"
-            onClick={onQrisToggle}
-            aria-pressed={isQrisActive}
-            aria-label="Filter toko yang terima QRIS"
-            title="Filter QRIS"
-            className={[
-              'absolute right-2 inline-flex h-9 w-9 items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer',
-              isQrisActive
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-slate-100/80 text-slate-600 hover:bg-brand-50 hover:text-brand-700',
-            ].join(' ')}
-          >
-            <SolarIcon name="qr-code-bold-duotone" size={19} />
-          </button>
-        )
       )}
     </div>
   );
