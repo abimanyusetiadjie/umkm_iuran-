@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { SolarIcon, type SolarIconName } from '../ui/SolarIcon';
 
@@ -48,7 +49,7 @@ const BUYER_TABS: Array<{
  * Pure Grab Bottom Navigation Bar Pembeli (4 tab 100% berbeda fungsi, nol duplikasi):
  * Beranda (/) · Pesanan (/pesanan) · Favorit (/favorit) · Akun (/pembeli).
  */
-export function BottomNavBar({
+export const BottomNavBar = memo(function BottomNavBar({
   activeTab,
   isVisible = true,
   onSameTabClick,
@@ -100,4 +101,4 @@ export function BottomNavBar({
       </div>
     </nav>
   );
-}
+});

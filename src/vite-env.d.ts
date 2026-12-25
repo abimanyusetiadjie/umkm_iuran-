@@ -10,3 +10,10 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+interface Window {
+  __UMKM_PREFETCH__?: {
+    businesses?: Promise<unknown[] | null>;
+    categories?: Promise<unknown[] | null>;
+  };
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Download, Share, Smartphone, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { notifyError, notifySuccess } from '../../lib/notify';
+import { SolarIcon } from '../ui/SolarIcon';
 
 const DISMISS_KEY = 'lw_meruya_pwa_banner_dismissed_v1';
 
@@ -55,7 +55,7 @@ export function InstallAppBanner() {
     const handleAppInstalled = () => {
       setDeferredPrompt(null);
       setIsStandalone(true);
-      toast.success('UMKM Warga berhasil dipasang di layar utama HP Anda!');
+      notifySuccess('UMKM Warga berhasil dipasang di layar utama HP Anda!');
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -90,7 +90,7 @@ export function InstallAppBanner() {
         setDeferredPrompt(null);
       }
     } catch {
-      toast.error('Gagal membuka jendela pemasangan. Coba lewat menu browser.');
+      notifyError('Gagal membuka jendela pemasangan. Coba lewat menu browser.');
     } finally {
       setIsInstalling(false);
     }
@@ -105,7 +105,7 @@ export function InstallAppBanner() {
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"
         aria-hidden="true"
       >
-        <Smartphone className="h-5 w-5" />
+        <SolarIcon name="download-minimalistic-bold-duotone" size={21} />
       </span>
 
       <div className="min-w-0 flex-1">
@@ -114,12 +114,12 @@ export function InstallAppBanner() {
         </p>
         {deferredPrompt ? (
           <p className="mt-0.5 text-xs leading-snug text-ink-secondary">
-            Akses 1 ketuk dari layar utama HP
+            Buka instan tanpa tunggu &amp; hemat kuota
           </p>
         ) : (
           <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] leading-snug text-ink-secondary min-[375px]:text-xs">
             <span>Ketuk</span>
-            <Share className="inline h-3.5 w-3.5 text-brand-700" aria-hidden="true" />
+            <SolarIcon name="share-bold-duotone" size={14} className="inline text-brand-700" />
             <span>lalu pilih</span>
             <strong className="font-bold text-ink-primary">Tambah ke Layar Utama</strong>.
           </p>
@@ -133,7 +133,7 @@ export function InstallAppBanner() {
           onClick={() => void handleInstallClick()}
           className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-brand-700 active:scale-95 disabled:opacity-60 cursor-pointer"
         >
-          <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <SolarIcon name="download-minimalistic-bold-duotone" size={15} />
           <span>{isInstalling ? '...' : 'Pasang'}</span>
         </button>
       )}
@@ -144,7 +144,7 @@ export function InstallAppBanner() {
         aria-label="Tutup saran pasang aplikasi"
         className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-ink-primary cursor-pointer"
       >
-        <X className="h-4 w-4" aria-hidden="true" />
+        <SolarIcon name="close-circle-bold-duotone" size={18} />
       </button>
     </section>
   );

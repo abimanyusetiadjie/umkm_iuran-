@@ -28,9 +28,10 @@ export function CategoryAppIcon({ iconName, className = 'h-12 w-12' }: CategoryA
       src={asset.src}
       alt=""
       aria-hidden="true"
-      width={256}
-      height={256}
+      width={54}
+      height={54}
       loading="eager"
+      decoding="async"
       draggable={false}
       className={`object-cover select-none ${asset.bg} ${className}`.trim()}
     />
@@ -61,9 +62,10 @@ export function ServiceTileArtwork({
       src={asset.src}
       alt=""
       aria-hidden="true"
-      width={256}
-      height={256}
+      width={56}
+      height={56}
       loading="eager"
+      decoding="async"
       draggable={false}
       className={`rounded-2xl object-cover select-none ${asset.bg} ${className}`.trim()}
     />

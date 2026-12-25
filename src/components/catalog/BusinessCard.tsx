@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { inferBusinessType } from '../../lib/commerce';
 import { getOpenPoRemaining } from '../../lib/communityAnalytics';
@@ -12,21 +12,22 @@ export interface BusinessCardProps {
   onWhatsAppClick: (business: Business) => void;
   isFavorite?: boolean;
   onToggleFavorite?: (business: Business) => void;
+  priority?: boolean;
 }
 
 /**
- * Pure GrabFood Clean List Row:
+ * Pure GrabFood Clean List Row (React.memo + content-visibility:auto agar mulus di HP jadul):
  * - Foto 100% BERSIH tanpa tumpukan badge saat buka (hanya label halus 'TUTUP' bila tutup).
  * - Seluruh info penting (Rating, RW, Estimasi, QRIS, Harga) tersusun rapi di area teks kanan.
  */
-export function BusinessCard({
+export const BusinessCard = memo(function BusinessCard({
   business,
   onWhatsAppClick,
   isFavorite = false,
   onToggleFavorite,
+  priority = false,
 }: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
 
   const categoryTheme = getCategoryTheme(business.categories?.icon);
   const shortCategory = categoryTheme.shortLabel ?? business.categories?.name ?? 'UMKM';
@@ -45,7 +46,7 @@ export function BusinessCard({
   return (
     <article
       className={[
-        'flex gap-3.5 bg-surface py-3.5 transition-colors',
+        'cv-card flex gap-3.5 bg-surface py-3.5 transition-colors',
         !isOpen ? 'opacity-75' : '',
       ].join(' ')}
     >
@@ -58,19 +59,16 @@ export function BusinessCard({
       >
         {!imageError && business.image_url ? (
           <img
-            ref={(el) => {
-              if (el?.complete && el.naturalWidth > 0 && !imageLoaded) {
-                setImageLoaded(true);
-              }
-            }}
             src={business.image_url}
             alt={business.name}
-            loading="lazy"
-            onLoad={() => setImageLoaded(true)}
+            width={108}
+            height={108}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            fetchPriority={priority ? 'high' : 'auto'}
             onError={() => setImageError(true)}
             className={[
-              'h-full w-full object-cover transition-opacity duration-200',
-              imageLoaded ? 'opacity-100' : 'opacity-0',
+              'h-full w-full object-cover',
               !isOpen ? 'grayscale-[80%] brightness-90' : '',
             ].join(' ')}
           />
@@ -230,18 +228,18 @@ export function BusinessCard({
       </div>
     </article>
   );
-}
+});
 
 /**
  * Kartu Horizontal Carousel Clean ("Populer & Buka") — foto 100% bersih tanpa badge menumpuk.
  */
-export function BusinessCarouselCard({
+export const BusinessCarouselCard = memo(function BusinessCarouselCard({
   business,
   isFavorite = false,
   onToggleFavorite,
+  priority = false,
 }: BusinessCardProps) {
   const [imageError, setImageError] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
   const detailPath = `/usaha/${business.slug}`;
   const detailState = { fromCatalog: true };
   const isPopular = business.wa_clicks >= 10;
@@ -265,19 +263,16 @@ export function BusinessCarouselCard({
       >
         {!imageError && business.image_url ? (
           <img
-            ref={(el) => {
-              if (el?.complete && el.naturalWidth > 0 && !imageLoaded) {
-                setImageLoaded(true);
-              }
-            }}
             src={business.image_url}
             alt={business.name}
-            loading="lazy"
-            onLoad={() => setImageLoaded(true)}
+            width={164}
+            height={123}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            fetchPriority={priority ? 'high' : 'auto'}
             onError={() => setImageError(true)}
             className={[
-              'h-full w-full object-cover transition-opacity duration-200',
-              imageLoaded ? 'opacity-100' : 'opacity-0',
+              'h-full w-full object-cover',
               !isOpen ? 'grayscale-[80%] brightness-90' : '',
             ].join(' ')}
           />
@@ -361,4 +356,4 @@ export function BusinessCarouselCard({
       </div>
     </article>
   );
-}
+});

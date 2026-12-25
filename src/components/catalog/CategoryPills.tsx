@@ -1,24 +1,7 @@
-import {
-  BookOpen,
-  Scissors,
-  ShoppingBasket,
-  Store,
-  Utensils,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react';
+import { memo } from 'react';
 import type { Category } from '../../types/database';
 import { CategoryAppIcon } from '../ui/AppArtwork';
 import { Skeleton } from '../ui/Skeleton';
-
-const CATEGORY_ICON_MAP: Record<string, LucideIcon> = {
-  utensils: Utensils,
-  wrench: Wrench,
-  'shopping-basket': ShoppingBasket,
-  scissors: Scissors,
-  'book-open': BookOpen,
-  store: Store,
-};
 
 export interface CategoryVisualTheme {
   tileBg: string;
@@ -43,11 +26,6 @@ const CATEGORY_THEME_MAP: Record<string, CategoryVisualTheme> = {
   store: { tileBg: 'bg-amber-50', iconColor: 'text-amber-600', shortLabel: 'Lainnya' },
 };
 
-export function getCategoryIcon(iconName?: string): LucideIcon {
-  if (!iconName) return Store;
-  return CATEGORY_ICON_MAP[iconName.toLowerCase()] ?? Store;
-}
-
 export function getCategoryTheme(iconName?: string): CategoryVisualTheme {
   if (!iconName) {
     return CATEGORY_THEME_MAP.store;
@@ -65,7 +43,7 @@ export interface CategoryPillsProps {
 /**
  * Baris Ikon Bulat Ikonik Khas Grab Superapp (54×54px rounded-full di atas latar putih murni).
  */
-export function CategoryPills({
+export const CategoryPills = memo(function CategoryPills({
   categories,
   selectedCategoryId,
   onSelect,
@@ -157,4 +135,4 @@ export function CategoryPills({
       })}
     </div>
   );
-}
+});

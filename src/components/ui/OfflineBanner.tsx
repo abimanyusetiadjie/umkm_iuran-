@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { WifiOff } from 'lucide-react';
+import { SolarIcon } from './SolarIcon';
 
 /**
  * Pita notifikasi halus di bagian atas layar ketika perangkat warga kehilangan koneksi internet,
@@ -33,8 +33,8 @@ export function OfflineBanner() {
       className="sticky top-0 z-50 border-b border-amber-300 bg-amber-100 px-4 py-2.5 text-center text-sm font-bold text-amber-950"
     >
       <p className="mx-auto flex max-w-md items-center justify-center gap-2">
-        <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>Koneksi internet terputus — periksa sinyal HP Anda.</span>
+        <SolarIcon name="danger-circle-bold-duotone" size={18} className="shrink-0" />
+        <span>Mode offline — menampilkan data terakhir. Periksa sinyal HP Anda.</span>
       </p>
     </div>
   );

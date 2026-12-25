@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+  BookOpen,
+  Scissors,
+  ShoppingBasket,
+  Store,
+  Utensils,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
-import { getCategoryIcon } from '../components/catalog/CategoryPills';
 import {
   OrderCheckoutSheet,
   type CartEntry,
@@ -42,6 +50,20 @@ import { supabase } from '../lib/supabase';
 import type { Business, Category, ItemReview, OrderReview } from '../types/database';
 
 type CategorySummary = Pick<Category, 'id' | 'name' | 'slug' | 'icon'>;
+
+const CATEGORY_ICON_MAP: Record<string, LucideIcon> = {
+  utensils: Utensils,
+  wrench: Wrench,
+  'shopping-basket': ShoppingBasket,
+  scissors: Scissors,
+  'book-open': BookOpen,
+  store: Store,
+};
+
+function getCategoryIcon(iconName?: string): LucideIcon {
+  if (!iconName) return Store;
+  return CATEGORY_ICON_MAP[iconName.toLowerCase()] ?? Store;
+}
 
 interface RawBusinessDetail extends Omit<Business, 'categories'> {
   categories?: CategorySummary | CategorySummary[] | null;

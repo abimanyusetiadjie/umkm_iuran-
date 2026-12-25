@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { readSwrCache, writeSwrCache } from '../lib/swrCache';
 import type { Business, Category } from '../types/database';
+
+const SWR_BUSINESSES_KEY = 'umkm_swr_businesses_v1';
+const SWR_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 jam (segera disegarkan diam-diam di latar belakang)
+
+let memoryBusinesses: Business[] | null = null;
+
+function getInitialCachedBusinesses(hasFilter: boolean): Business[] {
+  if (hasFilter) return [];
+  if (memoryBusinesses) return memoryBusinesses;
+  const disk = readSwrCache<Business[]>(SWR_BUSINESSES_KEY, SWR_MAX_AGE_MS);
+  if (Array.isArray(disk) && disk.length > 0) {
+    memoryBusinesses = disk;
+    return disk;
+  }
+  return [];
+}
 
 export interface BusinessFilters {
   search?: string;
@@ -45,19 +62,45 @@ export function useBusinesses(filters: BusinessFilters = {}): UseBusinessesResul
   const categoryId = filters.categoryId ?? null;
   const rw = filters.rw ?? null;
   const rt = filters.rt ?? null;
+  const isUnfiltered = !search.trim() && !categoryId && !rw && !rt;
 
-  const [businesses, setBusinesses] = useState<Business[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [businesses, setBusinesses] = useState<Business[]>(() =>
+    getInitialCachedBusinesses(!isUnfiltered)
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () => getInitialCachedBusinesses(!isUnfiltered).length === 0
+  );
   const [error, setError] = useState<string | null>(null);
   const requestIdRef = useRef<number>(0);
+  const businessesCountRef = useRef<number>(businesses.length);
+  businessesCountRef.current = businesses.length;
 
   const fetchBusinesses = useCallback(async () => {
     const currentRequestId = ++requestIdRef.current;
-    setIsLoading(true);
+    // Jika data cache SWR sudah tampil untuk tampilan default, segarkan diam-diam tanpa flicker skeleton!
+    const hasWarmCache = isUnfiltered && businessesCountRef.current > 0;
+    if (!hasWarmCache) {
+      setIsLoading(true);
+    }
     setError(null);
 
     try {
       const sanitizedSearch = sanitizePostgrestSearch(search);
+
+      // Zero-Waterfall Early Prefetch: gunakan hasil fetch awal dari index.html jika tersedia!
+      if (isUnfiltered && typeof window !== 'undefined' && window.__UMKM_PREFETCH__?.businesses) {
+        const prefetchedPromise = window.__UMKM_PREFETCH__.businesses;
+        delete window.__UMKM_PREFETCH__.businesses;
+        const prefetched = await prefetchedPromise;
+        if (currentRequestId !== requestIdRef.current) return;
+        if (Array.isArray(prefetched)) {
+          const normalized = (prefetched as RawBusinessRow[]).map(normalizeBusinessRow);
+          setBusinesses(normalized);
+          memoryBusinesses = normalized;
+          writeSwrCache(SWR_BUSINESSES_KEY, normalized);
+          return;
+        }
+      }
 
       // Cari kecocokan hingga ke nama/deskripsi menu (`business_items`) secara paralel
       let matchedBusinessIdsFromItems: string[] = [];
@@ -125,19 +168,26 @@ export function useBusinesses(filters: BusinessFilters = {}): UseBusinessesResul
 
       const normalized = ((data ?? []) as RawBusinessRow[]).map(normalizeBusinessRow);
       setBusinesses(normalized);
+      if (isUnfiltered) {
+        memoryBusinesses = normalized;
+        writeSwrCache(SWR_BUSINESSES_KEY, normalized);
+      }
     } catch {
       if (currentRequestId !== requestIdRef.current) {
         return;
       }
-      setError(
-        'Gagal memuat daftar usaha warga. Periksa koneksi internet Anda lalu coba lagi.'
-      );
+      // Jika sudah ada data cache yang tampil saat offline/sinyal lemot, jangan hapus layar dengan error!
+      if (!isUnfiltered || businessesCountRef.current === 0) {
+        setError(
+          'Gagal memuat daftar usaha warga. Periksa koneksi internet Anda lalu coba lagi.'
+        );
+      }
     } finally {
       if (currentRequestId === requestIdRef.current) {
         setIsLoading(false);
       }
     }
-  }, [search, categoryId, rw, rt]);
+  }, [search, categoryId, rw, rt, isUnfiltered]);
 
   useEffect(() => {
     void fetchBusinesses();

@@ -1,7 +1,26 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
-import { Toaster } from 'sonner';
 import { MobileShell } from './components/layout/MobileShell';
+
+const LazyToaster = lazy(() =>
+  import('sonner').then((mod) => ({ default: mod.Toaster }))
+);
+
+function DeferredToaster() {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setReady(true), 600);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  if (!ready) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyToaster position="top-center" richColors offset={14} />
+    </Suspense>
+  );
+}
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { OfflineBanner } from './components/ui/OfflineBanner';
 import { Skeleton } from './components/ui/Skeleton';
@@ -144,7 +163,7 @@ export function App() {
       <AuthProvider>
         <BrowserRouter>
           <OfflineBanner />
-          <Toaster position="top-center" richColors offset={14} />
+          <DeferredToaster />
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/umkm" element={<Navigate to="/" replace />} />

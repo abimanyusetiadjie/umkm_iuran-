@@ -1,25 +1,39 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
+import { notifySuccess } from '../lib/notify';
 import { FloatingAssistantButton } from '../components/assistant/FloatingAssistantButton';
-import { WargaAssistantDrawer } from '../components/assistant/WargaAssistantDrawer';
 import {
   BusinessCard,
   BusinessCarouselCard,
 } from '../components/catalog/BusinessCard';
 import { CategoryPills } from '../components/catalog/CategoryPills';
-import { FilterRTRWDrawer } from '../components/catalog/FilterRTRWDrawer';
 import { HomePromoCarousel } from '../components/catalog/HomePromoCarousel';
 import { SearchBar } from '../components/catalog/SearchBar';
 import { BottomNavBar } from '../components/layout/BottomNavBar';
 import { MobileShell } from '../components/layout/MobileShell';
 import { InstallAppBanner } from '../components/pwa/InstallAppBanner';
 import { ServiceTileArtwork } from '../components/ui/AppArtwork';
-import { BottomSheet } from '../components/ui/BottomSheet';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
 import { BusinessListSkeleton } from '../components/ui/Skeleton';
 import { SolarIcon } from '../components/ui/SolarIcon';
+
+// Lazy-load seluruh drawer berat (vaul/@radix-ui + chatbot engine) — hanya diunduh saat warga benar-benar membukanya!
+const WargaAssistantDrawer = lazy(() =>
+  import('../components/assistant/WargaAssistantDrawer').then((mod) => ({
+    default: mod.WargaAssistantDrawer,
+  }))
+);
+const FilterRTRWDrawer = lazy(() =>
+  import('../components/catalog/FilterRTRWDrawer').then((mod) => ({
+    default: mod.FilterRTRWDrawer,
+  }))
+);
+const BottomSheet = lazy(() =>
+  import('../components/ui/BottomSheet').then((mod) => ({
+    default: mod.BottomSheet,
+  }))
+);
 import { getHomePathForRole, useAuth } from '../hooks/useAuth';
 import { useBusinesses } from '../hooks/useBusinesses';
 import { useCategories } from '../hooks/useCategories';
@@ -98,7 +112,18 @@ export function HomePage() {
   const greeting = useMemo(() => getTimeBasedGreeting(), []);
   usePageTitle();
 
-  const { tariffs } = useDeliveryTariffs();
+  // Tunda query tarif Supabase hingga warga benar-benar membuka lembar Tarif Ojek (hemat 1 request saat first load!)
+  const { tariffs } = useDeliveryTariffs(false, isTariffInfoOpen);
+
+  // Prefetch ringan chunk halaman Detail Toko saat browser sedang santai (lewati jika mode hemat kuota aktif)
+  useEffect(() => {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData) return;
+    const timerId = window.setTimeout(() => {
+      void import('./BusinessDetailPage').catch(() => undefined);
+    }, 2200);
+    return () => window.clearTimeout(timerId);
+  }, []);
 
   // Sinkronkan filter aktif ke URL agar saat kembali dari detail toko filter tetap utuh
   useEffect(() => {
@@ -237,6 +262,10 @@ export function HomePage() {
     return Math.min(...tariffs.map((t) => t.fee));
   }, [tariffs]);
 
+  const handleOpenTariffs = useCallback(() => setIsTariffInfoOpen(true), []);
+  const handleToggleQris = useCallback(() => setOnlyQris((prev) => !prev), []);
+  const handleToggleOpenPo = useCallback(() => setOnlyOpenPo((prev) => !prev), []);
+
   const handleApplyWilayah = useCallback((rw: string | null, rt: string | null) => {
     setSelectedRw(rw);
     setSelectedRt(rt);
@@ -279,7 +308,7 @@ export function HomePage() {
             );
         }
       }
-      toast.success(
+      notifySuccess(
         isFavorite
           ? `${business.name} disimpan ke Favorit!`
           : `${business.name} dihapus dari Favorit.`
@@ -451,9 +480,9 @@ export function HomePage() {
               lowestTariffFee={lowestTariffFee}
               onlyQris={onlyQris}
               onlyOpenPo={onlyOpenPo}
-              onOpenTariffs={() => setIsTariffInfoOpen(true)}
-              onToggleQris={() => setOnlyQris((prev) => !prev)}
-              onToggleOpenPo={() => setOnlyOpenPo((prev) => !prev)}
+              onOpenTariffs={handleOpenTariffs}
+              onToggleQris={handleToggleQris}
+              onToggleOpenPo={handleToggleOpenPo}
             />
           )}
 
@@ -735,10 +764,11 @@ export function HomePage() {
                     </div>
 
                     <div className="flex scroll-pl-4 snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-1 no-scrollbar">
-                      {popularCarousel.map((business) => (
+                      {popularCarousel.map((business, idx) => (
                         <BusinessCarouselCard
                           key={`pop-${business.id}`}
                           business={business}
+                          priority={idx < 2}
                           isFavorite={favoriteIds.includes(business.id)}
                           onToggleFavorite={handleToggleFavorite}
                           onWhatsAppClick={handleWhatsAppClick}
@@ -803,94 +833,106 @@ export function HomePage() {
         </main>
       </div>
 
-      {/* Bottom Sheet Visual Tarif Ojek & Opsi Pengambilan (Minim Teks!) */}
-      <BottomSheet
-        isOpen={isTariffInfoOpen}
-        onClose={() => setIsTariffInfoOpen(false)}
-        title="Opsi & Tarif Antar"
-        footer={
-          <Button variant="primary" fullWidth onClick={() => setIsTariffInfoOpen(false)}>
-            Tutup
-          </Button>
-        }
-      >
-        <div className="space-y-3">
-          {/* Opsi 1: Ambil */}
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-brand-50/70 p-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <ServiceTileArtwork type="pickup" className="h-11 w-11 shrink-0" />
-              <div className="min-w-0">
-                <p className="text-sm font-extrabold text-ink-primary">Ambil Sendiri</p>
-                <p className="text-xs font-medium text-slate-600">Langsung ke toko</p>
-              </div>
-            </div>
-            <span className="shrink-0 rounded-full bg-brand-600 px-3 py-1 text-xs font-extrabold text-white">
-              Rp 0
-            </span>
-          </div>
-
-          {/* Opsi 2: Ojek Warga (Tabel Tarif Zona RW) */}
-          <div className="rounded-2xl border border-slate-200 bg-surface p-3">
-            <div className="flex items-center gap-3">
-              <ServiceTileArtwork type="local_delivery" className="h-11 w-11 shrink-0" />
-              <div>
-                <p className="text-sm font-extrabold text-ink-primary">Antar Ojek Warga</p>
-                <p className="text-xs font-medium text-slate-600">Otomatis per zona RW</p>
-              </div>
-            </div>
-
-            <div className="mt-2.5 divide-y divide-slate-100 rounded-xl border border-slate-100 bg-canvas">
-              {tariffs.map((tariff) => (
-                <div
-                  key={tariff.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                >
-                  <span className="font-bold text-ink-primary">{tariff.zone_name}</span>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="rounded-full bg-slate-200/70 px-2 py-0.5 font-bold text-slate-600">
-                      ~{tariff.estimated_minutes}m
-                    </span>
-                    <span className="font-extrabold text-brand-700 tabular-nums">
-                      {formatRupiah(tariff.fee)}
-                    </span>
+      {/* Bottom Sheet Visual Tarif Ojek & Opsi Pengambilan (Lazy-Loaded hanya saat dibuka) */}
+      {isTariffInfoOpen && (
+        <Suspense fallback={null}>
+          <BottomSheet
+            isOpen={isTariffInfoOpen}
+            onClose={() => setIsTariffInfoOpen(false)}
+            title="Opsi & Tarif Antar"
+            footer={
+              <Button variant="primary" fullWidth onClick={() => setIsTariffInfoOpen(false)}>
+                Tutup
+              </Button>
+            }
+          >
+            <div className="space-y-3">
+              {/* Opsi 1: Ambil */}
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-brand-50/70 p-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <ServiceTileArtwork type="pickup" className="h-11 w-11 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-ink-primary">Ambil Sendiri</p>
+                    <p className="text-xs font-medium text-slate-600">Langsung ke toko</p>
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
+                <span className="shrink-0 rounded-full bg-brand-600 px-3 py-1 text-xs font-extrabold text-white">
+                  Rp 0
+                </span>
+              </div>
 
-          {/* Opsi 3: Kirim Ojek Sendiri */}
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-surface p-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <ServiceTileArtwork type="customer_courier" className="h-11 w-11 shrink-0" />
-              <div className="min-w-0">
-                <p className="text-sm font-extrabold text-ink-primary">Kirim Ojek Sendiri</p>
-                <p className="text-xs font-medium text-slate-600">GoSend · Grab · Pribadi</p>
+              {/* Opsi 2: Ojek Warga (Tabel Tarif Zona RW) */}
+              <div className="rounded-2xl border border-slate-200 bg-surface p-3">
+                <div className="flex items-center gap-3">
+                  <ServiceTileArtwork type="local_delivery" className="h-11 w-11 shrink-0" />
+                  <div>
+                    <p className="text-sm font-extrabold text-ink-primary">Antar Ojek Warga</p>
+                    <p className="text-xs font-medium text-slate-600">Otomatis per zona RW</p>
+                  </div>
+                </div>
+
+                <div className="mt-2.5 divide-y divide-slate-100 rounded-xl border border-slate-100 bg-canvas">
+                  {tariffs.map((tariff) => (
+                    <div
+                      key={tariff.id}
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                    >
+                      <span className="font-bold text-ink-primary">{tariff.zone_name}</span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="rounded-full bg-slate-200/70 px-2 py-0.5 font-bold text-slate-600">
+                          ~{tariff.estimated_minutes}m
+                        </span>
+                        <span className="font-extrabold text-brand-700 tabular-nums">
+                          {formatRupiah(tariff.fee)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Opsi 3: Kirim Ojek Sendiri */}
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-surface p-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <ServiceTileArtwork type="customer_courier" className="h-11 w-11 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-ink-primary">Kirim Ojek Sendiri</p>
+                    <p className="text-xs font-medium text-slate-600">GoSend · Grab · Pribadi</p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-extrabold text-indigo-700">
+                  Driver Anda
+                </span>
               </div>
             </div>
-            <span className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-extrabold text-indigo-700">
-              Driver Anda
-            </span>
-          </div>
-        </div>
-      </BottomSheet>
+          </BottomSheet>
+        </Suspense>
+      )}
 
-      {/* Bottom Sheet Pemilih RW 01–11 & RT */}
-      <FilterRTRWDrawer
-        hideTrigger
-        isOpen={isWilayahOpen}
-        onOpenChange={setIsWilayahOpen}
-        selectedRw={selectedRw}
-        selectedRt={selectedRt}
-        onApply={handleApplyWilayah}
-      />
+      {/* Bottom Sheet Pemilih RW 01–11 & RT (Lazy-Loaded hanya saat dibuka) */}
+      {isWilayahOpen && (
+        <Suspense fallback={null}>
+          <FilterRTRWDrawer
+            hideTrigger
+            isOpen={isWilayahOpen}
+            onOpenChange={setIsWilayahOpen}
+            selectedRw={selectedRw}
+            selectedRt={selectedRt}
+            onApply={handleApplyWilayah}
+          />
+        </Suspense>
+      )}
 
-      {/* Smart Asisten UMKM Warga Chatbot Drawer */}
-      <WargaAssistantDrawer
-        isOpen={isAssistantOpen}
-        onClose={() => setIsAssistantOpen(false)}
-        categories={categories}
-      />
+      {/* Smart Asisten UMKM Warga Chatbot Drawer (Lazy-Loaded hanya saat dibuka) */}
+      {isAssistantOpen && (
+        <Suspense fallback={null}>
+          <WargaAssistantDrawer
+            isOpen={isAssistantOpen}
+            onClose={() => setIsAssistantOpen(false)}
+            categories={categories}
+          />
+        </Suspense>
+      )}
 
       {/* Tombol Ringan "Ke Atas" di Sisi Kiri Bawah */}
       {showBackToTop && !isWilayahOpen && !isAssistantOpen && !isTariffInfoOpen && (

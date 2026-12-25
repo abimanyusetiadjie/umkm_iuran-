@@ -32,16 +32,71 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Preconnect lebih awal ke Supabase API & Google Fonts agar hemat 400-800ms di jaringan 4G/3G -->
+    <!-- __SUPABASE_PRECONNECT__ -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Muat font secara non-blocking agar First Contentful Paint langsung tampil seketika -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap"
+      />
+    </noscript>
     <title>__APP_TITLE__</title>
+    <style>
+      /* Instant App Shell (<1KB) — tampil <150ms di HP jadul sebelum JS selesai diunduh */
+      .app-boot-shell{max-width:28rem;margin:0 auto;min-height:100dvh;background:#fff;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
+      .app-boot-hd{background:#00B14F;padding:14px 16px 38px;color:#fff;display:flex;align-items:center;justify-content:space-between}
+      .app-boot-ttl{font-size:14px;font-weight:800;letter-spacing:-.01em}
+      .app-boot-sub{font-size:11px;opacity:.9;margin-bottom:2px}
+      .app-boot-pill{background:#fff;height:48px;border-radius:999px;margin:-24px 16px 14px;box-shadow:0 4px 16px rgba(15,23,42,.09);border:1px solid #f1f5f9}
+      .app-boot-row{display:flex;gap:12px;padding:0 16px 16px;overflow:hidden}
+      .app-boot-dot{width:54px;height:54px;border-radius:999px;background:#f1f5f9;flex:0 0 auto}
+      .app-boot-card{height:104px;margin:0 16px 12px;border-radius:16px;background:#f1f5f9}
+    </style>
+    <!-- Zero-Waterfall Early Prefetch: mulai tarik data katalog paralel dengan unduhan JS -->
+    <script>
+      (function(){
+        var u="__SUPABASE_URL__",k="__SUPABASE_ANON_KEY__";
+        if(!u||!k||u.indexOf("http")!==0||location.pathname!=="/"||location.search)return;
+        var h={apikey:k,Authorization:"Bearer "+k,Accept:"application/json"};
+        var g=function(p){return fetch(u+p,{headers:h}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})};
+        window.__UMKM_PREFETCH__={
+          businesses:g("/rest/v1/businesses?select=*,categories(id,name,slug,icon)&status=eq.approved&order=created_at.desc"),
+          categories:g("/rest/v1/categories?select=id,name,slug,icon,sort_order,created_at&order=sort_order.asc")
+        };
+      })();
+    </script>
   </head>
   <body class="bg-canvas text-ink-primary antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <div class="app-boot-shell" aria-busy="true" aria-label="Memuat UMKM Warga Meruya Utara">
+        <div class="app-boot-hd">
+          <div>
+            <div class="app-boot-sub">UMKM Warga</div>
+            <div class="app-boot-ttl">Kelurahan Meruya Utara · 11 RW</div>
+          </div>
+        </div>
+        <div class="app-boot-pill"></div>
+        <div class="app-boot-row">
+          <div class="app-boot-dot"></div>
+          <div class="app-boot-dot"></div>
+          <div class="app-boot-dot"></div>
+          <div class="app-boot-dot"></div>
+          <div class="app-boot-dot"></div>
+        </div>
+        <div class="app-boot-card"></div>
+        <div class="app-boot-card"></div>
+        <div class="app-boot-card"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

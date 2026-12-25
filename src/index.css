@@ -158,3 +158,20 @@
   background-size: 200% 100%;
   animation: shimmer-slide 1.4s ease-in-out infinite;
 }
+
+/* Lewati layout & paint kartu di luar layar untuk meringankan CPU & RAM HP Android jadul */
+@utility cv-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 136px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

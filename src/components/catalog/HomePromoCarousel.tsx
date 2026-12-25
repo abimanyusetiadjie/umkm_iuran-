@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { ServiceTileArtwork } from '../ui/AppArtwork';
 import { SolarIcon } from '../ui/SolarIcon';
 
@@ -15,7 +15,7 @@ export interface HomePromoCarouselProps {
  * Kartu Banner Visual Geser (Swipeable Promo Strip) khusus Pembeli:
  * 1. Ojek Warga & 0% Komisi  2. Open PO Tetangga  3. Bayar QRIS Asli Toko
  */
-export function HomePromoCarousel({
+export const HomePromoCarousel = memo(function HomePromoCarousel({
   lowestTariffFee,
   onlyQris,
   onlyOpenPo,
@@ -137,4 +137,4 @@ export function HomePromoCarousel({
       </div>
     </section>
   );
-}
+});

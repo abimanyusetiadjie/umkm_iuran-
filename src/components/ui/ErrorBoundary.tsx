@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
+import { SolarIcon } from './SolarIcon';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -43,7 +43,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface p-6 text-center shadow-sm"
           >
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-              <AlertTriangle className="h-7 w-7" aria-hidden="true" />
+              <SolarIcon name="danger-circle-bold-duotone" size={28} />
             </div>
 
             <h1 className="mt-4 text-xl font-extrabold tracking-tight text-ink-primary">
@@ -59,7 +59,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 onClick={this.handleReload}
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-base font-bold text-white transition-colors hover:bg-brand-700 cursor-pointer"
               >
-                <RefreshCw className="h-5 w-5" aria-hidden="true" />
+                <SolarIcon name="refresh-bold-duotone" size={20} />
                 <span>Muat Ulang Halaman</span>
               </button>
 
@@ -68,7 +68,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 onClick={this.handleGoHome}
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-surface px-4 py-2.5 text-base font-bold text-ink-primary transition-colors hover:bg-slate-50 cursor-pointer"
               >
-                <Home className="h-5 w-5 text-brand-600" aria-hidden="true" />
+                <SolarIcon name="shop-2-bold-duotone" size={20} className="text-brand-600" />
                 <span>Kembali ke Menu Utama</span>
               </button>
             </div>
