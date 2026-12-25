@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'umkm-shell-v2';
+const SHELL_CACHE = 'umkm-shell-v3';
 const ASSETS_CACHE = 'umkm-assets-v2';
 const IMAGES_CACHE = 'umkm-images-v2';
 const MAX_CACHED_IMAGES = 40;
@@ -72,12 +72,22 @@ self.addEventListener('fetch', (event) => {
 
   // 2. Navigasi SPA HTML: Stale-While-Revalidate (buka PWA <0.25 detik di HP jadul, sambil perbarui HTML di latar belakang)
   if (request.mode === 'navigate') {
+    // Jangan pernah tangkap navigasi langsung ke aset/script (mis. /sw.js, /manifest.webmanifest)
+    if (
+      url.pathname === '/sw.js' ||
+      url.pathname.startsWith('/assets/') ||
+      /\.(js|css|json|webmanifest|svg|png|jpg|jpeg|webp|ico)$/i.test(url.pathname)
+    ) {
+      return;
+    }
+
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {
         const cached = await cache.match('/');
         const networkPromise = fetch(request)
           .then((response) => {
-            if (response.ok) {
+            const contentType = response.headers.get('content-type') || '';
+            if (response.ok && contentType.includes('text/html')) {
               cache.put('/', response.clone()).catch(() => undefined);
             }
             return response;
